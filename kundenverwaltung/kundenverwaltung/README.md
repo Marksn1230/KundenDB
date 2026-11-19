@@ -76,6 +76,10 @@ Alle Produktivschalter standardmäßig aus. Offizielle WhatsApp Business Platfor
 
 Telegram separat aktivieren; TELEGRAM_BOT_TOKEN und private TELEGRAM_CHAT_ID setzen. Tägliche Gruppen: demnächst, heute, seit letztem Bericht abgelaufen. Worker plant Europe/Vienna. [Genaue Einrichtung](docs/SERVER.md#versand-einrichten).
 
+Für Kassierer gibt es einen eigenen Bot unter **Einstellungen → Kassierer-Telegram**: Token, Aktivierung, tägliche Versandzeit und persönlicher Chat je Kassierer werden dort verwaltet. Jede neue Kundenzuweisung und die tägliche Anzahl noch nicht bezahlter Kunden werden mit dem Kassierernamen gemeldet. Der Ablauf-Bot bleibt getrennt. [Einrichtung und Versandverhalten](docs/CASHIER-TELEGRAM.md).
+
+**Einstellungen → Versionen** zeigt die gemessenen Laufzeiten und Datenbankversionen sowie npm-, Go-, Java- und Container-Versionen mit ihrer Quelle. Suche und Filter helfen beim Abgleich mit CVE-Meldungen; Build-Vorgaben sind ausdrücklich gekennzeichnet.
+
 ## Prüfen und betreiben
 
 ```powershell

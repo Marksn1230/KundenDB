@@ -10,10 +10,11 @@ export async function copySqliteToCurrent(filename:string){
    return await transaction(async()=>{
      for(const table of ['customers','periods','principals','deliveries','audit_log','import_receipts'])if(Number((await get<{count:number}>('SELECT COUNT(*) AS count FROM '+table))?.count||0)>0)throw new Error('Zieldatenbank ist nicht leer. Keine Bestandsdaten wurden überschrieben.');
      const counts:Record<string,number>={};
-     for(const table of ['principals','customers','periods','integration_settings','deliveries','audit_log','import_receipts']){
+     for(const table of ['principals','customers','periods','integration_settings','cashier_telegram_settings','cashier_telegram_recipients','deliveries','audit_log','import_receipts']){
+       if(!source.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name=?").get(table))continue;
        const rows=source.prepare('SELECT * FROM '+table).all();counts[table]=rows.length;
-       if(table==='integration_settings')await run('DELETE FROM integration_settings WHERE id=1');
-       for(const row of rows){const values={...row};if(table==='deliveries'&&values.status==='processing')values.status='unknown';
+       if(table==='integration_settings'||table==='cashier_telegram_settings')await run('DELETE FROM '+table+' WHERE id=1');
+       for(const row of rows){const values={...row};if(table==='deliveries'&&values.status==='processing')values.status='unknown';if(table==='deliveries'&&values.channel==='cashier_telegram'&&values.status==='pending')values.status='cancelled';
          const columns=Object.keys(values);await run('INSERT INTO '+table+'('+columns.join(',')+') VALUES('+columns.map(()=>'?').join(',')+')',...Object.values(values) as (string|number|null)[]);
        }
      }

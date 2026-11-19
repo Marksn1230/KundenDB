@@ -1,5 +1,6 @@
 import {randomInt} from 'node:crypto';
-import {all,audit,get,run,transaction} from './db';
+import {all,audit,get,run,businessTransaction as transaction} from './db';
+import {queueCashierAssignment} from './cashier-telegram';
 import {storedPhone} from './phone';
 import {addDays,addMonths,Customer,customerSchema,CustomerInput,fail,fullMonths,normalizeName,normalizeIdentifier,Payment,renewalPreview,today} from './domain';
 const select='SELECT c.*,p.id AS period_id,p.service_start,p.service_end,p.package_months,p.payment_status,p.due_date,p.end_source,cp.name AS cashier_name FROM customers c JOIN periods p ON p.customer_id=c.id AND p.is_current=1 LEFT JOIN principals cp ON cp.subject=c.cashier_subject';
@@ -11,16 +12,16 @@ export function checkVersion(c:Customer,version:number){if(c.version!==version)f
 async function input(raw:unknown){const data=customerSchema.parse(raw);data.mac_address=normalizeIdentifier(data.mac_address,data.mac_mode);const cfg=await get<{default_country:string}>('SELECT default_country FROM integration_settings WHERE id=1');data.phone=storedPhone(data.phone,cfg?.default_country||'AT');if(data.consent&&(!data.phone||!data.consent_note))fail('Eine Einwilligung benötigt Telefonnummer und Nachweis.');if(data.payment_method!=='Konto')data.payment_account='';if(data.cashier_subject&&!await get("SELECT subject FROM principals WHERE subject=? AND role='cashier' AND active=1",data.cashier_subject))fail('Bitte einen aktiven Kassierer auswählen.');return data;}
 async function identity(data:CustomerInput,except?:number){const matches=await all<{id:number}>('SELECT id FROM customers WHERE name_key=? AND mac_address=? AND mac_mode=?',normalizeName(data.name),data.mac_address,data.mac_mode);if(matches.some(c=>c.id!==except))fail('Name und MAC-Adresse bzw. Kennung sind bereits vorhanden.',409);}
 async function period(id:number,data:CustomerInput,end:string|null,due:string|null,source:string){return Number((await run('INSERT INTO periods(customer_id,service_start,service_end,package_months,payment_status,due_date,end_source) VALUES(?,?,?,?,?,?,?)',id,data.service_start,end,data.package_months,data.payment_status,due,source)).lastInsertRowid);}
-export async function createCustomer(raw:unknown,actor:string,incomplete=false){
+export async function createCustomer(raw:unknown,actor:string,incomplete=false){return transaction(async()=>{
  const data=await input(raw);if(!incomplete&&(!data.service_start||!data.package_months||!data.provider||!data.assignee))fail('Servicebeginn, Paket, Anbieter und Benutzerzuordnung sind erforderlich.');
  await identity(data);const end=incomplete&&Object.hasOwn(data,'service_end')?data.service_end??null:data.service_end??(data.service_start&&data.package_months?addMonths(data.service_start,data.package_months):null);
  if(end&&data.service_start&&end<=data.service_start)fail('Serviceende muss nach dem Servicebeginn liegen.');
  let id=0;for(let i=0;i<100;i++){const inserted=await run('INSERT INTO customers(customer_number,name,name_key,mac_address,mac_mode,phone,postal_code,address,provider,assignee,points,comment,consent,consent_note,consent_at,payment_method,payment_account,cashier_subject) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(customer_number) DO NOTHING',await customerNumber(),data.name,normalizeName(data.name),data.mac_address,data.mac_mode,data.phone,data.postal_code,data.address,data.provider,data.assignee,data.points,data.comment,data.consent?1:0,data.consent_note,data.consent?new Date().toISOString():null,data.payment_method,data.payment_account,data.cashier_subject);if(inserted.changes){id=Number(inserted.lastInsertRowid);break;}}
  if(!id)fail('Kundennummer konnte nicht erzeugt werden.',503);
  await period(id,data,end,data.service_start?addMonths(data.service_start,1):null,data.service_end?'imported':'calculated');
- const result=await customer(id);await audit(actor,'customer.create',String(id),result);return result;
-}
-export async function updateCustomer(id:number,patch:Record<string,unknown>,version:number,actor:string,imported=false,paymentChoice:'keep'|'unpaid'='keep'){
+ const result=await customer(id);await audit(actor,'customer.create',String(id),result);await queueCashierAssignment(id,result.version,result.cashier_subject,null);return result;
+});}
+export async function updateCustomer(id:number,patch:Record<string,unknown>,version:number,actor:string,imported=false,paymentChoice:'keep'|'unpaid'='keep'){return transaction(async()=>{
  const old=await customer(id);checkVersion(old,version);
  const base=Object.fromEntries(Object.keys(customerSchema.shape).map(k=>[k,old[k as keyof Customer]]));const data=await input({...base,...patch});if(imported)data.payment_status=paymentChoice==='unpaid'?'Unbezahlt':old.payment_status;await identity(data,id);
  let end=data.service_end??null,source=old.end_source;
@@ -36,8 +37,8 @@ export async function updateCustomer(id:number,patch:Record<string,unknown>,vers
    await run('UPDATE periods SET service_start=?,service_end=?,package_months=?,payment_status=?,due_date=?,end_source=? WHERE id=?',data.service_start,end,data.package_months,payment,data.service_start!==old.service_start?(data.service_start?addMonths(data.service_start,1):null):old.due_date,source,old.period_id);
  }
  await run('UPDATE customers SET name=?,name_key=?,mac_address=?,mac_mode=?,phone=?,postal_code=?,address=?,provider=?,assignee=?,points=?,comment=?,consent=?,consent_note=?,consent_at=?,payment_method=?,payment_account=?,cashier_subject=?,version=version+1 WHERE id=?',data.name,normalizeName(data.name),data.mac_address,data.mac_mode,data.phone,data.postal_code,data.address,data.provider,data.assignee,data.points,data.comment,data.consent?1:0,data.consent_note,data.consent?old.consent_at||new Date().toISOString():null,data.payment_method,data.payment_account,data.cashier_subject,id);
- const result=await customer(id);await audit(actor,imported?'customer.import':'customer.update',String(id),{before:old,after:result});return result;
-}
+ const result=await customer(id);await audit(actor,imported?'customer.import':'customer.update',String(id),{before:old,after:result});await queueCashierAssignment(id,result.version,result.cashier_subject,old.cashier_subject);return result;
+});}
 export async function renewCustomer(id:number,version:number,months:number,start:string|undefined,payment:'keep'|'unpaid',actor:string){
  const old=await customer(id);checkVersion(old,version);const next=renewalPreview(old,start,months);
  await run('UPDATE periods SET is_current=0 WHERE id=?',old.period_id);

@@ -1,0 +1,66 @@
+{
+  "date": "2026-11-19",
+  "platform": "linux/amd64",
+  "scanner": {
+    "name": "Trivy",
+    "version": "0.76.2",
+    "scanners": [
+      "vuln"
+    ],
+    "severityFilter": "all",
+    "ignoreUnfixed": false
+  },
+  "image": {
+    "name": "kundenraum:cashier-bot",
+    "artifactId": "sha256:7313a4c7ad3a080888d50029d9ffe9ccdb010e76182f4ad03a0a14be93adc374",
+    "scannedAt": "2026-11-19T22:13:39.701782237Z",
+    "vulnerabilities": 0,
+    "scannedTargets": [
+      {
+        "target": "kundenraum:cashier-bot (alpine 3.24.4)",
+        "type": "alpine"
+      },
+      {
+        "target": "Node.js",
+        "type": "node-pkg"
+      }
+    ]
+  },
+  "npm": {
+    "project": "kundenverwaltung/kundenverwaltung",
+    "vulnerabilities": {
+      "info": 0,
+      "low": 0,
+      "moderate": 0,
+      "high": 0,
+      "critical": 0,
+      "total": 0
+    }
+  },
+  "validation": {
+    "tests": 88,
+    "passed": 88,
+    "failed": 0,
+    "skipped": 0,
+    "typecheck": "passed",
+    "newModuleLint": "passed",
+    "productionBuild": "passed",
+    "dockerBuild": "passed",
+    "postgresMigration": 4,
+    "realBrowserTests": [
+      "settings token, chat, daily time and private-chat discovery with mocked transport",
+      "component search including transitive Keycloak dependencies",
+      "responsive settings layout",
+      "administrator login with real Keycloak OTP",
+      "cashier isolation and payment replay",
+      "PostgreSQL backup and restore",
+      "rollback after injected restore failure"
+    ]
+  },
+  "scopeNotes": [
+    "Telegram transport was mocked; no real bot credentials or messages were used.",
+    "The new bot is disabled by default.",
+    "No remote production server deployment was performed.",
+    "Other container images retain their previously scanned security versions."
+  ]
+}

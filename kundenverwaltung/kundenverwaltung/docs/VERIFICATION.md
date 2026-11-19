@@ -173,3 +173,13 @@ Pruefumgebung: Windows mit projektlokalem Node.js 26.13.1; Docker Linux/amd64. A
 - Nach Entfernen des Paketmanagers aus dem fertigen Anwendungsimage: Worker gesund, Migration direkt ueber Node erfolgreich und Admin-OTP-Login erneut erfolgreich.
 
 Keine entfernte Produktivinstallation aktualisiert, keine Produktivnachrichten versendet. Die lokalen Windows-Testbinaries und globalen Hostinstallationen sind nicht Gegenstand der Container-Scans. Der lokale Java-Starter aktualisiert beim naechsten Start seine Bibliotheken und setzt den dokumentierten Base64-Intrinsic-Schutz. Hintergruende und Rollout: [SECURITY-UPDATES.md](SECURITY-UPDATES.md).
+
+## Persönlicher Kassierer-Bot und Versionsübersicht, 19.11.2026
+
+TypeScript, Produktionsbuild, Dockerbuild und gezieltes ESLint für die neuen Module erfolgreich. **88 Tests bestanden, 0 Fehler, 0 übersprungen.** Zusätzliche Browserabnahme mit echtem Keycloak/OTP und PostgreSQL 17.12 erfolgreich: getrennte Kassierersichten, Zahlung, Backupdownload, Wiederherstellung und vollständiger Rollback bei gezieltem Datenbankfehler. Migration 004 lief auf der bestehenden Testdatenbank; Web und Worker sind gesund.
+
+- Transporttests prüfen verschlüsselte Tokens, getrennte Bot-Identitäten, persönliche Chat-IDs, Zuweisung samt Transaktionsrollback, parallele Versandansprüche, Tageszeit und Nullbericht, gesperrte Kassierer, veraltete Zuweisungen und unklare Versandergebnisse ohne automatische Wiederholung.
+- Browsertests prüfen Token-/Chat-/Uhrzeitverwaltung ohne Rückgabe des Tokens, Chat-Auswahl mit simuliertem Telegram-Abruf, Versionssuche einschließlich transitiver Java-Komponenten und Mobilansichten ohne Seitenüberlauf. Nicht berechtigte Rollen und Administratoren ohne MFA erhalten keinen Zugriff.
+- Keine neue npm-Abhängigkeit. Erneutes npm-Audit: 0 bekannte Schwachstellen. Trivy 0.76.2 prüfte das fertige neue App-Image für Alpine- und npm-Pakete, alle Schweregrade und ohne `ignore-unfixed`: 0 CVEs. Kompakter Nachweis: [cashier-bot-validation-2026-11-19.json](cashier-bot-validation-2026-11-19.json). Die übrigen drei Containerimages bleiben auf dem zuvor geprüften Sicherheitsstand.
+
+Telegram wurde ausschließlich mit simuliertem Transport getestet; kein echter Bot-Token eingerichtet und keine Nachricht verschickt. Der neue Bot bleibt standardmäßig ausgeschaltet. Für den tatsächlichen Versand muss jeder Kassierer den separaten Bot in Telegram starten und der Administrator Token und Chatzuordnungen speichern. [Anleitung](CASHIER-TELEGRAM.md). Kein Rollout auf einem entfernten Produktivserver.

@@ -1,4 +1,7 @@
 import {securitySettings,saveSecuritySettings} from '@/lib/security-settings';
+import {cashierTelegramSettings,saveCashierTelegramSettings,testCashierTelegram,dispatchCashierAssignments,cashierTelegramChats} from '@/lib/cashier-telegram';
+import {componentVersions} from '@/lib/component-versions';
+import {after} from 'next/server';
 import {restoreAvailable,restoreTarget,uploadRestore,restoreStatus,confirmRestore} from '@/lib/restores';
 import {cashierAccounts,cashierCustomers,cashierPayment,cashierComment} from '@/lib/cashiers';
 import {dueCustomers} from '@/lib/due';
@@ -34,7 +37,7 @@ const filters = z.object({ q: z.string().max(200).optional(), provider: z.enum([
 async function dispatch(request: Request, context: Context) {
     return handle(async () => {
         const path = (await context.params).path || [], endpoint = path.join('/'), method = request.method, url = new URL(request.url);
-        if(endpoint==='health'&&method==='GET'){try{await get('SELECT id FROM integration_settings WHERE id=1');return json({status:'ok'});}catch{return json({status:'not_ready'},503);}}
+        if(endpoint==='health'&&method==='GET'){try{await get('SELECT s.id FROM integration_settings i CROSS JOIN cashier_telegram_settings s WHERE i.id=1 AND s.id=1');return json({status:'ok'});}catch{return json({status:'not_ready'},503);}}
         if (endpoint === 'openapi.json' && method === 'GET')
             return json(openapi);
         if (endpoint === 'me' && method === 'GET') {
@@ -71,6 +74,18 @@ async function dispatch(request: Request, context: Context) {
           if(path.length===4&&path[0]==='cashier'&&path[1]==='customers'&&path[3]==='comment'&&method==='PATCH'){const id=z.coerce.number().int().positive().parse(path[2]);const b=z.object({version:z.number().int().positive(),period_id:z.number().int().positive(),comment:z.string().max(10000)}).strict().parse(await input(request));return json(await cashierComment(actor,id,b.period_id,b.version,b.comment));}
           fail('Diese Funktion ist für Kassierer gesperrt.',403);
         }
+        if(endpoint==='settings/versions'&&method==='GET')return json(await componentVersions());
+        if(endpoint==='settings/cashier-telegram'){
+          if(method==='GET')return json(await cashierTelegramSettings());
+          if(method==='PATCH'){await rateLimit('cashier-telegram-settings:'+actor.subject,12);return json(await saveCashierTelegramSettings(await input(request),actor.subject));}
+        }
+        if(endpoint==='messages/cashier-telegram-test'&&method==='POST'){
+          const body=z.object({subject:z.string().min(1).max(200)}).strict().parse(await input(request));await rateLimit('cashier-telegram-test:'+actor.subject,5);
+          return json(await testCashierTelegram(body.subject,actor.subject));
+        }
+        if(endpoint==='messages/cashier-telegram-chats'&&method==='POST'){
+          z.object({}).strict().parse(await input(request));await rateLimit('cashier-telegram-chats:'+actor.subject,10);return json(await cashierTelegramChats());
+        }
         if(endpoint==='settings/mfa'){if(request.headers.has('authorization'))fail('IP-Freigaben benötigen eine persönliche Administratorsitzung.',403);if(method==='GET')return json(await securitySettings());if(method==='PATCH'){await rateLimit('mfa-settings:'+actor.subject,12);return json(await saveSecuritySettings(await input(request),actor.subject));}}
         if(endpoint==='cashiers'&&method==='GET')return json({data:await cashierAccounts()});
         if(path[0]==='backups'){
@@ -100,7 +115,9 @@ async function dispatch(request: Request, context: Context) {
         }
         if (endpoint === 'customers' && method === 'POST') {
             const body = customerSchema.parse(await input(request));
-            return json(await transaction(async () => await createCustomer(body, actor.subject)), 201);
+            const result=await transaction(async () => await createCustomer(body, actor.subject));
+            after(async()=>{try{await dispatchCashierAssignments();}catch{await audit('scheduler','cashier_telegram.dispatch_error','worker',{status:'pending'});}});
+            return json(result,201);
         }
         if(endpoint==='customers/due'&&method==='GET'){
           const query=z.object({group:z.enum(['expired','upcoming']),page:z.coerce.number().int().min(1).max(100000).default(1),per_page:z.coerce.number().int().min(1).max(100).default(10)}).strict().parse(Object.fromEntries(url.searchParams));return json(await dueCustomers(query.group,query.page,query.per_page));
@@ -111,7 +128,9 @@ async function dispatch(request: Request, context: Context) {
                 return json({ data: await customer(id), periods: await all('SELECT * FROM periods WHERE customer_id=? ORDER BY id DESC', id) });
             if (path.length === 2 && method === 'PATCH') {
                 const body = z.object({ version: z.number().int().positive(), data: customerPatchSchema }).strict().parse(await input(request));
-                return json(await transaction(async () => await updateCustomer(id, body.data, body.version, actor.subject)));
+                const result=await transaction(async () => await updateCustomer(id, body.data, body.version, actor.subject));
+                after(async()=>{try{await dispatchCashierAssignments();}catch{await audit('scheduler','cashier_telegram.dispatch_error','worker',{status:'pending'});}});
+                return json(result);
             }
             if (path.length === 2 && method === 'DELETE') {
                 const body = z.object({ version: z.number().int().positive(), confirm: z.literal(true) }).strict().parse(await input(request));

@@ -108,6 +108,14 @@ INSERT INTO maintenance(id) VALUES(1);
     }catch(error){connection.exec('ROLLBACK');throw error;}finally{connection.exec('PRAGMA foreign_keys=ON');}
   }
   if(version<6){connection.exec('BEGIN IMMEDIATE');try{connection.exec("CREATE TABLE security_settings (id INTEGER PRIMARY KEY CHECK(id=1), version INTEGER NOT NULL DEFAULT 1, addresses TEXT NOT NULL DEFAULT '[]', applied_addresses TEXT NOT NULL DEFAULT '[]', applied_version INTEGER NOT NULL DEFAULT 1, status TEXT NOT NULL DEFAULT 'active' CHECK(status IN ('active','queued','applying','failed')), error TEXT NOT NULL DEFAULT '', updated_by TEXT NOT NULL DEFAULT '', updated_at TEXT NOT NULL DEFAULT '');\nINSERT INTO security_settings(id) VALUES(1);\nPRAGMA user_version=6; COMMIT;");}catch(error){connection.exec('ROLLBACK');throw error;}}
+  if(version<7){connection.exec('BEGIN IMMEDIATE');try{connection.exec(`
+CREATE TABLE cashier_telegram_settings (id INTEGER PRIMARY KEY CHECK(id=1),version INTEGER NOT NULL DEFAULT 1,enabled INTEGER NOT NULL DEFAULT 0,token_ciphertext TEXT NOT NULL DEFAULT '',daily_time TEXT NOT NULL DEFAULT '08:00');
+INSERT INTO cashier_telegram_settings(id) VALUES(1);
+CREATE TABLE cashier_telegram_recipients (subject TEXT PRIMARY KEY REFERENCES principals(subject) ON DELETE CASCADE,chat_id TEXT NOT NULL UNIQUE);
+ALTER TABLE deliveries ADD COLUMN recipient_subject TEXT;
+ALTER TABLE deliveries ADD COLUMN notification_kind TEXT;
+CREATE INDEX cashier_telegram_pending ON deliveries(channel,status);
+PRAGMA user_version=7; COMMIT;`);}catch(error){connection.exec('ROLLBACK');throw error;}}
   globalDb.kundenDb = connection;
   return connection;
 }

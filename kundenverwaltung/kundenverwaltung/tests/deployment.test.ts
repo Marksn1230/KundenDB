@@ -7,6 +7,7 @@ test('APP_DOMAIN und HTTPS_ENABLED bestimmen gemeinsame Laufzeitwerte; Zertifika
   assert.equal(settings.origin,(flag==='true'?'https://':'http://')+domain);assert.equal(compose.services.web.environment.HTTPS_ENABLED,'$'+'{HTTPS_ENABLED:-true}');assert.equal(compose.services.web.environment.APP_URL,undefined);assert.equal(compose.services.web.command[1],'deploy/start-web.sh');
  }
  assert.deepEqual(compose.services.caddy.ports,['80:80','443:443']);assert.ok(compose.services.caddy.volumes.includes('caddy-data:/data'));assert.equal(compose.services.db.ports,undefined);assert.equal(compose.services['identity-config'].command[1],'scripts/sync-domain.mjs');
+ assert.equal(compose.services.worker.environment.SESSION_ENCRYPTION_KEY,compose.services.web.environment.SESSION_ENCRYPTION_KEY,'Worker muss gespeicherte Kassierer-Bot-Tokens mit demselben Schlüssel entschlüsseln');
  assert.match(readFileSync('deploy/Caddyfile','utf8'),/issuer acme/);assert.doesNotMatch(readFileSync('deploy/Caddyfile','utf8'),/zerossl|internal/);
 });
 test('Domain-Abgleich aktualisiert gespeicherten Keycloak-Callback, Origin und Frontend ohne Benutzer-/Schemaänderung',async t=>{

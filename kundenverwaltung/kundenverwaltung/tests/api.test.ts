@@ -84,6 +84,9 @@ test('REST, OIDC/PKCE, Rollen, CSRF, widerrufbare Sitzungen und responsive Brows
     assert.equal((await call('imports/commit',undefined,'POST',{})).status,401);
     assert.equal((await call('customers','invalid')).status,401);
     assert.equal((await call('settings','fixture-employee')).status,403);
+    for(const endpoint of ['settings/cashier-telegram','settings/versions']){assert.equal((await call(endpoint)).status,401);assert.equal((await call(endpoint,'fixture-employee')).status,403);assert.equal((await call(endpoint,'fixture-no-mfa')).status,403);}
+    assert.equal((await call('messages/cashier-telegram-test','fixture-employee','POST',{subject:'other'})).status,403);
+    assert.equal((await call('messages/cashier-telegram-chats','fixture-employee','POST',{})).status,403);
     assert.equal((await call('backups','fixture-employee')).status,403);assert.equal((await call('backups','fixture-admin')).status,403);
     assert.equal((await call('audit','fixture-employee')).status,403);
     assert.equal((await call('users','fixture-employee')).status,403);
@@ -101,6 +104,8 @@ test('REST, OIDC/PKCE, Rollen, CSRF, widerrufbare Sitzungen und responsive Brows
     assert.equal((await call('customers/'+c.id,'fixture-employee','PATCH',{version:c.version,data:{comment:'Veraltet'}})).status,409);
     assert.equal((await call('customers?per_page=1000','fixture-employee')).status,400);
     assert.equal((await call('settings','fixture-admin')).status,200);
+    const cashierBot=await(await call('settings/cashier-telegram','fixture-admin')).json();assert.equal(cashierBot.enabled,false);assert.equal(cashierBot.token_configured,false);assert.equal('token_ciphertext' in cashierBot,false);
+    const inventory=await(await call('settings/versions','fixture-admin')).json();assert.ok(inventory.components.some((v:{name:string})=>v.name==='Node.js'));
     for(let i=0;i<8;i++)assert.equal((await call('customers','fixture-admin','POST',{name:'demo.konto.'+(i+1),mac_address:'02:22:00:00:00:'+String(i+1).padStart(2,'0'),provider:i%2?'Art':'2GO',assignee:['Marko','Mirko','Satem'][i%3],package_months:12,service_start:addDays(today(),-60),service_end:addDays(today(),i*7-8),payment_status:['Bezahlt','Unbezahlt','Unbekannt'][i%3]})).status,201);
   });
   await t.test('Fälligkeits-API ist geschützt, paginiert und verwendet nur aktuelle Enddaten',async()=>{
@@ -168,6 +173,27 @@ test('REST, OIDC/PKCE, Rollen, CSRF, widerrufbare Sitzungen und responsive Brows
     const currentRow=page.locator('tr[data-period-id="'+current.period_id+'"]');await currentRow.getByRole('button',{name:'Als bezahlt markieren',exact:true}).click();await currentRow.waitFor({state:'hidden'});assert.equal((await(await call('customers/'+c.id,'fixture-admin')).json()).data.payment_status,'Bezahlt');
     const undated=(await(await call('customers?q=Browser%20ohne%20Ende','fixture-admin')).json()).data[0];assert.equal(undated.due_date,null);assert.equal((await call('customers/'+undated.id+'/payment','fixture-admin','PATCH',{version:undated.version,period_id:undated.period_id,payment_status:'Unbezahlt'})).status,200);
     await page.reload();const row=page.locator('tr[data-period-id="'+undated.period_id+'"]');await row.getByRole('button',{name:'Als bezahlt markieren',exact:true}).click();await row.waitFor({state:'hidden'});assert.equal((await(await call('customers/'+undated.id,'fixture-admin')).json()).data.payment_status,'Bezahlt');
+    assert.deepEqual(pageErrors,[]);
+  });
+  await t.test('Einstellungen: separater Kassierer-Bot ohne Tokenrückgabe und durchsuchbare Komponenten-Versionen',async()=>{
+    const db=new DatabaseSync(database);db.prepare("INSERT INTO principals(subject,username,name,role) VALUES('ui-cashier','ui.cashier','UI Kassierer','cashier')").run();db.close();
+    await page.setViewportSize({width:1440,height:1000});await page.goto(origin+'/einstellungen');
+    await page.getByRole('button',{name:'Kassierer-Telegram',exact:true}).click();await page.getByRole('heading',{name:'Telegram für Kassierer'}).waitFor();
+    const secret='876543:ui_fixture_token_never_sent_12345';
+    await page.getByLabel('Separater Telegram-Bot-Token',{exact:true}).fill(secret);await page.getByLabel('Tägliche Kassierer-Meldung',{exact:true}).fill('09:45');await page.getByLabel('Telegram-Chat-ID für UI Kassierer',{exact:true}).fill('314159');
+    await page.getByRole('button',{name:'Kassierer-Bot speichern',exact:true}).click();await page.getByText('Kassierer-Bot gespeichert.',{exact:true}).waitFor();
+    assert.equal(await page.getByLabel('Separater Telegram-Bot-Token',{exact:true}).inputValue(),'');
+    const stored=await(await call('settings/cashier-telegram','fixture-admin')).json();assert.equal(stored.enabled,false);assert.equal(stored.token_configured,true);assert.equal(stored.daily_time,'09:45');assert.equal(JSON.stringify(stored).includes(secret),false);
+    await page.route('**/api/v1/messages/cashier-telegram-chats',route=>route.fulfill({json:{chats:[{chat_id:'314159',name:'Privater UI Chat',username:'uichat'}]}}));
+    await page.getByRole('button',{name:'Gestartete Chats laden',exact:true}).click();await page.getByLabel('Gestarteten Chat für UI Kassierer auswählen',{exact:true}).waitFor();
+    await page.getByRole('button',{name:'Versionen',exact:true}).click();await page.getByRole('heading',{name:'Komponenten und Versionen'}).waitFor();
+    await page.getByRole('searchbox',{name:'Komponenten durchsuchen'}).fill('guava');await page.getByRole('cell',{name:'com.google.guava:guava',exact:true}).waitFor();assert.equal(await page.getByRole('cell',{name:'33.7.2-jre',exact:true}).count(),1);
+    await page.getByRole('searchbox',{name:'Komponenten durchsuchen'}).fill('Node.js');await page.getByRole('cell',{name:'Node.js',exact:true}).waitFor();
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);
+    await page.screenshot({path:'test-results/component-versions.png',fullPage:true});
+    await page.getByRole('button',{name:'Kassierer-Telegram',exact:true}).click();await page.getByLabel('Telegram-Chat-ID für UI Kassierer',{exact:true}).waitFor();assert.equal(await page.getByLabel('Telegram-Chat-ID für UI Kassierer',{exact:true}).inputValue(),'314159');
+    await page.screenshot({path:'test-results/cashier-telegram-settings.png',fullPage:true});
+    await page.setViewportSize({width:390,height:844});await page.getByRole('heading',{name:'Telegram für Kassierer'}).waitFor();assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);
     assert.deepEqual(pageErrors,[]);
   });
   await t.test('Sitzungscookies sind HttpOnly/Strict, CSRF ist verpflichtend, Logout widerruft serverseitig',async()=>{

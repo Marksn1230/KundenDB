@@ -177,6 +177,7 @@
         "scripts/worker.ts"
       ],
       "environment": {
+        "SESSION_ENCRYPTION_KEY": "${SESSION_ENCRYPTION_KEY:?SESSION_ENCRYPTION_KEY setzen}",
         "WHATSAPP_API_VERSION": "${WHATSAPP_API_VERSION:-}",
         "WHATSAPP_TOKEN": "${WHATSAPP_TOKEN:-}",
         "WHATSAPP_PHONE_ID": "${WHATSAPP_PHONE_ID:-}",

@@ -1,0 +1,1954 @@
+{
+  "keycloakVersion": "26.8.2",
+  "source": "Keycloak distribution Maven metadata and artifact filenames; security overrides applied at display time",
+  "components": [
+    {
+      "name": "com.apicatalog:titanium-json-ld",
+      "version": "1.3.3"
+    },
+    {
+      "name": "com.fasterxml:classmate",
+      "version": "1.7.1"
+    },
+    {
+      "name": "com.fasterxml.jackson.core:jackson-annotations",
+      "version": "2.21"
+    },
+    {
+      "name": "com.fasterxml.jackson.core:jackson-core",
+      "version": "2.21.7"
+    },
+    {
+      "name": "com.fasterxml.jackson.core:jackson-databind",
+      "version": "2.21.7"
+    },
+    {
+      "name": "com.fasterxml.jackson.dataformat:jackson-dataformat-cbor",
+      "version": "2.21.7"
+    },
+    {
+      "name": "com.fasterxml.jackson.dataformat:jackson-dataformat-yaml",
+      "version": "2.21.7"
+    },
+    {
+      "name": "com.fasterxml.jackson.datatype:jackson-datatype-jdk8",
+      "version": "2.21.7"
+    },
+    {
+      "name": "com.fasterxml.jackson.datatype:jackson-datatype-jsr310",
+      "version": "2.21.7"
+    },
+    {
+      "name": "com.fasterxml.jackson.jakarta.rs:jackson-jakarta-rs-base",
+      "version": "2.21.7"
+    },
+    {
+      "name": "com.fasterxml.jackson.jakarta.rs:jackson-jakarta-rs-yaml-provider",
+      "version": "2.21.7"
+    },
+    {
+      "name": "com.fasterxml.jackson.module:jackson-module-jakarta-xmlbind-annotations",
+      "version": "2.21.7"
+    },
+    {
+      "name": "com.fasterxml.jackson.module:jackson-module-parameter-names",
+      "version": "2.21.7"
+    },
+    {
+      "name": "com.github.ben-manes.caffeine:caffeine",
+      "version": "3.2.4"
+    },
+    {
+      "name": "com.github.ben-manes.caffeine:jcache",
+      "version": "3.2.4"
+    },
+    {
+      "name": "com.github.hypfvieh:dbus-java-core",
+      "version": "5.2.0"
+    },
+    {
+      "name": "com.github.hypfvieh:dbus-java-transport-native-unixsocket",
+      "version": "5.2.0"
+    },
+    {
+      "name": "com.github.ua-parser:uap-java",
+      "version": "1.6.1"
+    },
+    {
+      "name": "com.google.api.grpc:proto-google-common-protos",
+      "version": "2.71.0"
+    },
+    {
+      "name": "com.google.code.gson:gson",
+      "version": "2.14.0"
+    },
+    {
+      "name": "com.google.errorprone:error_prone_annotations",
+      "version": "2.49.0"
+    },
+    {
+      "name": "com.google.guava:guava",
+      "version": "33.6.0-jre"
+    },
+    {
+      "name": "com.google.protobuf:protobuf-java",
+      "version": "4.35.0"
+    },
+    {
+      "name": "com.google.zxing:core",
+      "version": "3.4.0"
+    },
+    {
+      "name": "com.google.zxing:javase",
+      "version": "3.4.0"
+    },
+    {
+      "name": "com.googlecode.owasp-java-html-sanitizer:java10-shim",
+      "version": "20260101.1"
+    },
+    {
+      "name": "com.googlecode.owasp-java-html-sanitizer:java8-shim",
+      "version": "20260101.1"
+    },
+    {
+      "name": "com.googlecode.owasp-java-html-sanitizer:owasp-java-html-sanitizer",
+      "version": "20260101.1"
+    },
+    {
+      "name": "com.h2database:h2",
+      "version": "2.4.240"
+    },
+    {
+      "name": "com.microsoft.sqlserver:mssql-jdbc",
+      "version": "13.4.0"
+    },
+    {
+      "name": "com.mysql:mysql-connector-j",
+      "version": "9.7.0"
+    },
+    {
+      "name": "com.opencsv:opencsv",
+      "version": "5.11.2"
+    },
+    {
+      "name": "com.sun.istack:istack-commons-runtime",
+      "version": "3.0.10"
+    },
+    {
+      "name": "com.sun.xml.messaging.saaj:saaj-impl",
+      "version": "2.0.1"
+    },
+    {
+      "name": "com.typesafe:config",
+      "version": "1.4.7"
+    },
+    {
+      "name": "com.webauthn4j:webauthn4j-core",
+      "version": "0.30.3.RELEASE"
+    },
+    {
+      "name": "com.webauthn4j:webauthn4j-util",
+      "version": "0.30.3.RELEASE"
+    },
+    {
+      "name": "commons-codec:commons-codec",
+      "version": "1.22.1"
+    },
+    {
+      "name": "commons-io:commons-io",
+      "version": "2.22.0"
+    },
+    {
+      "name": "info.picocli:picocli",
+      "version": "4.7.7"
+    },
+    {
+      "name": "io.agroal:agroal-api",
+      "version": "3.2.1"
+    },
+    {
+      "name": "io.agroal:agroal-narayana",
+      "version": "3.2.1"
+    },
+    {
+      "name": "io.agroal:agroal-pool",
+      "version": "3.2.1"
+    },
+    {
+      "name": "io.grpc:grpc-api",
+      "version": "1.81.0"
+    },
+    {
+      "name": "io.grpc:grpc-context",
+      "version": "1.81.0"
+    },
+    {
+      "name": "io.grpc:grpc-core",
+      "version": "1.81.0"
+    },
+    {
+      "name": "io.grpc:grpc-netty",
+      "version": "1.81.0"
+    },
+    {
+      "name": "io.grpc:grpc-protobuf",
+      "version": "1.81.0"
+    },
+    {
+      "name": "io.grpc:grpc-protobuf-lite",
+      "version": "1.81.0"
+    },
+    {
+      "name": "io.grpc:grpc-stub",
+      "version": "1.81.0"
+    },
+    {
+      "name": "io.grpc:grpc-util",
+      "version": "1.81.0"
+    },
+    {
+      "name": "io.micrometer:micrometer-commons",
+      "version": "1.17.1"
+    },
+    {
+      "name": "io.micrometer:micrometer-core",
+      "version": "1.17.1"
+    },
+    {
+      "name": "io.micrometer:micrometer-observation",
+      "version": "1.17.1"
+    },
+    {
+      "name": "io.micrometer:micrometer-registry-prometheus-simpleclient",
+      "version": "1.17.1"
+    },
+    {
+      "name": "io.netty:netty-buffer",
+      "version": "4.1.139.Final"
+    },
+    {
+      "name": "io.netty:netty-codec",
+      "version": "4.1.139.Final"
+    },
+    {
+      "name": "io.netty:netty-codec-dns",
+      "version": "4.1.139.Final"
+    },
+    {
+      "name": "io.netty:netty-codec-haproxy",
+      "version": "4.1.139.Final"
+    },
+    {
+      "name": "io.netty:netty-codec-http",
+      "version": "4.1.139.Final"
+    },
+    {
+      "name": "io.netty:netty-codec-http2",
+      "version": "4.1.139.Final"
+    },
+    {
+      "name": "io.netty:netty-codec-socks",
+      "version": "4.1.139.Final"
+    },
+    {
+      "name": "io.netty:netty-common",
+      "version": "4.1.139.Final"
+    },
+    {
+      "name": "io.netty:netty-handler",
+      "version": "4.1.139.Final"
+    },
+    {
+      "name": "io.netty:netty-handler-proxy",
+      "version": "4.1.139.Final"
+    },
+    {
+      "name": "io.netty:netty-resolver",
+      "version": "4.1.139.Final"
+    },
+    {
+      "name": "io.netty:netty-resolver-dns",
+      "version": "4.1.139.Final"
+    },
+    {
+      "name": "io.netty:netty-tcnative-classes",
+      "version": "2.0.84.Final"
+    },
+    {
+      "name": "io.netty:netty-transport",
+      "version": "4.1.139.Final"
+    },
+    {
+      "name": "io.netty:netty-transport-classes-epoll",
+      "version": "4.1.139.Final"
+    },
+    {
+      "name": "io.netty:netty-transport-native-epoll",
+      "version": "4.1.139.Final"
+    },
+    {
+      "name": "io.netty:netty-transport-native-unix-common",
+      "version": "4.1.139.Final"
+    },
+    {
+      "name": "io.opentelemetry:opentelemetry-api",
+      "version": "1.62.0"
+    },
+    {
+      "name": "io.opentelemetry:opentelemetry-api-incubator",
+      "version": "1.62.0-alpha"
+    },
+    {
+      "name": "io.opentelemetry:opentelemetry-common",
+      "version": "1.62.0"
+    },
+    {
+      "name": "io.opentelemetry:opentelemetry-context",
+      "version": "1.62.0"
+    },
+    {
+      "name": "io.opentelemetry:opentelemetry-exporter-common",
+      "version": "1.62.0"
+    },
+    {
+      "name": "io.opentelemetry:opentelemetry-exporter-otlp",
+      "version": "1.62.0"
+    },
+    {
+      "name": "io.opentelemetry:opentelemetry-exporter-otlp-common",
+      "version": "1.62.0"
+    },
+    {
+      "name": "io.opentelemetry:opentelemetry-sdk",
+      "version": "1.62.0"
+    },
+    {
+      "name": "io.opentelemetry:opentelemetry-sdk-common",
+      "version": "1.62.0"
+    },
+    {
+      "name": "io.opentelemetry:opentelemetry-sdk-extension-autoconfigure",
+      "version": "1.62.0"
+    },
+    {
+      "name": "io.opentelemetry:opentelemetry-sdk-extension-autoconfigure-spi",
+      "version": "1.62.0"
+    },
+    {
+      "name": "io.opentelemetry:opentelemetry-sdk-logs",
+      "version": "1.62.0"
+    },
+    {
+      "name": "io.opentelemetry:opentelemetry-sdk-metrics",
+      "version": "1.62.0"
+    },
+    {
+      "name": "io.opentelemetry:opentelemetry-sdk-trace",
+      "version": "1.62.0"
+    },
+    {
+      "name": "io.opentelemetry.instrumentation:opentelemetry-apache-httpclient-4.3",
+      "version": "2.28.1-alpha"
+    },
+    {
+      "name": "io.opentelemetry.instrumentation:opentelemetry-instrumentation-annotations",
+      "version": "2.28.1"
+    },
+    {
+      "name": "io.opentelemetry.instrumentation:opentelemetry-instrumentation-annotations-support",
+      "version": "2.28.1-alpha"
+    },
+    {
+      "name": "io.opentelemetry.instrumentation:opentelemetry-instrumentation-api",
+      "version": "2.28.1"
+    },
+    {
+      "name": "io.opentelemetry.instrumentation:opentelemetry-instrumentation-api-incubator",
+      "version": "2.28.1-alpha"
+    },
+    {
+      "name": "io.opentelemetry.instrumentation:opentelemetry-jdbc",
+      "version": "2.28.1-alpha"
+    },
+    {
+      "name": "io.opentelemetry.instrumentation:opentelemetry-micrometer-1.5",
+      "version": "2.28.1-alpha"
+    },
+    {
+      "name": "io.opentelemetry.instrumentation:opentelemetry-runtime-telemetry",
+      "version": "2.28.1-alpha"
+    },
+    {
+      "name": "io.opentelemetry.semconv:opentelemetry-semconv",
+      "version": "1.41.1"
+    },
+    {
+      "name": "io.opentelemetry.semconv:opentelemetry-semconv-incubating",
+      "version": "1.40.0-alpha"
+    },
+    {
+      "name": "io.perfmark:perfmark-api",
+      "version": "0.27.0"
+    },
+    {
+      "name": "io.prometheus:simpleclient",
+      "version": "0.16.0"
+    },
+    {
+      "name": "io.prometheus:simpleclient_common",
+      "version": "0.16.0"
+    },
+    {
+      "name": "io.prometheus:simpleclient_tracer_common",
+      "version": "0.16.0"
+    },
+    {
+      "name": "io.prometheus:simpleclient_tracer_otel",
+      "version": "0.16.0"
+    },
+    {
+      "name": "io.prometheus:simpleclient_tracer_otel_agent",
+      "version": "0.16.0"
+    },
+    {
+      "name": "io.quarkus:quarkus-agroal",
+      "version": "3.40.1.1"
+    },
+    {
+      "name": "io.quarkus:quarkus-agroal-deployment",
+      "version": "3.40.1.1"
+    },
+    {
+      "name": "io.quarkus:quarkus-agroal-spi",
+      "version": "3.40.1.1"
+    },
+    {
+      "name": "io.quarkus:quarkus-arc",
+      "version": "3.40.1.1"
+    },
+    {
+      "name": "io.quarkus:quarkus-arc-deployment",
+      "version": "3.40.1.1"
+    },
+    {
+      "name": "io.quarkus:quarkus-arc-test-supplement",
+      "version": "3.40.1.1"
+    },
+    {
+      "name": "io.quarkus:quarkus-arc-test-supplement-decorator",
+      "version": "3.40.1.1"
+    },
+    {
+      "name": "io.quarkus:quarkus-assistant-deployment-spi",
+      "version": "3.40.1.1"
+    },
+    {
+      "name": "io.quarkus:quarkus-assistant-dev",
+      "version": "3.40.1.1"
+    },
+    {
+      "name": "io.quarkus:quarkus-avro-spi",
+      "version": "3.40.1.1"
+    },
+    {
+      "name": "io.quarkus:quarkus-bootstrap-app-model",
+      "version": "3.40.1.1"
+    },
+    {
+      "name": "io.quarkus:quarkus-bootstrap-core",
+      "version": "3.40.1.1"
+    },
+    {
+      "name": "io.quarkus:quarkus-bootstrap-json",
+      "version": "3.40.1.1"
+    },
+    {
+      "name": "io.quarkus:quarkus-bootstrap-runner",
+      "version": "3.40.1.1"
+    },
+    {
+      "name": "io.quarkus:quarkus-builder",
+      "version": "3.40.1.1"
+    },
+    {
+      "name": "io.quarkus:quarkus-caffeine",
+      "version": "3.40.1.1"
+    },
+    {
+      "name": "io.quarkus:quarkus-caffeine-deployment",
+      "version": "3.40.1.1"
+    },
+    {
+      "name": "io.quarkus:quarkus-class-change-agent",
+      "version": "3.40.1.1"
+    },
+    {
+      "name": "io.quarkus:quarkus-classloader-commons",
+      "version": "3.40.1.1"
+    },
+    {
+      "name": "io.quarkus:quarkus-core",
+      "version": "3.40.1.1"
+    },
+    {
+      "name": "io.quarkus:quarkus-core-deployment",
+      "version": "3.40.1.1"
+    },
+    {
+      "name": "io.quarkus:quarkus-credentials",
+      "version": "3.40.1.1"
+    },
+    {
+      "name": "io.quarkus:quarkus-credentials-deployment",
+      "version": "3.40.1.1"
+    },
+    {
+      "name": "io.quarkus:quarkus-datasource",
+      "version": "3.40.1.1"
+    },
+    {
+      "name": "io.quarkus:quarkus-datasource-common",
+      "version": "3.40.1.1"
+    },
+    {
+      "name": "io.quarkus:quarkus-datasource-deployment",
+      "version": "3.40.1.1"
+    },
+    {
+      "name": "io.quarkus:quarkus-datasource-deployment-spi",
+      "version": "3.40.1.1"
+    },
+    {
+      "name": "io.quarkus:quarkus-development-mode-spi",
+      "version": "3.40.1.1"
+    },
+    {
+      "name": "io.quarkus:quarkus-devservices",
+      "version": "3.40.1.1"
+    },
+    {
+      "name": "io.quarkus:quarkus-devui-deployment-spi",
+      "version": "3.40.1.1"
+    },
+    {
+      "name": "io.quarkus:quarkus-fs-util",
+      "version": "1.4.2"
+    },
+    {
+      "name": "io.quarkus:quarkus-grpc-common",
+      "version": "3.40.1.1"
+    },
+    {
+      "name": "io.quarkus:quarkus-grpc-common-deployment",
+      "version": "3.40.1.1"
+    },
+    {
+      "name": "io.quarkus:quarkus-hibernate-orm",
+      "version": "3.40.1.1"
+    },
+    {
+      "name": "io.quarkus:quarkus-hibernate-orm-deployment",
+      "version": "3.40.1.1"
+    },
+    {
+      "name": "io.quarkus:quarkus-hibernate-orm-deployment-spi",
+      "version": "3.40.1.1"
+    },
+    {
+      "name": "io.quarkus:quarkus-hibernate-validator",
+      "version": "3.40.1.1"
+    },
+    {
+      "name": "io.quarkus:quarkus-hibernate-validator-deployment",
+      "version": "3.40.1.1"
+    },
+    {
+      "name": "io.quarkus:quarkus-hibernate-validator-spi",
+      "version": "3.40.1.1"
+    },
+    {
+      "name": "io.quarkus:quarkus-jackson",
+      "version": "3.40.1.1"
+    },
+    {
+      "name": "io.quarkus:quarkus-jackson-deployment",
+      "version": "3.40.1.1"
+    },
+    {
+      "name": "io.quarkus:quarkus-jackson-spi",
+      "version": "3.40.1.1"
+    },
+    {
+      "name": "io.quarkus:quarkus-jaxrs-spi-deployment",
+      "version": "3.40.1.1"
+    },
+    {
+      "name": "io.quarkus:quarkus-jdbc-h2",
+      "version": "3.40.1.1"
+    },
+    {
+      "name": "io.quarkus:quarkus-jdbc-h2-deployment",
+      "version": "3.40.1.1"
+    },
+    {
+      "name": "io.quarkus:quarkus-jdbc-mariadb",
+      "version": "3.40.1.1"
+    },
+    {
+      "name": "io.quarkus:quarkus-jdbc-mariadb-deployment",
+      "version": "3.40.1.1"
+    },
+    {
+      "name": "io.quarkus:quarkus-jdbc-mssql",
+      "version": "3.40.1.1"
+    },
+    {
+      "name": "io.quarkus:quarkus-jdbc-mssql-deployment",
+      "version": "3.40.1.1"
+    },
+    {
+      "name": "io.quarkus:quarkus-jdbc-mysql",
+      "version": "3.40.1.1"
+    },
+    {
+      "name": "io.quarkus:quarkus-jdbc-mysql-deployment",
+      "version": "3.40.1.1"
+    },
+    {
+      "name": "io.quarkus:quarkus-jdbc-oracle",
+      "version": "3.40.1.1"
+    },
+    {
+      "name": "io.quarkus:quarkus-jdbc-oracle-deployment",
+      "version": "3.40.1.1"
+    },
+    {
+      "name": "io.quarkus:quarkus-jdbc-postgresql",
+      "version": "3.40.1.1"
+    },
+    {
+      "name": "io.quarkus:quarkus-jdbc-postgresql-deployment",
+      "version": "3.40.1.1"
+    },
+    {
+      "name": "io.quarkus:quarkus-jsonp",
+      "version": "3.40.1.1"
+    },
+    {
+      "name": "io.quarkus:quarkus-jsonp-deployment",
+      "version": "3.40.1.1"
+    },
+    {
+      "name": "io.quarkus:quarkus-kubernetes-service-binding-spi",
+      "version": "3.40.1.1"
+    },
+    {
+      "name": "io.quarkus:quarkus-kubernetes-spi",
+      "version": "3.40.1.1"
+    },
+    {
+      "name": "io.quarkus:quarkus-logging-json",
+      "version": "3.40.1.1"
+    },
+    {
+      "name": "io.quarkus:quarkus-logging-json-deployment",
+      "version": "3.40.1.1"
+    },
+    {
+      "name": "io.quarkus:quarkus-micrometer",
+      "version": "3.40.1.1"
+    },
+    {
+      "name": "io.quarkus:quarkus-micrometer-deployment",
+      "version": "3.40.1.1"
+    },
+    {
+      "name": "io.quarkus:quarkus-micrometer-opentelemetry",
+      "version": "3.40.1.1"
+    },
+    {
+      "name": "io.quarkus:quarkus-micrometer-opentelemetry-deployment",
+      "version": "3.40.1.1"
+    },
+    {
+      "name": "io.quarkus:quarkus-micrometer-registry-prometheus",
+      "version": "3.40.1.1"
+    },
+    {
+      "name": "io.quarkus:quarkus-micrometer-registry-prometheus-deployment",
+      "version": "3.40.1.1"
+    },
+    {
+      "name": "io.quarkus:quarkus-mutiny",
+      "version": "3.40.1.1"
+    },
+    {
+      "name": "io.quarkus:quarkus-mutiny-deployment",
+      "version": "3.40.1.1"
+    },
+    {
+      "name": "io.quarkus:quarkus-narayana-jta",
+      "version": "3.40.1.1"
+    },
+    {
+      "name": "io.quarkus:quarkus-narayana-jta-deployment",
+      "version": "3.40.1.1"
+    },
+    {
+      "name": "io.quarkus:quarkus-netty",
+      "version": "3.40.1.1"
+    },
+    {
+      "name": "io.quarkus:quarkus-netty-deployment",
+      "version": "3.40.1.1"
+    },
+    {
+      "name": "io.quarkus:quarkus-opentelemetry",
+      "version": "3.40.1.1"
+    },
+    {
+      "name": "io.quarkus:quarkus-opentelemetry-deployment",
+      "version": "3.40.1.1"
+    },
+    {
+      "name": "io.quarkus:quarkus-panache-common",
+      "version": "3.40.1.1"
+    },
+    {
+      "name": "io.quarkus:quarkus-panache-common-deployment",
+      "version": "3.40.1.1"
+    },
+    {
+      "name": "io.quarkus:quarkus-panache-hibernate-common",
+      "version": "3.40.1.1"
+    },
+    {
+      "name": "io.quarkus:quarkus-panache-hibernate-common-deployment",
+      "version": "3.40.1.1"
+    },
+    {
+      "name": "io.quarkus:quarkus-reactive-datasource-spi",
+      "version": "3.40.1.1"
+    },
+    {
+      "name": "io.quarkus:quarkus-rest",
+      "version": "3.40.1.1"
+    },
+    {
+      "name": "io.quarkus:quarkus-rest-common",
+      "version": "3.40.1.1"
+    },
+    {
+      "name": "io.quarkus:quarkus-rest-common-deployment",
+      "version": "3.40.1.1"
+    },
+    {
+      "name": "io.quarkus:quarkus-rest-deployment",
+      "version": "3.40.1.1"
+    },
+    {
+      "name": "io.quarkus:quarkus-rest-jackson",
+      "version": "3.40.1.1"
+    },
+    {
+      "name": "io.quarkus:quarkus-rest-jackson-common",
+      "version": "3.40.1.1"
+    },
+    {
+      "name": "io.quarkus:quarkus-rest-jackson-common-deployment",
+      "version": "3.40.1.1"
+    },
+    {
+      "name": "io.quarkus:quarkus-rest-jackson-deployment",
+      "version": "3.40.1.1"
+    },
+    {
+      "name": "io.quarkus:quarkus-rest-server-spi-deployment",
+      "version": "3.40.1.1"
+    },
+    {
+      "name": "io.quarkus:quarkus-rest-spi-deployment",
+      "version": "3.40.1.1"
+    },
+    {
+      "name": "io.quarkus:quarkus-resteasy-common-spi",
+      "version": "3.40.1.1"
+    },
+    {
+      "name": "io.quarkus:quarkus-resteasy-server-common-spi",
+      "version": "3.40.1.1"
+    },
+    {
+      "name": "io.quarkus:quarkus-security-runtime-spi",
+      "version": "3.40.1.1"
+    },
+    {
+      "name": "io.quarkus:quarkus-security-spi",
+      "version": "3.40.1.1"
+    },
+    {
+      "name": "io.quarkus:quarkus-smallrye-context-propagation",
+      "version": "3.40.1.1"
+    },
+    {
+      "name": "io.quarkus:quarkus-smallrye-context-propagation-deployment",
+      "version": "3.40.1.1"
+    },
+    {
+      "name": "io.quarkus:quarkus-smallrye-context-propagation-spi",
+      "version": "3.40.1.1"
+    },
+    {
+      "name": "io.quarkus:quarkus-smallrye-health",
+      "version": "3.40.1.1"
+    },
+    {
+      "name": "io.quarkus:quarkus-smallrye-health-deployment",
+      "version": "3.40.1.1"
+    },
+    {
+      "name": "io.quarkus:quarkus-smallrye-health-dev",
+      "version": "3.40.1.1"
+    },
+    {
+      "name": "io.quarkus:quarkus-smallrye-health-spi",
+      "version": "3.40.1.1"
+    },
+    {
+      "name": "io.quarkus:quarkus-smallrye-openapi",
+      "version": "3.40.1.1"
+    },
+    {
+      "name": "io.quarkus:quarkus-smallrye-openapi-common-deployment",
+      "version": "3.40.1.1"
+    },
+    {
+      "name": "io.quarkus:quarkus-smallrye-openapi-deployment",
+      "version": "3.40.1.1"
+    },
+    {
+      "name": "io.quarkus:quarkus-smallrye-openapi-dev",
+      "version": "3.40.1.1"
+    },
+    {
+      "name": "io.quarkus:quarkus-smallrye-openapi-spi",
+      "version": "3.40.1.1"
+    },
+    {
+      "name": "io.quarkus:quarkus-swagger-ui",
+      "version": "3.40.1.1"
+    },
+    {
+      "name": "io.quarkus:quarkus-swagger-ui-deployment",
+      "version": "3.40.1.1"
+    },
+    {
+      "name": "io.quarkus:quarkus-tls-registry",
+      "version": "3.40.1.1"
+    },
+    {
+      "name": "io.quarkus:quarkus-tls-registry-deployment",
+      "version": "3.40.1.1"
+    },
+    {
+      "name": "io.quarkus:quarkus-tls-registry-deployment-spi",
+      "version": "3.40.1.1"
+    },
+    {
+      "name": "io.quarkus:quarkus-tls-registry-spi",
+      "version": "3.40.1.1"
+    },
+    {
+      "name": "io.quarkus:quarkus-transaction-annotations",
+      "version": "3.40.1.1"
+    },
+    {
+      "name": "io.quarkus:quarkus-undertow-spi",
+      "version": "3.40.1.1"
+    },
+    {
+      "name": "io.quarkus:quarkus-value-registry",
+      "version": "3.40.1.1"
+    },
+    {
+      "name": "io.quarkus:quarkus-vertx",
+      "version": "3.40.1.1"
+    },
+    {
+      "name": "io.quarkus:quarkus-vertx-deployment",
+      "version": "3.40.1.1"
+    },
+    {
+      "name": "io.quarkus:quarkus-vertx-deployment-spi",
+      "version": "3.40.1.1"
+    },
+    {
+      "name": "io.quarkus:quarkus-vertx-http",
+      "version": "3.40.1.1"
+    },
+    {
+      "name": "io.quarkus:quarkus-vertx-http-deployment",
+      "version": "3.40.1.1"
+    },
+    {
+      "name": "io.quarkus:quarkus-vertx-http-deployment-spi",
+      "version": "3.40.1.1"
+    },
+    {
+      "name": "io.quarkus:quarkus-vertx-latebound-mdc-provider",
+      "version": "3.40.1.1"
+    },
+    {
+      "name": "io.quarkus:quarkus-virtual-threads",
+      "version": "3.40.1.1"
+    },
+    {
+      "name": "io.quarkus:quarkus-virtual-threads-deployment",
+      "version": "3.40.1.1"
+    },
+    {
+      "name": "io.quarkus:quarkus-websockets-next-spi",
+      "version": "3.40.1.1"
+    },
+    {
+      "name": "io.quarkus.arc:arc",
+      "version": "3.40.1.1"
+    },
+    {
+      "name": "io.quarkus.arc:arc-processor",
+      "version": "3.40.1.1"
+    },
+    {
+      "name": "io.quarkus.gizmo:gizmo",
+      "version": "1.10.1"
+    },
+    {
+      "name": "io.quarkus.gizmo:gizmo2",
+      "version": "2.1.1"
+    },
+    {
+      "name": "io.quarkus.http:quarkus-http-core",
+      "version": "5.5.0"
+    },
+    {
+      "name": "io.quarkus.http:quarkus-http-http-core",
+      "version": "5.5.0"
+    },
+    {
+      "name": "io.quarkus.http:quarkus-http-servlet",
+      "version": "5.5.0"
+    },
+    {
+      "name": "io.quarkus.resteasy.reactive:resteasy-reactive",
+      "version": "3.40.1.1"
+    },
+    {
+      "name": "io.quarkus.resteasy.reactive:resteasy-reactive-common",
+      "version": "3.40.1.1"
+    },
+    {
+      "name": "io.quarkus.resteasy.reactive:resteasy-reactive-common-processor",
+      "version": "3.40.1.1"
+    },
+    {
+      "name": "io.quarkus.resteasy.reactive:resteasy-reactive-common-types",
+      "version": "3.40.1.1"
+    },
+    {
+      "name": "io.quarkus.resteasy.reactive:resteasy-reactive-jackson",
+      "version": "3.40.1.1"
+    },
+    {
+      "name": "io.quarkus.resteasy.reactive:resteasy-reactive-processor",
+      "version": "3.40.1.1"
+    },
+    {
+      "name": "io.quarkus.resteasy.reactive:resteasy-reactive-vertx",
+      "version": "3.40.1.1"
+    },
+    {
+      "name": "io.quarkus.security:quarkus-security",
+      "version": "2.3.2"
+    },
+    {
+      "name": "io.quarkus.vertx.utils:quarkus-vertx-utils",
+      "version": "3.40.1.1"
+    },
+    {
+      "name": "io.reactivex.rxjava3:rxjava",
+      "version": "3.1.12"
+    },
+    {
+      "name": "io.setl:rdf-urdna",
+      "version": "1.1"
+    },
+    {
+      "name": "io.smallrye:jandex",
+      "version": "3.6.0"
+    },
+    {
+      "name": "io.smallrye:jandex-gizmo2",
+      "version": "3.6.0"
+    },
+    {
+      "name": "io.smallrye:smallrye-context-propagation",
+      "version": "2.3.0"
+    },
+    {
+      "name": "io.smallrye:smallrye-context-propagation-api",
+      "version": "2.3.0"
+    },
+    {
+      "name": "io.smallrye:smallrye-context-propagation-jta",
+      "version": "2.3.0"
+    },
+    {
+      "name": "io.smallrye:smallrye-context-propagation-storage",
+      "version": "2.3.0"
+    },
+    {
+      "name": "io.smallrye:smallrye-fault-tolerance-vertx",
+      "version": "6.11.4"
+    },
+    {
+      "name": "io.smallrye:smallrye-health",
+      "version": "4.3.0"
+    },
+    {
+      "name": "io.smallrye:smallrye-health-api",
+      "version": "4.3.0"
+    },
+    {
+      "name": "io.smallrye:smallrye-health-provided-checks",
+      "version": "4.3.0"
+    },
+    {
+      "name": "io.smallrye:smallrye-health-ui",
+      "version": "4.3.0"
+    },
+    {
+      "name": "io.smallrye:smallrye-open-api-core",
+      "version": "4.3.5"
+    },
+    {
+      "name": "io.smallrye:smallrye-open-api-jaxrs",
+      "version": "4.3.5"
+    },
+    {
+      "name": "io.smallrye:smallrye-open-api-model",
+      "version": "4.3.5"
+    },
+    {
+      "name": "io.smallrye:smallrye-open-api-spring",
+      "version": "4.3.5"
+    },
+    {
+      "name": "io.smallrye:smallrye-open-api-ui",
+      "version": "4.3.5"
+    },
+    {
+      "name": "io.smallrye:smallrye-open-api-vertx",
+      "version": "4.3.5"
+    },
+    {
+      "name": "io.smallrye.certs:smallrye-private-key-pem-parser",
+      "version": "0.9.4"
+    },
+    {
+      "name": "io.smallrye.classfile:jdk-classfile-backport",
+      "version": "26"
+    },
+    {
+      "name": "io.smallrye.common:smallrye-common-annotation",
+      "version": "2.19.0"
+    },
+    {
+      "name": "io.smallrye.common:smallrye-common-classloader",
+      "version": "2.19.0"
+    },
+    {
+      "name": "io.smallrye.common:smallrye-common-constraint",
+      "version": "2.19.0"
+    },
+    {
+      "name": "io.smallrye.common:smallrye-common-cpu",
+      "version": "2.19.0"
+    },
+    {
+      "name": "io.smallrye.common:smallrye-common-expression",
+      "version": "2.19.0"
+    },
+    {
+      "name": "io.smallrye.common:smallrye-common-function",
+      "version": "2.19.0"
+    },
+    {
+      "name": "io.smallrye.common:smallrye-common-io",
+      "version": "2.19.0"
+    },
+    {
+      "name": "io.smallrye.common:smallrye-common-net",
+      "version": "2.19.0"
+    },
+    {
+      "name": "io.smallrye.common:smallrye-common-os",
+      "version": "2.19.0"
+    },
+    {
+      "name": "io.smallrye.common:smallrye-common-process",
+      "version": "2.19.0"
+    },
+    {
+      "name": "io.smallrye.common:smallrye-common-ref",
+      "version": "2.19.0"
+    },
+    {
+      "name": "io.smallrye.common:smallrye-common-resource",
+      "version": "2.19.0"
+    },
+    {
+      "name": "io.smallrye.common:smallrye-common-search",
+      "version": "2.19.0"
+    },
+    {
+      "name": "io.smallrye.common:smallrye-common-vertx-context",
+      "version": "2.19.0"
+    },
+    {
+      "name": "io.smallrye.config:smallrye-config",
+      "version": "3.17.2"
+    },
+    {
+      "name": "io.smallrye.config:smallrye-config-common",
+      "version": "3.17.2"
+    },
+    {
+      "name": "io.smallrye.config:smallrye-config-core",
+      "version": "3.17.2"
+    },
+    {
+      "name": "io.smallrye.config:smallrye-config-source-keystore",
+      "version": "3.17.2"
+    },
+    {
+      "name": "io.smallrye.config:smallrye-config-validator",
+      "version": "3.17.2"
+    },
+    {
+      "name": "io.smallrye.reactive:mutiny",
+      "version": "3.3.0"
+    },
+    {
+      "name": "io.smallrye.reactive:mutiny-smallrye-context-propagation",
+      "version": "3.3.0"
+    },
+    {
+      "name": "io.smallrye.reactive:mutiny-zero-flow-adapters",
+      "version": "1.2.1"
+    },
+    {
+      "name": "io.smallrye.reactive:smallrye-mutiny-vertx-auth-common",
+      "version": "3.23.1"
+    },
+    {
+      "name": "io.smallrye.reactive:smallrye-mutiny-vertx-bridge-common",
+      "version": "3.23.1"
+    },
+    {
+      "name": "io.smallrye.reactive:smallrye-mutiny-vertx-core",
+      "version": "3.23.1"
+    },
+    {
+      "name": "io.smallrye.reactive:smallrye-mutiny-vertx-runtime",
+      "version": "3.23.1"
+    },
+    {
+      "name": "io.smallrye.reactive:smallrye-mutiny-vertx-uri-template",
+      "version": "3.23.1"
+    },
+    {
+      "name": "io.smallrye.reactive:smallrye-mutiny-vertx-web",
+      "version": "3.23.1"
+    },
+    {
+      "name": "io.smallrye.reactive:smallrye-mutiny-vertx-web-common",
+      "version": "3.23.1"
+    },
+    {
+      "name": "io.smallrye.reactive:smallrye-reactive-converter-api",
+      "version": "3.0.3"
+    },
+    {
+      "name": "io.smallrye.reactive:smallrye-reactive-converter-mutiny",
+      "version": "3.0.3"
+    },
+    {
+      "name": "io.vertx:vertx-auth-common",
+      "version": "4.5.35"
+    },
+    {
+      "name": "io.vertx:vertx-bridge-common",
+      "version": "4.5.35"
+    },
+    {
+      "name": "io.vertx:vertx-codegen",
+      "version": "4.5.35"
+    },
+    {
+      "name": "io.vertx:vertx-core",
+      "version": "4.5.35"
+    },
+    {
+      "name": "io.vertx:vertx-grpc",
+      "version": "4.5.35"
+    },
+    {
+      "name": "io.vertx:vertx-grpc-client",
+      "version": "4.5.35"
+    },
+    {
+      "name": "io.vertx:vertx-grpc-common",
+      "version": "4.5.35"
+    },
+    {
+      "name": "io.vertx:vertx-grpc-server",
+      "version": "4.5.35"
+    },
+    {
+      "name": "io.vertx:vertx-uri-template",
+      "version": "4.5.35"
+    },
+    {
+      "name": "io.vertx:vertx-web",
+      "version": "4.5.35"
+    },
+    {
+      "name": "io.vertx:vertx-web-client",
+      "version": "4.5.35"
+    },
+    {
+      "name": "io.vertx:vertx-web-common",
+      "version": "4.5.35"
+    },
+    {
+      "name": "jakarta.activation:jakarta.activation-api",
+      "version": "2.1.4"
+    },
+    {
+      "name": "jakarta.annotation:jakarta.annotation-api",
+      "version": "3.0.0"
+    },
+    {
+      "name": "jakarta.el:jakarta.el-api",
+      "version": "6.0.1"
+    },
+    {
+      "name": "jakarta.enterprise:jakarta.enterprise.cdi-api",
+      "version": "4.1.0"
+    },
+    {
+      "name": "jakarta.enterprise:jakarta.enterprise.lang-model",
+      "version": "4.1.0"
+    },
+    {
+      "name": "jakarta.inject:jakarta.inject-api",
+      "version": "2.0.1"
+    },
+    {
+      "name": "jakarta.interceptor:jakarta.interceptor-api",
+      "version": "2.2.0"
+    },
+    {
+      "name": "jakarta.json:jakarta.json-api",
+      "version": "2.1.3"
+    },
+    {
+      "name": "jakarta.mail:jakarta.mail-api",
+      "version": "2.1.1"
+    },
+    {
+      "name": "jakarta.persistence:jakarta.persistence-api",
+      "version": "3.2.0"
+    },
+    {
+      "name": "jakarta.resource:jakarta.resource-api",
+      "version": "2.1.0"
+    },
+    {
+      "name": "jakarta.servlet:jakarta.servlet-api",
+      "version": "6.0.0"
+    },
+    {
+      "name": "jakarta.transaction:jakarta.transaction-api",
+      "version": "2.0.1"
+    },
+    {
+      "name": "jakarta.validation:jakarta.validation-api",
+      "version": "3.1.1"
+    },
+    {
+      "name": "jakarta.ws.rs:jakarta.ws.rs-api",
+      "version": "3.1.0"
+    },
+    {
+      "name": "jakarta.xml.bind:jakarta.xml.bind-api",
+      "version": "4.0.5"
+    },
+    {
+      "name": "jakarta.xml.soap:jakarta.xml.soap-api",
+      "version": "3.0.0"
+    },
+    {
+      "name": "javax.cache:cache-api",
+      "version": "1.1.1"
+    },
+    {
+      "name": "net.bytebuddy:byte-buddy",
+      "version": "1.18.8"
+    },
+    {
+      "name": "net.bytebuddy:byte-buddy-agent",
+      "version": "1.18.8"
+    },
+    {
+      "name": "net.java.dev.jna:jna",
+      "version": "5.8.0"
+    },
+    {
+      "name": "org.aesh:aesh",
+      "version": "3.18.2"
+    },
+    {
+      "name": "org.aesh:readline",
+      "version": "3.18.1"
+    },
+    {
+      "name": "org.aesh:readline-api",
+      "version": "3.18.1"
+    },
+    {
+      "name": "org.aesh:terminal-api",
+      "version": "3.18.1"
+    },
+    {
+      "name": "org.aesh:terminal-detect",
+      "version": "3.18.1"
+    },
+    {
+      "name": "org.aesh:terminal-tty",
+      "version": "3.18.1"
+    },
+    {
+      "name": "org.antlr:antlr4-runtime",
+      "version": "4.13.2"
+    },
+    {
+      "name": "org.apache.commons:commons-collections4",
+      "version": "4.5.0"
+    },
+    {
+      "name": "org.apache.commons:commons-compress",
+      "version": "1.28.0"
+    },
+    {
+      "name": "org.apache.commons:commons-lang3",
+      "version": "3.20.0"
+    },
+    {
+      "name": "org.apache.httpcomponents:httpclient",
+      "version": "4.5.14"
+    },
+    {
+      "name": "org.apache.httpcomponents:httpcore",
+      "version": "4.4.16"
+    },
+    {
+      "name": "org.apache.santuario:xmlsec",
+      "version": "3.0.6"
+    },
+    {
+      "name": "org.bouncycastle:bcpkix-jdk18on",
+      "version": "1.86"
+    },
+    {
+      "name": "org.bouncycastle:bcprov-jdk18on",
+      "version": "1.86"
+    },
+    {
+      "name": "org.bouncycastle:bcutil-jdk18on",
+      "version": "1.86"
+    },
+    {
+      "name": "org.crac:crac",
+      "version": "1.5.0"
+    },
+    {
+      "name": "org.eclipse.angus:angus-activation",
+      "version": "2.0.3"
+    },
+    {
+      "name": "org.eclipse.angus:angus-core",
+      "version": "2.0.5"
+    },
+    {
+      "name": "org.eclipse.angus:angus-mail",
+      "version": "2.0.5"
+    },
+    {
+      "name": "org.eclipse.angus:imap",
+      "version": "2.0.5"
+    },
+    {
+      "name": "org.eclipse.angus:logging-mailhandler",
+      "version": "2.0.5"
+    },
+    {
+      "name": "org.eclipse.angus:pop3",
+      "version": "2.0.5"
+    },
+    {
+      "name": "org.eclipse.angus:smtp",
+      "version": "2.0.5"
+    },
+    {
+      "name": "org.eclipse.microprofile.config:microprofile-config-api",
+      "version": "3.1.1"
+    },
+    {
+      "name": "org.eclipse.microprofile.context-propagation:microprofile-context-propagation-api",
+      "version": "1.3"
+    },
+    {
+      "name": "org.eclipse.microprofile.health:microprofile-health-api",
+      "version": "4.0.1"
+    },
+    {
+      "name": "org.eclipse.microprofile.openapi:microprofile-openapi-api",
+      "version": "4.1.1"
+    },
+    {
+      "name": "org.eclipse.parsson:parsson",
+      "version": "1.1.9"
+    },
+    {
+      "name": "org.freemarker:freemarker",
+      "version": "2.3.35"
+    },
+    {
+      "name": "org.glassfish.expressly:expressly",
+      "version": "6.0.0"
+    },
+    {
+      "name": "org.glassfish.jaxb:jaxb-core",
+      "version": "4.0.9"
+    },
+    {
+      "name": "org.glassfish.jaxb:jaxb-runtime",
+      "version": "4.0.9"
+    },
+    {
+      "name": "org.glassfish.jaxb:txw2",
+      "version": "4.0.9"
+    },
+    {
+      "name": "org.graalvm.sdk:nativeimage",
+      "version": "25.0.4.1"
+    },
+    {
+      "name": "org.graalvm.sdk:word",
+      "version": "25.0.4.1"
+    },
+    {
+      "name": "org.hdrhistogram:HdrHistogram",
+      "version": "2.2.2"
+    },
+    {
+      "name": "org.hibernate.models:hibernate-models",
+      "version": "1.1.2"
+    },
+    {
+      "name": "org.hibernate.orm:hibernate-community-dialects",
+      "version": "7.4.9.Final"
+    },
+    {
+      "name": "org.hibernate.orm:hibernate-core",
+      "version": "7.4.9.Final"
+    },
+    {
+      "name": "org.hibernate.orm:hibernate-graalvm",
+      "version": "7.4.9.Final"
+    },
+    {
+      "name": "org.hibernate.orm:hibernate-jcache",
+      "version": "7.4.9.Final"
+    },
+    {
+      "name": "org.hibernate.validator:hibernate-validator",
+      "version": "9.1.5.Final"
+    },
+    {
+      "name": "org.infinispan:infinispan-api",
+      "version": "16.0.15"
+    },
+    {
+      "name": "org.infinispan:infinispan-cachestore-remote",
+      "version": "16.0.15"
+    },
+    {
+      "name": "org.infinispan:infinispan-client-hotrod",
+      "version": "16.0.15"
+    },
+    {
+      "name": "org.infinispan:infinispan-commons",
+      "version": "16.0.15"
+    },
+    {
+      "name": "org.infinispan:infinispan-core",
+      "version": "16.0.15"
+    },
+    {
+      "name": "org.infinispan:infinispan-counter-api",
+      "version": "16.0.15"
+    },
+    {
+      "name": "org.infinispan:infinispan-multimap",
+      "version": "16.0.15"
+    },
+    {
+      "name": "org.infinispan.protostream:protostream",
+      "version": "6.0.7"
+    },
+    {
+      "name": "org.infinispan.protostream:protostream-types",
+      "version": "6.0.7"
+    },
+    {
+      "name": "org.jboss:jboss-transaction-spi",
+      "version": "8.0.0.Final"
+    },
+    {
+      "name": "org.jboss.logging:commons-logging-jboss-logging",
+      "version": "2.0.0.Final"
+    },
+    {
+      "name": "org.jboss.logging:jboss-logging",
+      "version": "3.6.3.Final"
+    },
+    {
+      "name": "org.jboss.logmanager:jboss-logmanager",
+      "version": "3.2.2.Final"
+    },
+    {
+      "name": "org.jboss.narayana:common",
+      "version": "7.3.4.Final"
+    },
+    {
+      "name": "org.jboss.narayana.arjunacore:arjuna",
+      "version": "7.3.4.Final"
+    },
+    {
+      "name": "org.jboss.narayana.arjunacore:txoj",
+      "version": "7.3.4.Final"
+    },
+    {
+      "name": "org.jboss.narayana.jta:cdi",
+      "version": "7.3.4.Final"
+    },
+    {
+      "name": "org.jboss.narayana.jta:jdbc",
+      "version": "7.3.4.Final"
+    },
+    {
+      "name": "org.jboss.narayana.jta:jms",
+      "version": "7.3.4.Final"
+    },
+    {
+      "name": "org.jboss.narayana.jta:jta",
+      "version": "7.3.4.Final"
+    },
+    {
+      "name": "org.jboss.narayana.jta:narayana-jta",
+      "version": "7.3.4.Final"
+    },
+    {
+      "name": "org.jboss.narayana.jts:narayana-jts-integration",
+      "version": "7.3.4.Final"
+    },
+    {
+      "name": "org.jboss.slf4j:slf4j-jboss-logmanager",
+      "version": "2.0.2.Final"
+    },
+    {
+      "name": "org.jboss.threads:jboss-threads",
+      "version": "3.9.2"
+    },
+    {
+      "name": "org.jctools:jctools-core",
+      "version": "4.0.5"
+    },
+    {
+      "name": "org.jgroups:jgroups",
+      "version": "5.5.5.Final"
+    },
+    {
+      "name": "org.jspecify:jspecify",
+      "version": "1.0.0"
+    },
+    {
+      "name": "org.jvnet.staxex:stax-ex",
+      "version": "2.0.1"
+    },
+    {
+      "name": "org.keycloak:keycloak-account-ui",
+      "version": "26.8.2"
+    },
+    {
+      "name": "org.keycloak:keycloak-admin-ui",
+      "version": "26.8.2"
+    },
+    {
+      "name": "org.keycloak:keycloak-admin-v2-api",
+      "version": "26.8.2"
+    },
+    {
+      "name": "org.keycloak:keycloak-admin-v2-services",
+      "version": "26.8.2"
+    },
+    {
+      "name": "org.keycloak:keycloak-authz-policy-common",
+      "version": "26.8.2"
+    },
+    {
+      "name": "org.keycloak:keycloak-authzen-services",
+      "version": "26.8.2"
+    },
+    {
+      "name": "org.keycloak:keycloak-common",
+      "version": "26.8.2"
+    },
+    {
+      "name": "org.keycloak:keycloak-config-api",
+      "version": "26.8.2"
+    },
+    {
+      "name": "org.keycloak:keycloak-core",
+      "version": "26.8.2"
+    },
+    {
+      "name": "org.keycloak:keycloak-crypto-default",
+      "version": "26.8.2"
+    },
+    {
+      "name": "org.keycloak:keycloak-crypto-fips1402",
+      "version": "26.8.2"
+    },
+    {
+      "name": "org.keycloak:keycloak-ipatuura-federation",
+      "version": "26.8.2"
+    },
+    {
+      "name": "org.keycloak:keycloak-kerberos-federation",
+      "version": "26.8.2"
+    },
+    {
+      "name": "org.keycloak:keycloak-ldap-federation",
+      "version": "26.8.2"
+    },
+    {
+      "name": "org.keycloak:keycloak-model-infinispan",
+      "version": "26.8.2"
+    },
+    {
+      "name": "org.keycloak:keycloak-model-jpa",
+      "version": "26.8.2"
+    },
+    {
+      "name": "org.keycloak:keycloak-model-storage",
+      "version": "26.8.2"
+    },
+    {
+      "name": "org.keycloak:keycloak-model-storage-private",
+      "version": "26.8.2"
+    },
+    {
+      "name": "org.keycloak:keycloak-model-storage-services",
+      "version": "26.8.2"
+    },
+    {
+      "name": "org.keycloak:keycloak-quarkus-server",
+      "version": "26.8.2"
+    },
+    {
+      "name": "org.keycloak:keycloak-quarkus-server-app",
+      "version": "26.8.2"
+    },
+    {
+      "name": "org.keycloak:keycloak-quarkus-server-deployment",
+      "version": "26.8.2"
+    },
+    {
+      "name": "org.keycloak:keycloak-rest-admin-ui-ext",
+      "version": "26.8.2"
+    },
+    {
+      "name": "org.keycloak:keycloak-saml-core",
+      "version": "26.8.2"
+    },
+    {
+      "name": "org.keycloak:keycloak-saml-core-public",
+      "version": "26.8.2"
+    },
+    {
+      "name": "org.keycloak:keycloak-scim-core",
+      "version": "26.8.2"
+    },
+    {
+      "name": "org.keycloak:keycloak-scim-model",
+      "version": "26.8.2"
+    },
+    {
+      "name": "org.keycloak:keycloak-scim-services",
+      "version": "26.8.2"
+    },
+    {
+      "name": "org.keycloak:keycloak-server-spi",
+      "version": "26.8.2"
+    },
+    {
+      "name": "org.keycloak:keycloak-server-spi-private",
+      "version": "26.8.2"
+    },
+    {
+      "name": "org.keycloak:keycloak-services",
+      "version": "26.8.2"
+    },
+    {
+      "name": "org.keycloak:keycloak-ssf-core",
+      "version": "26.8.2"
+    },
+    {
+      "name": "org.keycloak:keycloak-ssf-services",
+      "version": "26.8.2"
+    },
+    {
+      "name": "org.keycloak:keycloak-ssf-transmitter",
+      "version": "26.8.2"
+    },
+    {
+      "name": "org.keycloak:keycloak-sssd-federation",
+      "version": "26.8.2"
+    },
+    {
+      "name": "org.keycloak:keycloak-themes",
+      "version": "26.8.2"
+    },
+    {
+      "name": "org.keycloak:keycloak-themes-vendor",
+      "version": "26.8.2"
+    },
+    {
+      "name": "org.latencyutils:LatencyUtils",
+      "version": "2.0.3"
+    },
+    {
+      "name": "org.liquibase:liquibase-core",
+      "version": "4.33.0"
+    },
+    {
+      "name": "org.locationtech.jts:jts-core",
+      "version": "1.19.0"
+    },
+    {
+      "name": "org.mariadb.jdbc:mariadb-java-client",
+      "version": "3.5.10"
+    },
+    {
+      "name": "org.openjdk.nashorn:nashorn-core",
+      "version": "15.4"
+    },
+    {
+      "name": "org.osgi:org.osgi.namespace.extender",
+      "version": "1.0.1"
+    },
+    {
+      "name": "org.osgi:org.osgi.service.component.annotations",
+      "version": "1.5.1"
+    },
+    {
+      "name": "org.osgi:org.osgi.util.function",
+      "version": "1.0.0"
+    },
+    {
+      "name": "org.osgi:org.osgi.util.promise",
+      "version": "1.0.0"
+    },
+    {
+      "name": "org.osgi:osgi.annotation",
+      "version": "8.1.0"
+    },
+    {
+      "name": "org.ow2.asm:asm",
+      "version": "9.10.1"
+    },
+    {
+      "name": "org.ow2.asm:asm-analysis",
+      "version": "9.10.1"
+    },
+    {
+      "name": "org.ow2.asm:asm-commons",
+      "version": "9.10.1"
+    },
+    {
+      "name": "org.ow2.asm:asm-tree",
+      "version": "9.10.1"
+    },
+    {
+      "name": "org.ow2.asm:asm-util",
+      "version": "9.10.1"
+    },
+    {
+      "name": "org.postgresql:postgresql",
+      "version": "42.7.13"
+    },
+    {
+      "name": "org.reactivestreams:reactive-streams",
+      "version": "1.0.4"
+    },
+    {
+      "name": "org.slf4j:slf4j-api",
+      "version": "2.0.18"
+    },
+    {
+      "name": "org.snakeyaml:snakeyaml-engine",
+      "version": "2.6"
+    },
+    {
+      "name": "org.twitter4j:twitter4j-core",
+      "version": "4.1.2"
+    },
+    {
+      "name": "org.wildfly.common:wildfly-common",
+      "version": "1.5.4.Final-format-001"
+    },
+    {
+      "name": "org.wildfly.security:wildfly-elytron-asn1",
+      "version": "2.9.2.SP1"
+    },
+    {
+      "name": "org.wildfly.security:wildfly-elytron-auth",
+      "version": "2.9.2.SP1"
+    },
+    {
+      "name": "org.wildfly.security:wildfly-elytron-auth-server",
+      "version": "2.9.2.SP1"
+    },
+    {
+      "name": "org.wildfly.security:wildfly-elytron-base",
+      "version": "2.9.2.SP1"
+    },
+    {
+      "name": "org.wildfly.security:wildfly-elytron-credential",
+      "version": "2.9.2.SP1"
+    },
+    {
+      "name": "org.wildfly.security:wildfly-elytron-http",
+      "version": "2.9.2.SP1"
+    },
+    {
+      "name": "org.wildfly.security:wildfly-elytron-keystore",
+      "version": "2.9.2.SP1"
+    },
+    {
+      "name": "org.wildfly.security:wildfly-elytron-mechanism",
+      "version": "2.9.2.SP1"
+    },
+    {
+      "name": "org.wildfly.security:wildfly-elytron-mechanism-digest",
+      "version": "2.9.2.SP1"
+    },
+    {
+      "name": "org.wildfly.security:wildfly-elytron-mechanism-gssapi",
+      "version": "2.9.2.SP1"
+    },
+    {
+      "name": "org.wildfly.security:wildfly-elytron-mechanism-oauth2",
+      "version": "2.9.2.SP1"
+    },
+    {
+      "name": "org.wildfly.security:wildfly-elytron-mechanism-scram",
+      "version": "2.9.2.SP1"
+    },
+    {
+      "name": "org.wildfly.security:wildfly-elytron-password-impl",
+      "version": "2.9.2.SP1"
+    },
+    {
+      "name": "org.wildfly.security:wildfly-elytron-permission",
+      "version": "2.9.2.SP1"
+    },
+    {
+      "name": "org.wildfly.security:wildfly-elytron-provider-util",
+      "version": "2.9.2.SP1"
+    },
+    {
+      "name": "org.wildfly.security:wildfly-elytron-sasl",
+      "version": "2.9.2.SP1"
+    },
+    {
+      "name": "org.wildfly.security:wildfly-elytron-sasl-digest",
+      "version": "2.9.2.SP1"
+    },
+    {
+      "name": "org.wildfly.security:wildfly-elytron-sasl-external",
+      "version": "2.9.2.SP1"
+    },
+    {
+      "name": "org.wildfly.security:wildfly-elytron-sasl-gs2",
+      "version": "2.9.2.SP1"
+    },
+    {
+      "name": "org.wildfly.security:wildfly-elytron-sasl-gssapi",
+      "version": "2.9.2.SP1"
+    },
+    {
+      "name": "org.wildfly.security:wildfly-elytron-sasl-oauth2",
+      "version": "2.9.2.SP1"
+    },
+    {
+      "name": "org.wildfly.security:wildfly-elytron-sasl-plain",
+      "version": "2.9.2.SP1"
+    },
+    {
+      "name": "org.wildfly.security:wildfly-elytron-sasl-scram",
+      "version": "2.9.2.SP1"
+    },
+    {
+      "name": "org.wildfly.security:wildfly-elytron-security-manager-action",
+      "version": "2.9.2.SP1"
+    },
+    {
+      "name": "org.wildfly.security:wildfly-elytron-ssl",
+      "version": "2.9.2.SP1"
+    },
+    {
+      "name": "org.wildfly.security:wildfly-elytron-util",
+      "version": "2.9.2.SP1"
+    },
+    {
+      "name": "org.wildfly.security:wildfly-elytron-x500",
+      "version": "2.9.2.SP1"
+    },
+    {
+      "name": "org.wildfly.security:wildfly-elytron-x500-cert",
+      "version": "2.9.2.SP1"
+    },
+    {
+      "name": "org.wildfly.security:wildfly-elytron-x500-cert-util",
+      "version": "2.9.2.SP1"
+    },
+    {
+      "name": "org.yaml:snakeyaml",
+      "version": "2.0"
+    }
+  ]
+}

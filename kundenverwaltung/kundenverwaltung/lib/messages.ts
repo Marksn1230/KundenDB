@@ -1,4 +1,5 @@
 import {dueTelegramSlots,nextTelegramRun} from './telegram-schedule';
+import {cashierTelegramTick} from './cashier-telegram';
 import {phoneForWhatsApp,countries} from './phone';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
@@ -164,6 +165,7 @@ export async function sendTelegram(test = false, actor = 'scheduler', transport:
 async function schedulerTickUnlocked() {
     // A crashed request is never automatically retried: the provider may already have accepted it.
     await run("UPDATE deliveries SET status='unknown' WHERE status='processing' AND at < ?",new Date(Date.now()-300000).toISOString());
+    try{await cashierTelegramTick();}catch{await audit('scheduler','cashier_telegram.configuration','worker',{status:'not_sent'});}
     const s = await settings();
     if (s.whatsapp_enabled)
         for (const c of await everyCustomer()) {
