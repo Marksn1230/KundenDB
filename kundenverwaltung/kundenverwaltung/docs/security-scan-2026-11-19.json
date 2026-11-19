@@ -1,0 +1,162 @@
+{
+  "date": "2026-11-19",
+  "platform": "linux/amd64",
+  "scanner": {
+    "name": "Trivy",
+    "version": "0.76.2",
+    "severityFilter": "all",
+    "ignoreUnfixed": false,
+    "scanners": [
+      "vuln"
+    ]
+  },
+  "npm": [
+    {
+      "project": ".",
+      "vulnerabilities": {
+        "info": 0,
+        "low": 0,
+        "moderate": 0,
+        "high": 0,
+        "critical": 0,
+        "total": 0
+      },
+      "dependencies": {
+        "prod": 10,
+        "dev": 0,
+        "optional": 0,
+        "peer": 0,
+        "peerOptional": 0,
+        "total": 9
+      }
+    },
+    {
+      "project": "kundenverwaltung",
+      "vulnerabilities": {
+        "info": 0,
+        "low": 0,
+        "moderate": 0,
+        "high": 0,
+        "critical": 0,
+        "total": 0
+      },
+      "dependencies": {
+        "prod": 17,
+        "dev": 396,
+        "optional": 62,
+        "peer": 0,
+        "peerOptional": 0,
+        "total": 424
+      }
+    },
+    {
+      "project": "kundenverwaltung/kundenverwaltung",
+      "vulnerabilities": {
+        "info": 0,
+        "low": 0,
+        "moderate": 0,
+        "high": 0,
+        "critical": 0,
+        "total": 0
+      },
+      "dependencies": {
+        "prod": 233,
+        "dev": 330,
+        "optional": 116,
+        "peer": 1,
+        "peerOptional": 0,
+        "total": 601
+      }
+    }
+  ],
+  "images": [
+    {
+      "name": "kundenraum:security-update",
+      "artifactId": "sha256:02b3a278fcb0b70632adfeae531f93d11e2e61863e434cbbe1660a0acbde2039",
+      "scannedAt": "2026-11-19T15:09:37.844294219Z",
+      "vulnerabilities": 0,
+      "scannedTargets": [
+        {
+          "target": "kundenraum:security-update (alpine 3.24.4)",
+          "type": "alpine"
+        },
+        {
+          "target": "Node.js",
+          "type": "node-pkg"
+        }
+      ]
+    },
+    {
+      "name": "kundenraum-keycloak:26.8.2-security.1",
+      "artifactId": "sha256:6a87df2e82adf2f6ec9fae8055a3e366b4349340c228ef2bf596b297d47edc67",
+      "scannedAt": "2026-11-19T15:00:34.39848429Z",
+      "vulnerabilities": 0,
+      "scannedTargets": [
+        {
+          "target": "kundenraum-keycloak:26.8.2-security.1 (alpine 3.24.4)",
+          "type": "alpine"
+        },
+        {
+          "target": "Java",
+          "type": "jar"
+        }
+      ]
+    },
+    {
+      "name": "kundenraum-caddy:2.11.9-security.1",
+      "artifactId": "sha256:6fc033055aaddd9adea271de0043a0d0ab56ff6a058cedbc4e7bd99a6e2f6169",
+      "scannedAt": "2026-11-19T15:00:43.882968204Z",
+      "vulnerabilities": 0,
+      "scannedTargets": [
+        {
+          "target": "kundenraum-caddy:2.11.9-security.1 (alpine 3.24.4)",
+          "type": "alpine"
+        },
+        {
+          "target": "usr/bin/caddy",
+          "type": "gobinary"
+        }
+      ]
+    },
+    {
+      "name": "kundenraum-postgres:17.12-security.1",
+      "artifactId": "sha256:f7f87e8c503c2c3adc98647364b48a69d581fe4d2bd1adaa1eef26fa960b2c94",
+      "scannedAt": "2026-11-19T15:01:42.775831234Z",
+      "vulnerabilities": 0,
+      "scannedTargets": [
+        {
+          "target": "kundenraum-postgres:17.12-security.1 (alpine 3.24.4)",
+          "type": "alpine"
+        },
+        {
+          "target": "usr/local/bin/gosu",
+          "type": "gobinary"
+        }
+      ]
+    }
+  ],
+  "validation": {
+    "tests": 77,
+    "passed": 77,
+    "failed": 0,
+    "skipped": 0,
+    "typecheck": "passed",
+    "changedScriptLint": "passed",
+    "productionImageBuilds": "passed",
+    "realBrowserTests": [
+      "administrator login with OTP",
+      "cashier isolation and payment replay",
+      "customer editor close confirmation",
+      "PostgreSQL backup download and restore",
+      "rollback after injected restore failure",
+      "final image direct Node migration and worker startup",
+      "final image OTP login"
+    ]
+  },
+  "scopeNotes": [
+    "No remote production server deployment was performed.",
+    "Cached Windows tools and global host installations are not container scan targets.",
+    "Windows Java startup uses the vendor Base64-intrinsic mitigation until the patched platform archive is available.",
+    "Repository-wide lint was not clean because of existing generated-file and explicit-any findings; changed-script lint and TypeScript checks passed."
+  ]
+}

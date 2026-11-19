@@ -1,0 +1,38 @@
+{
+  "keycloakVersion": "26.8.2",
+  "revision": 1,
+  "artifacts": [
+    {
+      "file": "com.google.guava.guava-33.6.0-jre.jar",
+      "coordinate": "com.google.guava:guava",
+      "version": "33.7.2-jre",
+      "originalSha256": "dc573e1fca4fd5454f4a5fd3d7da2df03002876a4175bafc14a95980dd7713b3",
+      "sha256": "b530942257fb935f8b2cfaa5f8eb5bd59c555fd8e8d01b8ce98912e077ea606c",
+      "url": "https://repo.maven.apache.org/maven2/com/google/guava/guava/33.7.2-jre/guava-33.7.2-jre.jar"
+    },
+    {
+      "file": "io.opentelemetry.opentelemetry-api-1.62.0.jar",
+      "coordinate": "io.opentelemetry:opentelemetry-api",
+      "version": "1.67.0",
+      "originalSha256": "d58143928c049233653e6bf1282ff8a767ebdd5e6a82b3f336158c30e40b431d",
+      "sha256": "538d1dff2f9a37aecbc0ef98fd17273a3affb058e734e6763a3a07a38a5fdc59",
+      "url": "https://repo.maven.apache.org/maven2/io/opentelemetry/opentelemetry-api/1.67.0/opentelemetry-api-1.67.0.jar"
+    },
+    {
+      "file": "io.opentelemetry.opentelemetry-context-1.62.0.jar",
+      "coordinate": "io.opentelemetry:opentelemetry-context",
+      "version": "1.67.0",
+      "originalSha256": "8ec86c3609222b9b6307bf40154c1f1c288d1f18ada0155409e7797adbdbe517",
+      "sha256": "40fb813fb5e27ec2691daa29c81b572b5b1541ef9b41e62490c3ee3e6407c55e",
+      "url": "https://repo.maven.apache.org/maven2/io/opentelemetry/opentelemetry-context/1.67.0/opentelemetry-context-1.67.0.jar"
+    },
+    {
+      "file": "org.mariadb.jdbc.mariadb-java-client-3.5.10.jar",
+      "coordinate": "org.mariadb.jdbc:mariadb-java-client",
+      "version": "3.5.11",
+      "originalSha256": "919b8c1c771d9ee3465811462f242c9543ab401e140c64988ddbf1d8abcb18b2",
+      "sha256": "42604178b9e57ec08ee0035079961516f086e455d0141f0b22c6eff29fb2fff4",
+      "url": "https://repo.maven.apache.org/maven2/org/mariadb/jdbc/mariadb-java-client/3.5.11/mariadb-java-client-3.5.11.jar"
+    }
+  ]
+}

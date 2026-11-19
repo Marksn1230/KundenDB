@@ -54,3 +54,7 @@ Aktualisierungsimporte verlangen MAC-Zustimmung pro Zeile auch auf dem Server; k
 Caddy erhält explizit nur den ACME-Issuer von Let’s Encrypt; Staging und Production sind getrennte Verzeichnisse. DNS muss zu allen angegebenen öffentlichen Server-Adressen passen. Interaktiver Plan und ausdrückliche Zustimmung vor .env-Änderung, geschützte Originalkopie, eingeschränkte Wiederherstellung auf Domainwerte; Secrets bleiben aus Vorschau/Logs. HTTPS_ENABLED=false ist eine bewusst gewählte unverschlüsselte Betriebsart; Cookie-/IdP-HTTPS-Flags werden passend umgestellt. HTTPS bleibt Standard für Produktion, Staging dient ausschließlich Tests.
 
 Importfreigaben unterscheiden Datum, Name und MAC serverseitig. Einzelne Vorschläge erteilen keine Zustimmung zu anderen Feldern. Fehlende Datumswerte löschen keine Daten, erstmaliges Datum ändert den aktuellen Zeitraum, Versions-/Trefferlage wird beim Commit unter Transaktionssperre geprüft. Die Fälligkeitsübersicht zeigt nur aktuelle Zeiträume; ihre Löschaktionen verwenden dieselbe Adminprüfung und Bestätigung wie die übrige Oberfläche.
+
+## Sicherheitsupdate 19.11.2026
+
+Aktualisierte Laufzeiten, Bibliothekskorrekturen, Buildvoraussetzungen und Scan-Nachweise: [SECURITY-UPDATES.md](SECURITY-UPDATES.md).

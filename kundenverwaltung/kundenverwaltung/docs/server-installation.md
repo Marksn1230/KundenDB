@@ -143,7 +143,7 @@ Für einen anderen vorhandenen Branch git switch BRANCH und git pull --ff-only o
 
 Im geprüften Repository ist **keine GHCR-Veröffentlichung konfiguriert**. Compose referenziert das lokal gebaute Image kundenraum mit APP_VERSION als Tag, keine veröffentlichte ghcr.io-Adresse. Daher unten **aus dem Clone bauen**. Eine GHCR-Anmeldung oder docker compose pull für das Anwendungsimage ist für diesen Stand kein vorgesehener Installationsweg.
 
-Die Fremdimages von PostgreSQL, Keycloak und Caddy werden unten mit docker compose pull db identity-db keycloak caddy geladen. Dafür ist keine private Registry vorgesehen. Ein SSH-Deploy-Key authentifiziert Git-Zugriffe, keine Container-Registry.
+Die Fremdimages von PostgreSQL, Keycloak und Caddy werden unten mit docker compose build --pull web keycloak caddy db geladen. Dafür ist keine private Registry vorgesehen. Ein SSH-Deploy-Key authentifiziert Git-Zugriffe, keine Container-Registry.
 
 ## 3. Anwendung und Datenbank konfigurieren
 
@@ -159,7 +159,7 @@ mkdir -p transfer backups
 chmod 700 transfer backups
 sudo docker run --rm --user "$(id -u):$(id -g)" \
   --mount "type=bind,source=$PWD,target=/work" --workdir /work \
-  node:26.13.0-bookworm-slim \
+  node:26.13.1-bookworm-slim \
   node scripts/setup-server.mjs \
   --domain kunden.example.at \
   --email admin@example.at \
@@ -229,8 +229,7 @@ Die Reihenfolge ist wesentlich: Datenbanken, Migration, Keycloak, persönliches 
 set -euo pipefail
 cd /opt/kundenraum/kundenverwaltung/kundenverwaltung
 sudo docker compose -f compose.server.yml config --quiet
-sudo docker compose -f compose.server.yml pull db identity-db keycloak caddy
-sudo docker compose -f compose.server.yml build web
+sudo docker compose -f compose.server.yml build --pull web keycloak caddy db
 sudo docker compose -f compose.server.yml up -d --wait db identity-db
 sudo docker compose -f compose.server.yml run --rm migrate
 sudo docker compose -f compose.server.yml up -d keycloak
@@ -414,7 +413,7 @@ git -C /opt/kundenraum switch --detach "$RESTORE_COMMIT"
 cp "$BACKUP_DIR/server.env" .env
 chmod 600 .env
 sudo docker compose -f compose.server.yml config --quiet
-sudo docker compose -f compose.server.yml build web
+sudo docker compose -f compose.server.yml build --pull web keycloak caddy db
 sudo docker compose -f compose.server.yml up -d --wait db identity-db
 sudo docker compose -f compose.server.yml exec -T db \
   pg_restore --list < "$BACKUP_DIR/kundenraum.dump" >/dev/null

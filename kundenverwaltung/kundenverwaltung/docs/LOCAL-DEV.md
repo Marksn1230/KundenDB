@@ -22,3 +22,5 @@ Bei ausgefallenem Keycloak zeigt die Loginseite einen verständlichen Hinweis. N
 Keycloak-Konfiguration: Der Scope `basic` liefert die notwendige Benutzerkennung `sub`. API-Zielgruppe `kundenraum-api` und Introspection-Client `kundenraum-web` werden als getrennte Audience-Mapper ausgegeben. Der Management-Audience-Resolver ergänzt nur Zielgruppen, für die der Benutzer tatsächlich Clientrollen hat; damit kann der technische Service-Account die ihm zugewiesene Login-Verwaltung aufrufen.
 
 Keycloak 26.8 verlangt für Management-Aufrufe zusätzlich den optionalen Scope `kc-admin-api`; ausschließlich der serverseitige Client-Credentials-Aufruf fordert ihn an. Der mitgelieferte Compose-Dienst ist auf die getestete Version 26.8.2 gesetzt.
+
+Sicherheitsstand und lokale Laufzeitupdates: [SECURITY-UPDATES.md](SECURITY-UPDATES.md). Der Starter aktualisiert die gepr?ften Keycloak-Bibliotheken nur bei angehaltenem lokalen Identit?tsprozess und deaktiviert den verwundbaren Java-Base64-Intrinsic.

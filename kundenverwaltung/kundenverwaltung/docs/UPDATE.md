@@ -100,7 +100,7 @@ Ein fehlgeschlagenes `sudo -n` oder eine Vorprüfung hat dann noch keine Anwendu
 |---|---|
 | `01-snapshot` | Alte Commit-ID, Quellarchiv, `.env`, Compose-Datei und das tatsächlich laufende alte Dockerimage sichern. |
 | `02-source` | Fast-forward auf den zuvor abgerufenen GitHub-Commit; prüfen, dass `.env` unverändert bleibt. Kein Reset, kein automatischer Konflikt-Merge. |
-| `03-build` | Neues Web-/Workerimage bauen. Bis hier läuft die bisherige Anwendung weiter. |
+| `03-build` | Neue Web-/Worker-, Keycloak- und Caddy-Images mit Sicherheitskorrekturen bauen. Bis hier läuft die bisherige Anwendung weiter. |
 | `04-stop` | Caddy, Web, Worker und Keycloak für die Wartung anhalten. PostgreSQL und Docker selbst bleiben in Betrieb. |
 | `05-backups` | Beide Datenbanken gemeinsam im Custom-Format sichern, Archivlisten und Prüfsummen erstellen und Kunden-/Periodenzahlen festhalten. |
 | `06-databases` | Bisherige Datenbankdienste und Keycloak starten, separate Restore-Datenbank und Sicherheitssteuerung bereitstellen. Bestehende Volumes bleiben erhalten. |

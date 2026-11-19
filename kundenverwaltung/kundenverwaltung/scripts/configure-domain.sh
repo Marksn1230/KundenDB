@@ -7,7 +7,7 @@ node_tool() {
  if command -v node >/dev/null 2>&1 && node -e 'process.exit(Number(process.versions.node.split(".")[0])>=18?0:1)' >/dev/null 2>&1; then
   node scripts/configure-domain.mjs "$@"
  else
-  docker run --rm -i --network host --user "$(id -u):$(id -g)" --mount "type=bind,source=$PROJECT_DIR,target=/work" --workdir /work node:26.13.0-bookworm-slim node scripts/configure-domain.mjs "$@"
+  docker run --rm -i --network host --user "$(id -u):$(id -g)" --mount "type=bind,source=$PROJECT_DIR,target=/work" --workdir /work node:26.13.1-bookworm-slim node scripts/configure-domain.mjs "$@"
  fi
 }
 if [[ "${1:-}" == --status ]]; then node_tool --status; exit $?; fi

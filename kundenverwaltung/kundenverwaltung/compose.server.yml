@@ -2,7 +2,7 @@
   "name": "kundenraum",
   "services": {
     "db": {
-      "image": "postgres:17.11-alpine",
+      "image": "kundenraum-postgres:17.12-security.1",
       "environment": {
         "POSTGRES_USER": "postgres",
         "POSTGRES_PASSWORD": "${POSTGRES_ADMIN_PASSWORD:?POSTGRES_ADMIN_PASSWORD setzen}",
@@ -23,10 +23,14 @@
         "timeout": "5s",
         "retries": 30
       },
-      "restart": "unless-stopped"
+      "restart": "unless-stopped",
+      "build": {
+        "context": ".",
+        "dockerfile": "deploy/Postgres.Dockerfile"
+      }
     },
     "identity-db": {
-      "image": "postgres:17.11-alpine",
+      "image": "kundenraum-postgres:17.12-security.1",
       "environment": {
         "POSTGRES_USER": "postgres",
         "POSTGRES_PASSWORD": "${KEYCLOAK_DB_ADMIN_PASSWORD:?KEYCLOAK_DB_ADMIN_PASSWORD setzen}",
@@ -50,7 +54,7 @@
       "restart": "unless-stopped"
     },
     "keycloak": {
-      "image": "quay.io/keycloak/keycloak:26.8.2",
+      "image": "kundenraum-keycloak:26.8.2-security.1",
       "command": [
         ". /opt/keycloak/domain-env.sh; export KC_HOSTNAME=\"$$APP_URL/auth\"; exec /opt/keycloak/bin/kc.sh start --import-realm"
       ],
@@ -69,7 +73,8 @@
         "HTTPS_ENABLED": "${HTTPS_ENABLED:-true}",
         "ACME_EMAIL": "${ACME_EMAIL:-}",
         "ACME_ENV": "${ACME_ENV:-production}",
-        "KC_PROXY_TRUSTED_ADDRESSES": "172.30.93.2"
+        "KC_PROXY_TRUSTED_ADDRESSES": "172.30.93.2",
+        "JAVA_OPTS_APPEND": "-XX:-UseBASE64Intrinsics"
       },
       "volumes": [
         "./keycloak/kundenraum-realm.json:/opt/keycloak/data/import/kundenraum-realm.json:ro",
@@ -91,6 +96,10 @@
         "identity-proxy": {
           "ipv4_address": "172.30.93.3"
         }
+      },
+      "build": {
+        "context": ".",
+        "dockerfile": "deploy/Keycloak.Dockerfile"
       }
     },
     "web": {
@@ -162,9 +171,10 @@
     "worker": {
       "image": "kundenraum:${APP_VERSION:-0.4.0}",
       "command": [
-        "npm",
-        "run",
-        "worker"
+        "node",
+        "--import",
+        "tsx",
+        "scripts/worker.ts"
       ],
       "environment": {
         "WHATSAPP_API_VERSION": "${WHATSAPP_API_VERSION:-}",
@@ -197,7 +207,7 @@
       "restart": "unless-stopped"
     },
     "caddy": {
-      "image": "caddy:2.11.9-alpine",
+      "image": "kundenraum-caddy:2.11.9-security.1",
       "environment": {
         "APP_DOMAIN": "${APP_DOMAIN:?APP_DOMAIN setzen}",
         "HTTPS_ENABLED": "${HTTPS_ENABLED:-true}",
@@ -240,6 +250,9 @@
         "identity-proxy": {
           "ipv4_address": "172.30.93.2"
         }
+      },
+      "build": {
+        "context": "./deploy/caddy"
       }
     },
     "migrate": {
@@ -248,9 +261,10 @@
       ],
       "image": "kundenraum:${APP_VERSION:-0.4.0}",
       "command": [
-        "npm",
-        "run",
-        "migrate"
+        "node",
+        "--import",
+        "tsx",
+        "scripts/migrate.ts"
       ],
       "environment": {
         "DATABASE_URL": "${DATABASE_URL:?DATABASE_URL setzen}"
@@ -308,7 +322,7 @@
       ]
     },
     "restore-db": {
-      "image": "postgres:17.11-alpine",
+      "image": "kundenraum-postgres:17.12-security.1",
       "environment": {
         "POSTGRES_USER": "postgres",
         "POSTGRES_PASSWORD": "${POSTGRES_ADMIN_PASSWORD:?required}",

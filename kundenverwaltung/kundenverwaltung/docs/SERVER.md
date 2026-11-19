@@ -49,7 +49,7 @@ cp deploy/.env.example .env
 chmod 600 .env
 mkdir -p transfer backups
 chmod 700 transfer backups
-sudo docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/work" -w /work node:26.13.0-bookworm-slim node scripts/setup-server.mjs --domain kunden.example.com --email admin@example.com --admin-username mein.admin
+sudo docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/work" -w /work node:26.13.1-bookworm-slim node scripts/setup-server.mjs --domain kunden.example.com --email admin@example.com --admin-username mein.admin
 ```
 
 Im letzten Befehl eigene Domain, Zertifikatskontakt und persönlichen Benutzernamen einsetzen. Das Skript ersetzt GENERIEREN durch individuelle kryptografische Zufallswerte und gibt keine Geheimnisse aus. Eine bereits initialisierte .env wird nicht überschrieben. Die Datei bei Bedarf ausschließlich lokal mit einem Editor öffnen, nie in Tickets/Logs kopieren.
@@ -64,7 +64,7 @@ Passwörter bestehender PostgreSQL-Volumes werden durch eine Änderung von .env 
 set -e
 cd /opt/kundenraum
 sudo docker compose -f compose.server.yml config --quiet
-sudo docker compose -f compose.server.yml build web
+sudo docker compose -f compose.server.yml build --pull web keycloak caddy db
 sudo docker compose -f compose.server.yml up -d db identity-db
 sudo docker compose -f compose.server.yml run --rm migrate
 sudo docker compose -f compose.server.yml up -d keycloak
@@ -173,7 +173,7 @@ snapshot:sqlite erstellt mit VACUUM INTO eine konsistente neue Datei und übersc
 
 ```bash
 set -e
-sudo docker compose -f compose.server.yml run --rm migrate npm run migrate:sqlite-to-postgres -- --sqlite /transfer/kunden.sqlite
+sudo docker compose -f compose.server.yml run --rm migrate node --import tsx scripts/migrate-sqlite-to-postgres.ts --sqlite /transfer/kunden.sqlite
 ```
 
 Die Übernahme läuft transaktional, erhält IDs/Nummern/Historiendaten und setzt Sequenzen fort. Flüchtige Vorschauen und Sitzungen werden nicht übertragen; unklare laufende Sendungen werden zur Prüfung markiert. Persönliche Login-Konten sind in Keycloak gespeichert: Bei neuer Identity-Datenbank separat kontrolliert migrieren (Keycloak-DB-Backup/Restore mit identischer Version und Clientkonfiguration) oder persönliche Konten neu anlegen. Die SQLite-Übernahme allein überträgt keine IdP-Passwörter oder OTP-Geheimnisse.

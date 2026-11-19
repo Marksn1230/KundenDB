@@ -160,3 +160,16 @@ Technische Prüfung: TypeScript, Produktionsbuild, Dockerbuild und **75 Tests er
 Der Steuerungsdienst benötigt den Docker-Socket ausschließlich in seinem eigenen Container, veröffentlicht keinen Port und nimmt keine HTTP-Aufträge entgegen. Die Webanwendung hat keinen Socketzugriff. Bootstrap und Aktivierung werden über dieselbe PostgreSQL-Sperre serialisiert. Generierte Regeln liegen in einem eigenen Volume, das Caddy nur lesen kann. Dokumentation: WORKFLOWS.md, UPDATE.md und OpenAPI aktualisiert; Altdatei wird beim Update separat gesichert und blockiert den Quellcheck nicht.
 
 Die Anwendung bleibt im isolierten lokalen Testprojekt unter https://kundenraum.localhost erreichbar. Alle IP-/Headerprüfungen verwendeten ausschließlich interne Testquellen und fiktive Konten; kein Zugriff auf den entfernten Server des Anwenders.
+
+## Sicherheitsupdate 19.11.2026
+
+Pruefumgebung: Windows mit projektlokalem Node.js 26.13.1; Docker Linux/amd64. Alle vier neuen Laufzeitimages erfolgreich gebaut: Anwendung, Keycloak, Caddy und PostgreSQL. PostgreSQL-17.11-Testvolumes ohne Zuruecksetzen auf 17.12 weiterverwendet.
+
+- Drei npm-Lockdateien erneut live gegen registry.npmjs.org geprueft: jeweils 0 bekannte Schwachstellen.
+- Trivy 0.76.2, Scanner vuln, alle Schweregrade und ohne ignore-unfixed: 0 CVEs in jedem der vier fertigen Images. Artefakt-IDs und Scanzeitpunkte: [security-scan-2026-11-19.json](security-scan-2026-11-19.json).
+- 77 Tests bestanden, 0 Fehler, 0 uebersprungen; TypeScript und gezieltes ESLint fuer die geaenderten Skripte ohne Fehler. Der globale bestehende Lintlauf wird nicht als bestanden ausgegeben: generierte .next-dev-/Laufzeitdateien und bestehende explicit-any-Funde werden vom bisherigen ESLint-Aufruf mitgeprueft.
+- Echte HTTPS-Browserpruefung gegen die aktualisierten Alpine-Images: Admin mit OTP, Kassierer ohne OTP mit getrennten Listen, gesperrte Fremdzugriffe, Zahlung/Replays und Editorbestaetigungen erfolgreich.
+- Echter PostgreSQL-17.12-Backupdownload, separater Restore, Sicherheitsbackup und provozierter Fehler mit vollstaendigem Rollback erfolgreich.
+- Nach Entfernen des Paketmanagers aus dem fertigen Anwendungsimage: Worker gesund, Migration direkt ueber Node erfolgreich und Admin-OTP-Login erneut erfolgreich.
+
+Keine entfernte Produktivinstallation aktualisiert, keine Produktivnachrichten versendet. Die lokalen Windows-Testbinaries und globalen Hostinstallationen sind nicht Gegenstand der Container-Scans. Der lokale Java-Starter aktualisiert beim naechsten Start seine Bibliotheken und setzt den dokumentierten Base64-Intrinsic-Schutz. Hintergruende und Rollout: [SECURITY-UPDATES.md](SECURITY-UPDATES.md).

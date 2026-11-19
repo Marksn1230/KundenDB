@@ -4,6 +4,7 @@ import {spawn} from 'node:child_process';
 import {createHash,randomBytes} from 'node:crypto';
 import {Readable} from 'node:stream';
 import {pipeline} from 'node:stream/promises';
+import {patchIdentity,identityPatchNeeded,manifest as securityManifest} from './patch-keycloak.mjs';
 const root=process.cwd(),runtime=path.join(root,'.runtime');
 if(process.platform!=='win32')throw new Error('Dieser portable Starter ist für Windows. Unter Linux bitte Docker Compose verwenden.');
 mkdirSync(runtime,{recursive:true});
@@ -32,6 +33,26 @@ async function download(url,file,checksum){if(!url.startsWith('https://github.co
 async function extract(archive,destination){mkdirSync(destination,{recursive:true});console.log('Entpacke '+path.basename(archive)+' …');await new Promise((resolve,reject)=>{const child=spawn('powershell.exe',['-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',path.join(root,'scripts/expand-local-runtime.ps1'),'-Archive',archive,'-Destination',destination],{windowsHide:true,stdio:'inherit'});child.on('error',reject);child.on('exit',code=>code===0?resolve():reject(new Error('Entpacken fehlgeschlagen.')));});}
 const installationFile=path.join(runtime,'installations.json');
 let installation=existsSync(installationFile)?JSON.parse(readFileSync(installationFile,'utf8')):{};
+const processFile=path.join(runtime,'processes.json');const processes=existsSync(processFile)?JSON.parse(readFileSync(processFile,'utf8')):{};
+async function stopIdentityForUpdate(){
+ if(!processes.keycloak?.pid||!installation.keycloakHome){if(await healthy(internalDiscovery))throw new Error('Lokalen Keycloak vor dem Sicherheitsupdate beenden; kein eindeutig verwalteter Prozess vorhanden.');return;}
+ await new Promise((resolve,reject)=>{const child=spawn('powershell.exe',['-NoProfile','-NonInteractive','-File',path.join(root,'scripts/stop-local-identity.ps1'),'-ProcessIdToStop',String(processes.keycloak.pid),'-ExpectedRoot',installation.keycloakHome],{windowsHide:true,stdio:'inherit'});child.on('error',reject);child.on('exit',code=>code===0?resolve():reject(new Error('Lokaler Keycloak konnte nicht für das Update angehalten werden.')));});
+ for(let n=0;n<50;n++){if(!await healthy(internalDiscovery))return;await delay(100);}
+ throw new Error('Lokaler Keycloak läuft noch; Bibliotheken werden nicht verändert.');
+}
+// Prefer the fixed Windows JDK once the vendor publishes that platform asset.
+// The Base64 intrinsic is disabled on every launch, also while publication is pending.
+if(installation.javaSecurityVersion!=='25.0.5.1+2'){
+ const release=await json('https://api.github.com/repos/adoptium/temurin25-binaries/releases/tags/jdk-25.0.5.1%2B2',{headers:{'User-Agent':'kundenraum-local-dev'}});
+ const asset=release.assets?.find(a=>a.name.startsWith('OpenJDK25U-jdk_x64_windows_hotspot_')&&a.name.endsWith('.zip'));
+ if(asset?.digest?.startsWith('sha256:')){
+  const archive=path.join(runtime,asset.name),destination=path.join(runtime,'java','25.0.5.1+2');
+  await download(asset.browser_download_url,archive,asset.digest.slice(7));await extract(archive,destination);
+  const home=path.join(destination,readdirSync(destination).find(name=>existsSync(path.join(destination,name,'bin/java.exe'))));
+  await stopIdentityForUpdate();installation.javaHome=home;installation.javaSecurityVersion='25.0.5.1+2';
+ }
+}
+
 if(!installation.javaHome||!existsSync(path.join(installation.javaHome,'bin/java.exe'))){
   const releases=await json('https://api.adoptium.net/v3/assets/latest/25/hotspot?architecture=x64&image_type=jdk&os=windows&vendor=eclipse');
   const pkg=releases[0]?.binary?.package;if(!pkg?.checksum||!pkg?.link?.startsWith('https://github.com/adoptium/'))throw new Error('Keine verifizierbare Java-Distribution gefunden.');
@@ -46,8 +67,10 @@ if(!installation.keycloakHome||!existsSync(path.join(installation.keycloakHome,'
   const archive=path.join(runtime,asset.name),destination=path.join(runtime,'identity');await download(asset.browser_download_url,archive,asset.digest.slice(7));await extract(archive,destination);
   installation.keycloakHome=path.join(destination,'keycloak-'+release.tag_name);installation.keycloakVersion=release.tag_name;
 }
+if(installation.keycloakVersion!==securityManifest.keycloakVersion)throw new Error('Keycloak-Version stimmt nicht mit dem geprüften Sicherheitsmanifest überein.');
+if(await identityPatchNeeded(installation.keycloakHome)){await stopIdentityForUpdate();await patchIdentity(installation.keycloakHome);}
 writeFileSync(installationFile,JSON.stringify(installation,null,2));
-const processFile=path.join(runtime,'processes.json');const processes=existsSync(processFile)?JSON.parse(readFileSync(processFile,'utf8')):{};
+
 function launch(name,command,args,extraEnv={},cwd=root){const log=openSync(path.join(runtime,name+'.log'),'a');const child=spawn(command,args,{cwd,env:{...env,...extraEnv},detached:true,windowsHide:true,stdio:['ignore',log,log]});child.on('error',e=>console.error(name+': '+e.name));child.unref();closeSync(log);processes[name]={pid:child.pid,started_at:new Date().toISOString()};writeFileSync(processFile,JSON.stringify(processes,null,2));console.log(name+' gestartet (PID '+child.pid+').');return child;}
 if(publicIdentityChanged&&processes.keycloak?.pid){await new Promise((resolve,reject)=>{const child=spawn('powershell.exe',['-NoProfile','-NonInteractive','-File',path.join(root,'scripts/stop-local-identity.ps1'),'-ProcessIdToStop',String(processes.keycloak.pid),'-ExpectedRoot',installation.keycloakHome],{windowsHide:true,stdio:'inherit'});child.on('exit',code=>code===0?resolve():reject(new Error('Alte lokale Identitätslaufzeit konnte nicht angehalten werden.')));});}
 if(!await healthy(internalDiscovery)){
@@ -56,9 +79,8 @@ if(!await healthy(internalDiscovery)){
   realm.verifyEmail=false;realm.requiredActions=realm.requiredActions.map(a=>a.alias==='VERIFY_EMAIL'?{...a,defaultAction:false}:a);
   cpSync(path.join(root,'keycloak/theme/kundenraum'),path.join(installation.keycloakHome,'themes/kundenraum'),{recursive:true});
   const importDir=path.join(installation.keycloakHome,'data/import');mkdirSync(importDir,{recursive:true});writeFileSync(path.join(importDir,'kundenraum-realm.json'),JSON.stringify(realm,null,2));
-  const kc=path.join(installation.keycloakHome,'bin/kc.bat');
   const java=path.join(installation.javaHome,'bin/java.exe');
-  const javaArgs=['-Xms64m','-Xmx512m','-XX:MaxMetaspaceSize=256m','-Dfile.encoding=UTF-8','-Dsun.stdout.encoding=UTF-8','-Dsun.err.encoding=UTF-8','-Duser.language=en','-Duser.country=US',
+  const javaArgs=['-XX:-UseBASE64Intrinsics','-Xms64m','-Xmx512m','-XX:MaxMetaspaceSize=256m','-Dfile.encoding=UTF-8','-Dsun.stdout.encoding=UTF-8','-Dsun.err.encoding=UTF-8','-Duser.language=en','-Duser.country=US',
     '--add-opens=java.base/java.util=ALL-UNNAMED','--add-opens=java.base/java.util.concurrent=ALL-UNNAMED','--add-opens=java.base/java.security=ALL-UNNAMED','--add-opens=java.base/java.lang=ALL-UNNAMED','--enable-native-access=ALL-UNNAMED',
     '-Djava.util.concurrent.ForkJoinPool.common.threadFactory=io.quarkus.bootstrap.forkjoin.QuarkusForkJoinWorkerThreadFactory','-Djava.util.logging.manager=org.jboss.logmanager.LogManager','-Dquarkus-log-max-startup-records=10000','-Dpicocli.disable.closures=true',
     '-Dkc.home.dir='+installation.keycloakHome.replaceAll('\\','/'),'-Djboss.server.config.dir='+path.join(installation.keycloakHome,'conf'),'-Dkeycloak.theme.dir='+path.join(installation.keycloakHome,'themes'),

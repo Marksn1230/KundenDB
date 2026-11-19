@@ -26,11 +26,11 @@
     "jose": "^6.2.16",
     "libphonenumber-js": "^1.13.15",
     "lucide-react": "^1.70.0",
-    "next": "16.4.5",
+    "next": "16.4.6",
     "openid-client": "^6.8.9",
     "pg": "^8.23.1",
-    "react": "19.3.0",
-    "react-dom": "19.3.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
     "zod": "^4.6.7"
   },
   "devDependencies": {
@@ -42,7 +42,7 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^9",
-    "eslint-config-next": "16.4.5",
+    "eslint-config-next": "16.4.6",
     "playwright": "^1.65.0",
     "tailwindcss": "^4",
     "tsx": "^4.23.15",
@@ -53,7 +53,10 @@
       "uuid": "11.1.1"
     },
     "@typescript-eslint/typescript-estree": {
-      "minimatch": "11.0.1"
+      "minimatch": "11.0.9"
     }
+  },
+  "engines": {
+    "node": ">=26.13.1 <27"
   }
 }

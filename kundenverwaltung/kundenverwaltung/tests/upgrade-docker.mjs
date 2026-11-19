@@ -24,8 +24,8 @@ if (!state) {
     run('git', ['-C', state.checkout, 'fetch', 'origin']);
     run('git', ['-C', state.checkout, 'checkout', '-b', 'fixture-release', 'origin/master']);
     state.fixture = path.join(state.checkout, 'kundenverwaltung/kundenverwaltung');
-    const candidateFiles=["Dockerfile","scripts/update-server.sh","compose.server.yml","deploy/routes.caddy","lib/db.ts","lib/sqlite.ts","lib/mfa-policy.mjs","lib/security-settings.ts","lib/cashiers.ts","lib/openapi.ts","scripts/security-controller.mjs","migrations/postgres/003_security_settings.sql","app/api/v1/[[...path]]/route.ts","app/globals.css","components/cashier-view.tsx","components/security-settings.tsx","components/console.tsx"];
-    for(const file of candidateFiles){fs.copyFileSync(file,path.join(state.fixture,file));}
+    const candidateFiles=["deploy/gosu/go.mod","deploy/gosu/go.sum","deploy/Postgres.Dockerfile","deploy/Keycloak.Dockerfile","deploy/keycloak-security.json","scripts/patch-keycloak.mjs","deploy/caddy/Dockerfile","deploy/caddy/main.go","deploy/caddy/go.mod","deploy/caddy/go.sum","package.json","package-lock.json","Dockerfile","scripts/update-server.sh","compose.server.yml","deploy/routes.caddy","lib/db.ts","lib/sqlite.ts","lib/mfa-policy.mjs","lib/security-settings.ts","lib/cashiers.ts","lib/openapi.ts","scripts/security-controller.mjs","migrations/postgres/003_security_settings.sql","app/api/v1/[[...path]]/route.ts","app/globals.css","components/cashier-view.tsx","components/security-settings.tsx","components/console.tsx"];
+    for(const file of candidateFiles){fs.mkdirSync(path.dirname(path.join(state.fixture,file)),{recursive:true});fs.copyFileSync(file,path.join(state.fixture,file));}
     run('git',['-C',state.checkout,'add',...candidateFiles.map(file=>'kundenverwaltung/kundenverwaltung/'+file)]);
     run('git', ['-C', state.checkout, '-c', 'user.name=Upgrade Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '-m', 'Fixture candidate with verified permission and update fixes']);
     const release = run('git', ['-C', state.checkout, 'rev-parse', 'HEAD']).trim();

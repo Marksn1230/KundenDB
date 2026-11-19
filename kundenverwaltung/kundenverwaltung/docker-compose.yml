@@ -1,6 +1,9 @@
 services:
   identity-db:
-    image: postgres:17-alpine
+    image: kundenraum-postgres:17.12-security.1
+    build:
+      context: .
+      dockerfile: deploy/Postgres.Dockerfile
     environment:
       POSTGRES_DB: keycloak
       POSTGRES_USER: keycloak
@@ -14,9 +17,13 @@ services:
       retries: 20
     restart: unless-stopped
   keycloak:
-    image: quay.io/keycloak/keycloak:26.8.2
+    image: kundenraum-keycloak:26.8.2-security.1
+    build:
+      context: .
+      dockerfile: deploy/Keycloak.Dockerfile
     command: [start-dev, --import-realm]
     environment:
+      JAVA_OPTS_APPEND: "-XX:-UseBASE64Intrinsics"
       KC_DB: postgres
       KC_DB_URL: jdbc:postgresql://identity-db:5432/keycloak
       KC_DB_USERNAME: keycloak
@@ -50,7 +57,7 @@ services:
   worker:
     profiles: [full]
     build: .
-    command: [npm, run, worker]
+    command: [node, --import, tsx, scripts/worker.ts]
     env_file: .env
     environment:
       DATABASE_PATH: /app/data/kunden.sqlite

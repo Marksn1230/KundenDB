@@ -169,7 +169,7 @@ source_update() {
   cmp "$APP_DIR/.env" "$STATE/server.env"
   compose_cmd config --quiet
 }
-build_image() { compose_cmd build web; }
+build_image() { compose_cmd build --pull web keycloak caddy db; }
 stop_writers() { compose_cmd stop caddy web worker keycloak security-controller; }
 backup_databases() {
   local service database
