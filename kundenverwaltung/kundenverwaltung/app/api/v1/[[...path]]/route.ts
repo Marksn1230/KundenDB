@@ -9,6 +9,7 @@ import {backupAvailable,startBackup,backupStatus,downloadBackup} from '@/lib/bac
 import {serverUpdates} from '@/lib/server-updates';
 import {previewBulk,commitBulk} from '@/lib/bulk';
 import {countries} from '@/lib/phone';
+import {exportContacts, type ContactRow} from '@/lib/contact-export';
 import { z } from 'zod';
 import { authorize, configured, rateLimit, loginAccounts, logout, manageIdentity, recordActivity,requireFreshAdmin } from '@/lib/auth';
 import { all, audit, get, run,withBusinessLease, businessTransaction as transaction } from '@/lib/db';
@@ -52,7 +53,8 @@ async function dispatch(request: Request, context: Context) {
                 throw e;
             }
         }
-        const admin = ['settings', 'deliveries', 'audit', 'users', 'messages', 'backups', 'updates'].includes(path[0]) || method === 'DELETE';
+        const contactExport = endpoint === 'customers/contacts.vcf' && method === 'GET';
+        const admin = contactExport || ['settings', 'deliveries', 'audit', 'users', 'messages', 'backups', 'updates'].includes(path[0]) || method === 'DELETE';
         let actor;
         try {
             actor = await authorize(request, admin);
@@ -111,6 +113,22 @@ async function dispatch(request: Request, context: Context) {
         if (endpoint === 'logout' && method === 'POST') {
             await logout(request);
             return json({ ok: true });
+        }
+        if (contactExport) {
+            const config = await get<{default_country:string}>('SELECT default_country FROM integration_settings WHERE id=1');
+            const rows = await all<ContactRow>('SELECT customer_number, mac_address, mac_mode, phone FROM customers ORDER BY customer_number');
+            const {vcf, counts} = exportContacts(rows, config?.default_country || 'AT');
+            if (!counts.contacts) fail('Keine Kontakte mit gültiger Handynummer gefunden.');
+            await audit(actor.subject, 'contacts.export', 'customers', counts);
+            return new Response(vcf, {headers: {
+                'Content-Type': 'text/x-vcard; charset=utf-8',
+                'Content-Disposition': `attachment; filename="kundenraum-kontakte-${today()}.vcf"`,
+                'Cache-Control': 'private, no-store',
+                'X-Contact-Count': String(counts.contacts),
+                'X-Contact-Skipped': String(counts.skipped),
+                'X-Contact-Without-Mac': String(counts.withoutMac),
+                'X-Contact-Shared': String(counts.shared),
+            }});
         }
         if (endpoint === 'customers' && method === 'GET') {
             const f = filters.parse(Object.fromEntries(url.searchParams));

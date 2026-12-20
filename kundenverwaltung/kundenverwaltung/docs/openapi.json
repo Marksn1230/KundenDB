@@ -5839,6 +5839,175 @@
         }
       }
     },
+    "/customers/contacts.vcf": {
+      "get": {
+        "summary": "Alle Kundenkontakte für Samsung und Android herunterladen",
+        "description": "Nur Administrator. Alle Seiten und unabhängig von Filtern. Eine vCard 3.0 pro Handynummer mit Kundennummer und vorhandener MAC-Adresse.",
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "oidc": [
+              "openid"
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "VCF-Datei in UTF-8",
+            "headers": {
+              "Content-Disposition": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Contact-Count": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Kontakte in der Datei"
+              },
+              "X-Contact-Skipped": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Übersprungene Kundenkonten"
+              },
+              "X-Contact-Without-Mac": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Konten nur mit Kundennummer"
+              },
+              "X-Contact-Shared": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Nummern mit mehreren Konten"
+              }
+            },
+            "content": {
+              "text/x-vcard": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validierungsfehler",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Anmeldung erforderlich oder Token widerrufen",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Berechtigung, MFA oder CSRF fehlt",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Nicht gefunden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Versionskonflikt: neu laden / Vorschau aktualisieren",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Datei oder Anfrage zu groß",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Inhaltstyp nicht unterstützt",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate Limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Interner Fehler",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Integrationsfehler",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Konfiguration fehlt",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/bulk/preview": {
       "post": {
         "summary": "Massenaktion schreibfrei prüfen; paid für Mitarbeiter/Administrator, whatsapp nur Administrator",

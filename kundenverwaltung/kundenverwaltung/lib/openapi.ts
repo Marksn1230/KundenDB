@@ -51,6 +51,22 @@ export const openapi={openapi:'3.1.0',info:{title:'Kundenraum API',version:'1.0.
 
 
 const spec=openapi as unknown as {components:{schemas:Record<string,any>;securitySchemes:Record<string,any>};paths:Record<string,any>};
+spec.paths['/customers/contacts.vcf']={get:{
+  summary:'Alle Kundenkontakte für Samsung und Android herunterladen',
+  description:'Nur Administrator. Alle Seiten und unabhängig von Filtern. Eine vCard 3.0 pro Handynummer mit Kundennummer und vorhandener MAC-Adresse.',
+  security:[{sessionCookie:[]},{oidc:['openid']}],
+  responses:{200:{
+    description:'VCF-Datei in UTF-8',
+    headers:{
+      'Content-Disposition':{schema:str},
+      'X-Contact-Count':{schema:integer,description:'Kontakte in der Datei'},
+      'X-Contact-Skipped':{schema:integer,description:'Übersprungene Kundenkonten'},
+      'X-Contact-Without-Mac':{schema:integer,description:'Konten nur mit Kundennummer'},
+      'X-Contact-Shared':{schema:integer,description:'Nummern mit mehreren Konten'},
+    },
+    content:{'text/x-vcard':{schema:str}},
+  },...errors},
+}};
 for(const name of ['CustomerInput','Customer']){
  spec.components.schemas[name].properties.mac_mode={type:'string',enum:['mac','identifier'],default:'mac',description:'Prüfart für denselben Wert in mac_address. Freie Kennungen sind nach äußerem Trimmen case-sensitive.'};
  spec.components.schemas[name].properties.phone={type:'string',maxLength:50,description:'Lokale oder internationale Schreibweise. Standardland initial AT; gültige Nummern werden nach E.164 normalisiert. Unklare Nummern werden vor WhatsApp ausgeschlossen.'};

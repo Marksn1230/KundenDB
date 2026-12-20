@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createServer, type Server} from 'node:http';
 import {spawn} from 'node:child_process';
-import {existsSync,mkdtempSync,mkdirSync} from 'node:fs';
+import {existsSync,mkdtempSync,mkdirSync,readFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
 import {createHash,randomBytes} from 'node:crypto';
@@ -99,6 +99,14 @@ test('REST, OIDC/PKCE, Rollen, CSRF, widerrufbare Sitzungen und responsive Brows
     assert.equal((await call('users','fixture-employee')).status,403);
     assert.equal((await call('settings','fixture-no-mfa')).status,403);
     assert.equal((await call('customers','fixture-wrong-aud')).status,401);
+  });
+  await t.test('Kontakt-Export erfordert Administratorrechte und liefert bei leerer Liste keine leere Datei',async()=>{
+    const endpoint = 'customers/contacts.vcf';
+    assert.equal((await call(endpoint)).status,401);
+    for (const token of ['fixture-employee','fixture-no-mfa']) assert.equal((await call(endpoint,token)).status,403);
+    const empty = await call(endpoint,'fixture-admin');
+    assert.equal(empty.status,400);
+    assert.match((await empty.json()).error.message,/Handynummer/);
   });
   await t.test('REST-CRUD nutzt dieselben Regeln, Versionen und getrennten Rechte',async()=>{
     const data={name:'Fiktives API-Konto',mac_address:'02-11-22-33-44-01',provider:'Art',assignee:'Marko',package_months:1,service_start:'2026-01-31',payment_status:'Unbezahlt',postal_code:'00123'};
@@ -323,6 +331,65 @@ test('REST, OIDC/PKCE, Rollen, CSRF, widerrufbare Sitzungen und responsive Brows
     await button('Update installieren').click();
     await button('Jetzt installieren').click();
     await page.getByText('Update erfolgreich installiert',{exact:true}).waitFor();
+    assert.deepEqual(pageErrors,[]);
+  });
+  await t.test('Ein Klick lädt trotz Suche und Auswahl alle Seiten als Android-Kontakte herunter',async()=>{
+    const entries: {customer_number:string; mac_mode:string; mac_address:string; phone:string}[] = [];
+    for (let i=0; i<18; i++) {
+      const data = {
+        name: i===0 ? 'Nora Muster' : 'Musterkonto '+i,
+        phone: '+120255501'+(10+i%17), mac_address: i===16 ? 'privat@example.invalid' : '02:72:30:45:62:'+(10+i),
+        mac_mode: i===16 ? 'identifier' : 'mac', provider:'Art', assignee:'Marko', package_months:12,
+        service_start:today(), payment_status:'Bezahlt', comment:'Interner Vermerk',
+      };
+      const response = await call('customers','fixture-admin','POST',data);
+      assert.equal(response.status,201);
+      entries.push(await response.json());
+    }
+    await page.setViewportSize({width:1440,height:940});
+    await page.goto(origin+'/kunden?q=Nora');
+    await page.getByRole('checkbox',{name:'Nora Muster auswählen'}).check();
+    const button = page.getByRole('button',{name:'Alle Kontakte exportieren',exact:true});
+    const [download, response] = await Promise.all([
+      page.waitForEvent('download'),page.waitForResponse('**/api/v1/customers/contacts.vcf'),button.click(),
+    ]);
+    assert.equal(download.suggestedFilename(),`kundenraum-kontakte-${today()}.vcf`);
+    assert.equal(response.headers()['content-type'],'text/x-vcard; charset=utf-8');
+    assert.match(response.headers()['cache-control'],/no-store/);
+    assert.equal(response.headers()['x-contact-count'],'17');
+    assert.equal(response.headers()['x-contact-skipped'],'12');
+    assert.equal(response.headers()['x-contact-without-mac'],'1');
+    assert.equal(response.headers()['x-contact-shared'],'1');
+    const vcf = readFileSync(await download.path(),'utf8');
+    assert.equal(vcf.match(/BEGIN:VCARD\r\nVERSION:3.0\r\n/g)?.length,17);
+    assert.equal(vcf.match(/TEL;TYPE=CELL:\+12025550110\r\n/g)?.length,1);
+    for (const c of entries) {
+      const label = c.customer_number+(c.mac_mode==='mac' ? ' - '+c.mac_address : '');
+      const card = vcf.split('END:VCARD').find(part => part.includes('TEL;TYPE=CELL:'+c.phone+'\r\n'));
+      assert.ok(card?.split('\r\n').find(line=>line.startsWith('FN:'))?.includes(label));
+    }
+    assert.doesNotMatch(vcf,/Nora|Musterkonto|Vermerk|example.invalid/);
+    await download.saveAs('test-results/kontakte-test.vcf');
+    await page.getByText('17 Kontakte · Download gestartet',{exact:true}).waitFor();
+    await page.getByRole('button',{name:'Suche leeren'}).click();
+    await page.getByRole('button',{name:'Musterkonto 17 bearbeiten'}).waitFor();
+    await page.screenshot({path:'test-results/kontakte-export.png',animations:'disabled'});
+    await page.setViewportSize({width:390,height:844});
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);
+    await page.getByRole('button',{name:'Exporthinweis schließen'}).click();
+    const mobile = page.waitForEvent('download');
+    await button.click();
+    assert.equal(readFileSync(await (await mobile).path(),'utf8'),vcf);
+    await page.getByText('17 Kontakte · Download gestartet',{exact:true}).waitFor();
+    await page.screenshot({path:'test-results/kontakte-mobil.png',animations:'disabled'});
+    await page.setViewportSize({width:320,height:740});
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);
+    const db = new DatabaseSync(database);
+    try {
+      const log = db.prepare("SELECT changes FROM audit_log WHERE action='contacts.export'").all();
+      assert.equal(log.length,2);
+      assert.deepEqual(JSON.parse(String(log[0].changes)),{contacts:17,skipped:12,withoutMac:1,shared:1});
+    } finally {db.close();}
     assert.deepEqual(pageErrors,[]);
   });
   await t.test('Sitzungscookies sind HttpOnly/Strict, CSRF ist verpflichtend, Logout widerruft serverseitig',async()=>{

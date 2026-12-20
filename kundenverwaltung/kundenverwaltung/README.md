@@ -33,6 +33,7 @@ Einstellungen → Login-Konten → **Benutzer anlegen**: Benutzername, Rolle und
 | Kunden lesen/anlegen/bearbeiten/verlängern, Zahlung ändern | Ja | Ja |
 | Import prüfen/freigeben, Reports | Ja | Ja |
 | Massenaktion bezahlt | Ja | Ja |
+| Alle Kontakte als VCF exportieren | Nein | Ja |
 | Löschen mit Bestätigung | Nein | Ja |
 | WhatsApp-Massenversand, Integrationen, Testversand | Nein | Ja |
 | Login-Konten, Audit-/Versandprotokolle | Nein | Ja |
@@ -50,6 +51,15 @@ Die Kundenliste zeigt Telefon, Zahlungs- und Servicestatus getrennt. Je Zeile be
 Ein gemeinsamer Import verarbeitet CSV und XLSX. Pflicht: **Name und MAC-Adresse**; Serviceende ist optional. Unterstützte optionale Spalten und genaue Formate stehen direkt im Dialog und in der [Server-/Importanleitung](docs/SERVER.md#7-gemeinsamer-csv-xlsx-import). [CSV-Vorlage](public/examples/import-vorlage.csv), [Excel-Vorlage](public/examples/import-vorlage.xlsx) enthalten fiktive Daten. UTF-8; Semikolon/Komma (auch Tab) erkannt; Datum optional als TT.MM.JJJJ oder echte Excel-Datumszelle. Telefon/PLZ als Text erfassen.
 
 Name und MAC/Kennung dienen **gemeinsam** dem Abgleich; freie Kennungen unterscheiden Groß-/Kleinschreibung, Namen nicht. Vorschau: Bereits vorhanden, Serviceende geändert, Neu, Prüfung erforderlich. Fehlende/mehrdeutige Identitäten erfordern Korrektur oder manuelle Zuordnung. Neue Konten benötigen aktive Auswahl und Freigabe. Leere optionale Felder überschreiben nichts; zwei Pflichtspalten reichen für Neuanlagen mit Unbekannt/zu ergänzen. Zahlungswahl bei Änderungen standardmäßig beibehalten. Erneute Daten erzeugen keine Duplikate/zusätzlichen Zeiträume. Versionskonflikte verlangen eine neue Vorschau.
+
+## Kontakte auf Samsung und Android importieren
+
+1. Öffne als Administrator **Kunden → Alle Kontakte exportieren**. Ein Klick lädt eine gemeinsame VCF-Datei aus dem gesamten Kundenbestand herunter. Filter, Auswahl und aktuelle Seite spielen keine Rolle.
+2. Öffne die Datei auf deinem Galaxy unter **Eigene Dateien → Downloads** mit **Kontakte**. Wähle den gewünschten Speicherort und bestätige den Import. [Samsung beschreibt den Import aus einer VCF-Datei](https://www.samsung.com/ch/support/mobile-devices/wie-kann-ich-meine-kontakte-auf-einem-google-konto-kopieren/).
+
+Der Kontakt heißt zum Beispiel `K14215 - 02:11:22:33:44:55`. Bei einer gemeinsamen Handynummer stehen alle zugehörigen Konten im selben Kontakt. Ohne gültige MAC-Adresse erscheint nur die Kundennummer. Klarnamen, freie Kennungen und Notizen bleiben in Kundenraum. Bei lokalen Telefonnummern gilt das eingestellte Standardland. Die Meldung nach dem Download zeigt, wie viele Konten ohne gültige Handynummer übersprungen wurden.
+
+Die Datei enthält die Telefonnummern im Klartext. Bewahre sie geschützt auf und lösche sie nach dem Import, sobald du sie nicht mehr brauchst. Ein erneuter Import kann doppelte Kontakte erzeugen.
 
 ## Datenbank und Migration
 

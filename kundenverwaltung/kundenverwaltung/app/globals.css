@@ -37,3 +37,21 @@
 .cashier-comment label{display:block;font-size:13px;font-weight:600;margin-bottom:8px}.cashier-comment textarea{display:block;width:100%;box-sizing:border-box;resize:vertical;margin-bottom:10px}
 
 .cashier-bot-tools{display:flex;align-items:center;flex-wrap:wrap;gap:12px;margin:18px 0}.cashier-bot-panel .check-label,.component-versions-panel .check-label{margin:14px 0}.cashier-bot-panel .table-scroll input,.cashier-bot-panel .table-scroll select{min-width:200px;max-width:100%;margin:4px 0}
+
+/* Export all contacts independently of search, filters and page selection. */
+.customer-toolbar{flex-wrap:wrap}
+.customer-toolbar .search-box{flex:1;min-width:0}
+.customer-toolbar .export-contacts{margin-left:auto;color:#35592e;min-height:42px;white-space:normal}
+.export-contacts span{font-size:10px;letter-spacing:.5px;background:#ebf3e1;border-radius:4px;padding:2px 6px}
+.contacts-result{display:flex;align-items:flex-start;gap:12px;flex-basis:100%;padding:14px 16px;border:1px solid #d6e5ca;border-radius:9px;background:#f3f8ed;color:#365132;font-size:13px;line-height:1.55}
+.contacts-result>svg{flex-shrink:0;margin-top:1px}
+.contacts-result p{margin-top:3px}
+.contacts-details{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:12px;color:#52644f;margin:8px 0 0;padding:0;list-style:none}
+.contacts-details li{display:flex;gap:6px;align-items:baseline}
+.contacts-details b{padding:0 5px;min-width:22px;border-radius:4px;background:#e2efd7;text-align:center}
+.contacts-result .icon-button{margin:-5px -5px 0 auto;flex-shrink:0}
+@media(max-width:680px){
+  .customer-toolbar .export-contacts{flex-basis:100%}
+  .contacts-result{gap:9px;padding:14px 12px}
+  .contacts-result>svg{display:none}
+}

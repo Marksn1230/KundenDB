@@ -45,6 +45,14 @@ Content-Type: application/json
 
 Nur explizite Felder ändern sich. Importierte Enddaten bleiben erhalten, wenn `service_end` nicht ausdrücklich geändert wird. `DELETE /customers/{id}` benötigt Administratorrolle und `{ "version": 3, "confirm": true }`.
 
+## Kontaktdatei für Android
+
+`GET /customers/contacts.vcf` ist Administratoren vorbehalten. Der Download umfasst alle Kundenkonten unabhängig von Suche, Filtern und Seitennummer. Die Antwort ist eine UTF-8-Datei mit dem Medientyp `text/x-vcard` und dem Namen `kundenraum-kontakte-JJJJ-MM-TT.vcf`. Gibt es keine geeignete Nummer, liefert die API HTTP 400 mit einer Fehlermeldung im JSON-Format.
+
+Pro internationaler Handynummer enthält die Datei eine vCard 3.0. Lokale Nummern werden mit dem konfigurierten Standardland geprüft. Die Nummerntypen `MOBILE` und `FIXED_LINE_OR_MOBILE` werden als `TEL;TYPE=CELL` im E.164-Format exportiert. `FN` und das Vornamensfeld von `N` enthalten Kundennummer und MAC-Adresse. Bei fehlender MAC-Adresse wird nur die Kundennummer verwendet. Mehrere Konten mit derselben Nummer sind im Kontaktnamen durch ` / ` getrennt.
+
+Die Antwortheader `X-Contact-Count`, `X-Contact-Skipped`, `X-Contact-Without-Mac` und `X-Contact-Shared` zählen Kontakte, übersprungene Konten, Konten ohne MAC und gemeinsam genutzte Telefonnummern. Das Änderungsprotokoll speichert zum Export unter `contacts.export` nur diese Zählwerte.
+
 ## Verlängerung und Zahlung
 
 `POST /customers/{id}/renew-preview` und `/renew` erhalten dasselbe Modell:
