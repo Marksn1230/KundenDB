@@ -55,10 +55,11 @@ def status(owner):
         return dict(data, enabled=True, own=job.get('owner') == owner)
 
 
-def command(*args, env=None, timeout=None, capture=False):
+def command(*args, env=None, timeout=None, capture=False, capture_errors=False):
     result = subprocess.run(args, cwd=APP, stdin=subprocess.DEVNULL,
                             stdout=subprocess.PIPE if capture else subprocess.DEVNULL,
-                            stderr=subprocess.DEVNULL, env=env, timeout=timeout, check=True)
+                            stderr=subprocess.PIPE if capture_errors else subprocess.DEVNULL,
+                            env=env, timeout=timeout, check=True)
     return result.stdout.decode('utf-8', 'replace').strip() if capture else ''
 
 
@@ -112,13 +113,64 @@ def check():
     save(status='available')
 
 
+BACKUP_ERRORS = {
+    'requirements': 'Die Backup-Werkzeuge oder Serverdateien fehlen.',
+    'docker': 'Docker oder Docker Compose ist nicht erreichbar.',
+    'directory': 'Der Backup-Ordner ist nicht beschreibbar.',
+    'locked': 'Eine andere Sicherung oder Wiederherstellung läuft bereits.',
+    'configuration': 'Die Serverkonfiguration fehlt, ist ungültig oder wurde während der Sicherung geändert.',
+    'image-check': 'Die Docker-Images passen nicht mehr zur Konfiguration oder wurden während der Sicherung geändert.',
+    'image-save': 'Docker konnte die Images nicht speichern. Bitte Speicherplatz und Docker-Status prüfen.',
+    'stop': 'Die Dienste konnten für die Sicherung nicht angehalten werden.',
+    'customers': 'Die Sicherung der Kundendatenbank ist fehlgeschlagen.',
+    'keycloak': 'Die Sicherung der Keycloak-Datenbank ist fehlgeschlagen.',
+    'verify': 'Die Prüfung der Datenbanksicherungen oder der Anmeldedaten ist fehlgeschlagen.',
+    'inventory': 'Der Abgleich der Kunden, Konten und 2FA-Daten ist fehlgeschlagen.',
+    'caddy': 'Die Caddy-Daten und Zertifikate konnten nicht gesichert werden.',
+    'safety': 'Das Volume für die bisherigen Sicherheitsbackups konnte nicht kopiert werden.',
+    'restart': 'Die Dienste konnten nicht neu gestartet werden. Bitte sofort den Docker-Status prüfen.',
+    'encrypt': 'Das Backup konnte nicht verschlüsselt werden. Bitte age und den öffentlichen Empfänger prüfen.',
+    'archive': 'Das verschlüsselte Archiv konnte nicht im Backup-Ordner gespeichert werden.',
+}
+
+
+def backup_error(exc):
+    # Docker diagnostics may contain credentials. Only pass known messages to the UI.
+    steps = re.findall(rb'^KUNDENRAUM_BACKUP_STEP=([a-z-]+)$', exc.stdout or b'', re.M)
+    step = steps[-1].decode('ascii') if steps else ''
+    message = BACKUP_ERRORS.get(step, 'Das Backup-Skript ist fehlgeschlagen.')
+    service = re.fullmatch(r'(service|project|image)-(db|identity-db|restore-db|caddy|web|worker|security-controller|keycloak)', step)
+    if service:
+        message = {
+            'service': f'Der Docker-Dienst {service[2]} läuft nicht oder ist nicht erreichbar.',
+            'project': f'Der Dienst {service[2]} gehört nicht zur erwarteten Compose-Konfiguration.',
+            'image': f'Das lokale Image für {service[2]} fehlt oder passt nicht nachweislich zum laufenden Container. Bitte Image und Plattform prüfen.',
+        }[service[1]]
+    if step != 'restart' and b'no space left on device' in (exc.stderr or b'').lower():
+        message = 'Zu wenig Speicherplatz für die Sicherung. Bitte freien Platz im Backup-Ordner und bei Docker prüfen.'
+    return f'{message} Das Update wurde nicht gestartet. (Exit {exc.returncode})'
+
+
 def prepare():
-    preflight()
-    recipient = (HOME / 'recipient').read_text().strip()
+    try:
+        preflight()
+    except (subprocess.SubprocessError, OSError):
+        raise Rejected('Die erneute Vorprüfung vor dem Backup ist fehlgeschlagen. Bitte den Serverstatus prüfen.') from None
+    try:
+        recipient = (HOME / 'recipient').read_text().strip()
+    except OSError:
+        raise Rejected('Der öffentliche Schlüssel für die Sicherung ist nicht lesbar.') from None
     if not re.fullmatch('age1[a-z0-9]{58}', recipient):
         raise Rejected('Der öffentliche Schlüssel für die Sicherung fehlt.')
-    output = command('bash', 'scripts/server-transfer.sh', 'create', '--update',
-                     env=dict(os.environ, COMPOSE_PROJECT_NAME=job['project'], UPDATE_RECIPIENT=recipient), capture=True)
+    # A repair can supply a transfer script for the old checkout only. Never
+    # change the Git working tree before the administrator confirms the backup.
+    repair = HOME / ('transfer-' + job['current'] + '.sh')
+    transfer = repair if repair.is_file() else APP / 'scripts/server-transfer.sh'
+    try:
+        output = command('bash', transfer, 'create', '--update', capture=True, capture_errors=True,
+                         env=dict(os.environ, COMPOSE_PROJECT_NAME=job['project'], UPDATE_RECIPIENT=recipient))
+    except subprocess.CalledProcessError as exc:
+        raise Rejected(backup_error(exc)) from None
     match = re.search(r'^Umzugsbackup erstellt: (.+)$', output, re.M)
     if not match:
         raise Rejected('Keine fertige Sicherung gefunden.')

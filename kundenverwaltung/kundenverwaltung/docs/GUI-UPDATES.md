@@ -41,6 +41,29 @@ Für künftige GUI-Updates den Dienst auf dem neuen Host einmal einrichten. Verw
 
 ## Falls der Vorgang abbricht
 
+### Serversicherung scheitert kurz nach dem Start
+
+Nach einem neuen Docker-Build kann sich die ID des Image-Index ändern, obwohl der laufende Container exakt dasselbe Plattform-Manifest verwendet. Die Sicherung vergleicht bei abweichenden IDs den Digest des laufenden Manifests mit dem der lokal gespeicherten Plattform. Nur bei Übereinstimmung darf sie fortfahren. Vor und nach dem Export werden die Image-IDs geprüft. Bei einer tatsächlich abweichenden oder nicht prüfbaren Version bleibt das Update gesperrt.
+
+**Einmalige Reparatur älterer Installationen** bei einem dadurch blockierten Backup. Als Installationsbenutzer auf dem Server anmelden. Der folgende Block holt die Korrektur aus dem konfigurierten Git-Repository. Prüfe den angezeigten Commit vor der Installation. Bei einem abweichenden Branch oder einem laufenden Vorgang zuerst den Serverstatus prüfen.
+
+```bash
+cd "$(systemctl show kundenraum-updater.service -p WorkingDirectory --value)" &&
+git fetch &&
+fix=$(git rev-parse --verify '@{upstream}^{commit}') &&
+git log -1 --oneline "$fix"
+```
+
+In derselben Sitzung mit dem geprüften Commit fortfahren.
+
+```bash
+git show "$fix:./scripts/install-gui-updates.sh" | sudo bash -s -- --repair-backup "$fix"
+```
+
+Die Reparatur startet nur den Updatedienst neu. Sie legt in seinem privaten Verzeichnis eine Fassung des Sicherungsskripts für den bisher installierten Commit ab. Der Arbeitsordner, der Wiederherstellungsschlüssel und die Datenbanken bleiben unverändert. Der vorherige Fehler kann noch angezeigt werden. **Einstellungen → Updates → Auf Updates prüfen** startet einen neuen Versuch. Danach das vollständige Backup herunterladen und die Installation bestätigen. Nach dem Wechsel verwendet der Dienst automatisch wieder das Sicherungsskript im Projekt.
+
+### Download oder Installation unterbrochen
+
 Bei einem abgebrochenen Download nochmals **Backup herunterladen** wählen. Eine fehlende oder unvollständige Sicherung gibt das Update nicht frei. Bei einem Fehler im eigentlichen Updatelauf bleiben Protokoll und Sicherungen erhalten. Wenn die Weboberfläche nicht zurückkehrt, mit dem Installationsbenutzer im Anwendungsordner prüfen.
 
 ```bash

@@ -131,11 +131,20 @@ exec "$@"
         return proof
 
     try:
+        # A changed or unverifiable manifest must never reach the maintenance step.
+        for scenario in ('different', 'unknown', 'changed'):
+            os.environ['TEST_IMAGE'] = scenario
+            blocked = prepare()
+            message = wait('failed')['error']
+            assert ('Docker-Images' if scenario == 'changed' else 'keycloak') in message, message
+            assert ' stop caddy ' not in (root / 'docker.log').read_text()
+            call('install',blocked,code=409)
+        os.environ['TEST_IMAGE'] = 'same'
         # A partial dump must restart writers and prevent both download and installation.
         failure = root / 'docker.log.fail'
         failure.touch()
         bad = prepare()
-        wait('failed')
+        assert 'Kundendatenbank' in wait('failed')['error']
         call('download',bad,code=409)
         call('install',bad,code=409)
         assert ' start caddy ' in (root / 'docker.log').read_text()
@@ -147,8 +156,12 @@ exec "$@"
         call('install',old,proof=proof)
         wait('failed')
         assert run('git','rev-parse','HEAD') == before
+        # The old Git checkout remains untouched, even during a one-time repair.
+        repair = state / ('transfer-' + before + '.sh')
+        repair.write_text('touch "$TEST_LOG.repaired"\nexec bash scripts/server-transfer.sh "$@"\n')
         active = prepare()
         proof = download(active)
+        assert (root / 'docker.log.repaired').exists()
         call('install',old,proof=proof,code=409)
         call('install',active,proof=proof)
         wait('complete')

@@ -11,6 +11,13 @@ export LC_ALL=C
 die() { printf 'Fehler: %s\n' "$*" >&2; exit 1; }
 usage() { die 'Aufruf im Anwendungsordner: bash scripts/server-transfer.sh create [--stop] | restore DATEI.tar.age [--identity SCHLÜSSEL]'; }
 action=${1:-}
+update_backup=0
+if [[ $action == create && ${2:-} == --update ]]; then update_backup=1; fi
+# The controller accepts only known step identifiers. Never forward Docker or SQL errors to the browser.
+backup_step() {
+  if ((update_backup)); then printf 'KUNDENRAUM_BACKUP_STEP=%s\n' "$1"; fi
+}
+backup_step requirements
 case "$action" in
   create) [[ $# == 1 || ( $# == 2 && ( $2 == --stop || $2 == --update ) ) ]] || usage ;;
   restore) [[ -s ${2:-} && ( $# == 2 || ( $# == 4 && $3 == --identity && -s $4 ) ) ]] || usage ;;
@@ -18,6 +25,7 @@ case "$action" in
 esac
 [[ -f compose.server.yml && -f deploy/init-database.sh ]] || die 'Im Ordner kundenverwaltung/kundenverwaltung ausführen.'
 for tool in age docker tar sha256sum flock; do command -v "$tool" >/dev/null || die "$tool fehlt. Auf Ubuntu für age: sudo apt install age"; done
+backup_step docker
 docker info >/dev/null
 docker compose version >/dev/null
 project=${COMPOSE_PROJECT_NAME:-kundenraum}
@@ -25,9 +33,10 @@ project=${COMPOSE_PROJECT_NAME:-kundenraum}
 envfile="$PWD/.env"
 compose_server() { docker compose --env-file "$envfile" -p "$project" -f compose.server.yml "$@"; }
 
+backup_step directory
 mkdir -p backups
 exec 9>backups/.server-transfer.lock
-flock -n 9 || die 'Eine Sicherung oder Wiederherstellung läuft bereits.'
+flock -n 9 || { backup_step locked; die 'Eine Sicherung oder Wiederherstellung läuft bereits.'; }
 work=$(mktemp -d "$PWD/backups/.transfer-XXXXXXXX")
 writers=(caddy web worker security-controller keycloak)
 restart=0
@@ -36,7 +45,7 @@ cleanup() {
   trap - EXIT
   if ((restart)); then
     printf 'Starte zuvor laufende Dienste wieder.\n'
-    compose_server start "${writers[@]}" || result=1
+    compose_server start "${writers[@]}" || { backup_step restart; result=1; }
   fi
   if [[ $work == "$PWD/backups/.transfer-"???????? ]]; then rm -rf -- "$work"; fi
   exit "$result"
@@ -64,6 +73,27 @@ check_dump() {
   compose_server exec -T "$1" pg_restore --list < "$work/$2.dump" > "$work/$2.list"
   grep -Fq " TABLE DATA public $3 " "$work/$2.list" || die "Unvollständige Sicherung von $2."
 }
+# A rebuilt multi-platform index can have a new ID while still pointing to the
+# exact manifest the container runs. The previous index may already be gone.
+record_image() {
+  local service=$1 id=$2 image running current manifest platform selected
+  backup_step "image-$service"
+  image=$(docker inspect -f '{{.Config.Image}}' "$id")
+  running=$(docker inspect -f '{{.Image}}' "$id")
+  current=$(docker image inspect -f '{{.Id}}' "$image")
+  [[ -n $running && -n $current ]] || die "Image-ID für $service fehlt."
+  if [[ $current != "$running" ]]; then
+    manifest=$(docker inspect -f '{{with .ImageManifestDescriptor}}{{.Digest}}{{end}}' "$id")
+    [[ $manifest =~ ^sha256:[0-9a-f]{64}$ ]] || die "Laufendes Manifest von $service nicht nachweisbar."
+    platform=$(docker image inspect -f '{{.Os}}/{{.Architecture}}' "$image")
+    [[ $platform =~ ^linux/[a-z0-9_]+$ ]] || die "Plattform von $service nicht eindeutig."
+    selected=$(docker image inspect --platform "$platform" -f '{{.Id}}' "$image")
+    [[ $selected == "$manifest" ]] || die "Das lokale Image für $service weicht vom laufenden Manifest ab."
+    printf 'Gleiches Plattform-Manifest für %s bestätigt.\n' "$service"
+  fi
+  # Store the ID of the actual tag being saved. Restore still checks this exact ID.
+  printf '%s %s\n' "$image" "$current" >> "$work/images"
+}
 check_images() {
   compose_server config --images | sort -u > "$work/expected-images"
   cut -d' ' -f1 "$work/images" | cmp -s - "$work/expected-images" || die 'Die Images passen nicht zur Serverkonfiguration.'
@@ -78,49 +108,67 @@ check_images() {
 }
 files=(version configuration server.env images images.tar kundenraum.dump keycloak.dump inventory caddy-data.tar caddy-config.tar safety.tar)
 create() {
+  backup_step configuration
   [[ -s "$envfile" ]] || die 'Server-.env fehlt.'
   compose_server config --quiet
-  local service id image filename
+  local service id filename
   declare -A ids
   for service in db identity-db restore-db "${writers[@]}"; do
+    backup_step "service-$service"
     id=$(compose_server ps -q "$service")
     [[ -n $id && $(docker inspect -f '{{.State.Running}}' "$id") == true ]] || die "Dienst $service läuft nicht."
+    backup_step "project-$service"
     [[ $(docker inspect -f '{{index .Config.Labels "com.docker.compose.project.working_dir"}}' "$id") == "$PWD" ]] || die "Fremdes Compose-Projekt für $service."
     [[ $(docker inspect -f '{{index .Config.Labels "com.docker.compose.project.config_files"}}' "$id") == "$PWD/compose.server.yml" ]] || die 'Nur die Standardinstallation mit compose.server.yml wird unterstützt.'
     ids[$service]=$id
-    image=$(docker inspect -f '{{.Config.Image}}' "$id")
-    printf '%s %s\n' "$image" "$(docker inspect -f '{{.Image}}' "$id")" >> "$work/images"
+    record_image "$service" "$id"
   done
+  backup_step configuration
   printf 'kundenraum-server-v1\n' > "$work/version"
   configuration > "$work/configuration"
   cp "$envfile" "$work/server.env"
   sort -u -o "$work/images" "$work/images"
+  backup_step image-check
   check_images
   local -a images
   mapfile -t images < "$work/expected-images"
+  backup_step image-save
   printf 'Sichere die laufenden Docker-Images. Die Anwendung bleibt dabei erreichbar.\n'
   docker image save -o "$work/images.tar" "${images[@]}"
+  # A concurrent build must not change a tag between verification and export.
+  backup_step image-check
+  check_images
 
   printf 'Wartung beginnt. Sichere Kunden, Anmeldungen, 2FA und Serverdaten.\n'
+  backup_step stop
   restart=1
   compose_server stop "${writers[@]}"
+  backup_step customers
   compose_server exec -T db pg_dump -U postgres -d kundenraum -Fc > "$work/kundenraum.dump"
+  backup_step keycloak
   compose_server exec -T identity-db pg_dump -U postgres -d keycloak -Fc > "$work/keycloak.dump"
+  backup_step verify
   check_dump db kundenraum customers
   check_dump identity-db keycloak user_entity
   grep -Fq ' TABLE DATA public credential ' "$work/keycloak.list" || die 'Keycloak-Zugangsdaten fehlen.'
+  backup_step inventory
   inventory > "$work/inventory"
+  backup_step caddy
   docker cp -a "${ids[caddy]}:/data/." - > "$work/caddy-data.tar"
   docker cp -a "${ids[caddy]}:/config/." - > "$work/caddy-config.tar"
+  backup_step safety
   docker cp -a "${ids[web]}:/app/backups/." - > "$work/safety.tar"
+  backup_step configuration
   cmp -s "$envfile" "$work/server.env" || die 'Die .env wurde während der Sicherung geändert.'
   if [[ ${1:-} != --stop ]]; then
+    backup_step restart
     compose_server start "${writers[@]}"
     restart=0
   fi
   filename="backups/kundenraum-$(date -u +%Y%m%dT%H%M%SZ).tar.age"
   if [[ ${1:-} == --update ]]; then filename="${filename%.tar.age}-$$.tar.age"; fi
   if [[ ${1:-} == --update ]]; then
+    backup_step encrypt
     # The private recovery key stays outside the application and its Docker mounts.
     [[ ${UPDATE_RECIPIENT:-} =~ ^age1[a-z0-9]{58}$ ]] || die 'Ungültiger öffentlicher Backup-Schlüssel.'
     tar -C "$work" -cf - "${files[@]}" | age -r "$UPDATE_RECIPIENT" > "$work/archive.age"
@@ -128,6 +176,7 @@ create() {
     printf 'Passphrase getrennt vom Backup aufbewahren. Ohne sie ist keine Wiederherstellung möglich.\n'
     tar -C "$work" -cf - "${files[@]}" | age -p > "$work/archive.age"
   fi
+  backup_step archive
   test -s "$work/archive.age"
   if [[ $EUID == 0 && -n ${SUDO_UID:-} ]]; then chown "$SUDO_UID" "$work/archive.age"; fi
   ln "$work/archive.age" "$filename"

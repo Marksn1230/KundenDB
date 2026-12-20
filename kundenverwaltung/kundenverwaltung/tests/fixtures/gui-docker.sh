@@ -2,6 +2,7 @@
 # File-backed Compose fixture. Never call a Docker daemon from this test.
 set -eu
 printf '%s\n' "$*" >> "$TEST_LOG"
+manifest=sha256:$(printf 'a%.0s' {1..64})
 case "$1" in
   info) exit 0 ;;
   ps) if [[ $2 != -aq ]]; then echo 'test-web'; fi ;;
@@ -13,14 +14,26 @@ case "$1" in
       *project*) echo 'test_app' ;;
       *Running*) echo true ;;
       *Config.Image*) echo test-image ;;
-      *Image*) echo sha256:fixture ;;
+      *ImageManifestDescriptor*)
+        [[ ${TEST_IMAGE:-} == unknown ]] && exit 1
+        echo "$manifest" ;;
+      *Image*)
+        if [[ ${TEST_IMAGE:-} && $4 == test-keycloak ]]; then echo sha256:previous-index
+        else echo sha256:fixture; fi ;;
       *) exit 2 ;;
     esac ;;
   image)
     case "$2" in
-      inspect) echo sha256:fixture ;;
+      inspect)
+        if [[ $3 == --platform ]]; then
+          [[ $4 == linux/amd64 && $7 == test-image ]] || exit 2
+          if [[ ${TEST_IMAGE:-} == different ]]; then printf 'sha256:%064d\n' 1; else echo "$manifest"; fi
+        elif [[ $4 == *Architecture* ]]; then echo linux/amd64
+        elif [[ ${TEST_IMAGE:-} == changed && -f $TEST_LOG.saved ]]; then echo sha256:changed
+        elif [[ $5 == sha256:previous-index ]]; then exit 1
+        else echo sha256:fixture; fi ;;
       tag) exit 0 ;;
-      save) if [[ $3 == -o ]]; then echo image > "$4"; else echo image; fi ;;
+      save) if [[ $3 == -o ]]; then echo image > "$4"; touch "$TEST_LOG.saved"; else echo image; fi ;;
       load) exit 0 ;;
       *) exit 2 ;;
     esac ;;
@@ -29,6 +42,7 @@ case "$1" in
     case " $* " in
       *' config --images '*) echo test-image ;;
       *' config --volumes '*) echo test_volume ;;
+      *' ps -q keycloak '*) echo test-keycloak ;;
       *' ps -q '*|*' ps -aq '*) echo test-container ;;
       *' printenv APP_DB_NAME '*) if [[ $* == *identity-db* ]]; then echo keycloak; else echo kundenraum; fi ;;
       *' pg_dump '*) echo 'PGDMP test'; if [[ -f "$TEST_LOG.fail" ]]; then exit 35; fi ;;
