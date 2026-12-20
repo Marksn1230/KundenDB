@@ -1,4 +1,4 @@
-import {dueTelegramSlots,nextTelegramRun} from './telegram-schedule';
+import {dueTelegramSlots,localClock,nextTelegramRun} from './telegram-schedule';
 import {cashierTelegramTick} from './cashier-telegram';
 import {phoneForWhatsApp,countries} from './phone';
 import { randomUUID } from 'node:crypto';
@@ -22,6 +22,8 @@ export async function saveSettings(input: unknown, actor: string) {
         if ((await settings()).version !== data.version)
             fail('Einstellungen wurden inzwischen geändert.', 409);
         await run('UPDATE integration_settings SET whatsapp_enabled=?,telegram_enabled=?,offsets=?,upcoming_days=?,telegram_hour=?,telegram_minute=?,telegram_second_time=?,default_country=?,version=version+1 WHERE id=1', data.whatsapp_enabled ? 1 : 0, data.telegram_enabled ? 1 : 0, JSON.stringify(data.offsets), data.upcoming_days, data.telegram_hour,data.telegram_minute,data.telegram_second_time, data.default_country);
+        if (!data.telegram_enabled)
+            await run("UPDATE deliveries SET status='cancelled',payment_message=NULL WHERE channel='telegram' AND notification_kind='cashier_payment' AND status='pending'");
         await audit(actor, 'integrations.update', '1', data);
         return await settings();
     });
@@ -123,9 +125,23 @@ function chunks(text: string, length = 3500) {
         result.push(current);
     return result;
 }
-export async function sendTelegram(test = false, actor = 'scheduler', transport: Transport = fetch, slot='1', reference=new Date()) {
+export function adminTelegramTarget() {
     const token = process.env.TELEGRAM_BOT_TOKEN, chat = process.env.TELEGRAM_CHAT_ID;
-    if (!token || !chat || !/^\d+$/.test(chat))
+    if (!token || !chat || !/^[1-9]\d{0,15}$/.test(chat) || Number(chat) >= 2**52) return null;
+    return {token, chat};
+}
+type TelegramTarget = NonNullable<ReturnType<typeof adminTelegramTarget>>;
+async function postTelegram(target: TelegramTarget, text: string, transport: Transport, html = false) {
+    const response = await transport(`https://api.telegram.org/bot${target.token}/sendMessage`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(20000),
+        body: JSON.stringify({ chat_id: target.chat, text, disable_web_page_preview: true, ...(html ? {parse_mode: 'HTML'} : {}) })
+    });
+    const body = await response.json();
+    return response.ok && body.ok === true;
+}
+export async function sendTelegram(test = false, actor = 'scheduler', transport: Transport = fetch, slot='1', reference=new Date()) {
+    const target = adminTelegramTarget();
+    if (!target)
         fail('Telegram benötigt Bot-Token und private positive Chat-ID.', 503);
     const key = test ? 'tg:test:' + randomUUID() : 'tg:' + today(reference)+':'+slot;
     const text = test ? 'Kundenraum · Testnachricht\nDie interne Benachrichtigung ist eingerichtet.' : await telegramPreview(today(reference));
@@ -145,9 +161,7 @@ export async function sendTelegram(test = false, actor = 'scheduler', transport:
                 await run("UPDATE deliveries SET status='cancelled' WHERE dedupe_key=?", key);
                 return { status: 'cancelled' };
             }
-            const response = await transport(`https://api.telegram.org/bot${token}/sendMessage`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ chat_id: chat, text: chunk, disable_web_page_preview: true }), signal: AbortSignal.timeout(20000) });
-            const body = await response.json();
-            if (!response.ok || !body.ok)
+            if (!await postTelegram(target, chunk, transport))
                 throw new Error('telegram');
         }
         await run("UPDATE deliveries SET status='accepted' WHERE dedupe_key=?", key);
@@ -162,9 +176,55 @@ export async function sendTelegram(test = false, actor = 'scheduler', transport:
         return { status: 'unknown' };
     }
 }
+export function paymentMessage(c: Pick<Customer,'name'|'mac_address'|'mac_mode'>, paidAt: Date) {
+    const {date,time} = localClock(paidAt);
+    const escape = (s: string) => s.replace(/\s+/g,' ').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+    return [
+        '✅ <b>Zahlung bestätigt</b>', '',
+        `Kunde: <b>${escape(c.name)}</b>`,
+        `${c.mac_mode === 'identifier' ? 'Kennung' : 'MAC-Adresse'}: <code>${escape(c.mac_address || 'Nicht hinterlegt')}</code>`,
+        `Bezahlt am ${date.split('-').reverse().join('.')} um ${time} Uhr`
+    ].join('\n');
+}
+
+// Persist the snapshot in the same transaction as the cashier's status change.
+export async function queueCashierPayment(c: Customer) {
+    if (!(await settings()).telegram_enabled) return;
+    const key = `tg:cashier_payment:${c.id}:${c.period_id}:${c.version}`;
+    const paidAt = new Date();
+    const message = adminTelegramTarget() ? paymentMessage(c, paidAt) : null;
+    await run(`INSERT INTO deliveries(channel,notification_kind,dedupe_key,customer_id,mode,at,status,payment_message)
+        VALUES('telegram','cashier_payment',?,?,'production',?,?,?) ON CONFLICT(dedupe_key) DO NOTHING`,
+        key, c.id, paidAt.toISOString(), message ? 'pending' : 'failed', message);
+}
+
+export async function dispatchCashierPayments(transport: Transport = fetch) {
+    return withBusinessLease(async () => {
+        const jobs = await all<{dedupe_key:string;payment_message:string|null}>(`
+            SELECT dedupe_key,payment_message FROM deliveries
+            WHERE channel='telegram' AND notification_kind='cashier_payment' AND status='pending'
+            ORDER BY id LIMIT 100`);
+        for (const {dedupe_key:key, payment_message:message} of jobs) {
+            // Only the winner of the claim sends. A crash after this point has an unknown outcome.
+            const claim = await run("UPDATE deliveries SET status='processing',payment_message=NULL WHERE dedupe_key=? AND status='pending'", key);
+            if (!claim.changes) continue;
+            const target = adminTelegramTarget();
+            let status = 'failed';
+            if (!(await settings()).telegram_enabled) status = 'cancelled';
+            else if (target && message) {
+                try { status = await postTelegram(target, message, transport, true) ? 'accepted' : 'failed'; }
+                catch { status = 'unknown'; }
+            }
+            await run('UPDATE deliveries SET status=? WHERE dedupe_key=?', status, key);
+            await audit('telegram','telegram.cashier_payment',key,{status});
+        }
+    });
+}
+
 async function schedulerTickUnlocked() {
     // A crashed request is never automatically retried: the provider may already have accepted it.
     await run("UPDATE deliveries SET status='unknown' WHERE status='processing' AND at < ?",new Date(Date.now()-300000).toISOString());
+    try { await dispatchCashierPayments(); } catch { await audit('scheduler','telegram.payment_dispatch_error','worker',{}); }
     try{await cashierTelegramTick();}catch{await audit('scheduler','cashier_telegram.configuration','worker',{status:'not_sent'});}
     const s = await settings();
     if (s.whatsapp_enabled)
@@ -183,8 +243,8 @@ async function schedulerTickUnlocked() {
         }
     if(s.telegram_enabled)for(const slot of dueTelegramSlots(s))await sendTelegram(false,'scheduler',fetch,slot.id);
 }
-export const deliveryLog = async () => await all('SELECT * FROM deliveries ORDER BY id DESC LIMIT 200');
+export const deliveryLog = async () => await all('SELECT id,channel,dedupe_key,customer_id,service_end,offset_days,mode,status,provider_id,at,recipient_subject,notification_kind FROM deliveries ORDER BY id DESC LIMIT 200');
 
-export async function nextTelegramExecution(){const s=await settings();if(!s.telegram_enabled)return null;const claims=await all<{dedupe_key:string}>("SELECT dedupe_key FROM deliveries WHERE channel='telegram' AND mode='production'");return nextTelegramRun(s,new Set(claims.map(c=>c.dedupe_key)));}
+export async function nextTelegramExecution(){const s=await settings();if(!s.telegram_enabled)return null;const claims=await all<{dedupe_key:string}>("SELECT dedupe_key FROM deliveries WHERE channel='telegram' AND mode='production' AND notification_kind IS NULL");return nextTelegramRun(s,new Set(claims.map(c=>c.dedupe_key)));}
 
 export async function schedulerTick(){return withBusinessLease(()=>schedulerTickUnlocked());}

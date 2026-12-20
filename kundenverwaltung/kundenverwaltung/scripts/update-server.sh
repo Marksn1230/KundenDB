@@ -16,11 +16,15 @@ APP_DIR="$PWD"
 REQUESTED_PROJECT=''
 REMOTE=''
 MIN_FREE_MB=2048
+EXPECTED_BEFORE=''
+EXPECTED_TARGET=''
 while (( $# )); do
   case "$1" in
     --app-dir) APP_DIR="${2:?Anwendungsordner fehlt}"; shift 2 ;;
     --project) REQUESTED_PROJECT="${2:?Projektname fehlt}"; shift 2 ;;
     --remote) REMOTE="${2:?Remote fehlt}"; shift 2 ;;
+    --expected-before) EXPECTED_BEFORE="${2:?Ausgangsstand fehlt}"; shift 2 ;;
+    --expected-target) EXPECTED_TARGET="${2:?Zielstand fehlt}"; shift 2 ;;
     --min-free-mb) MIN_FREE_MB="${2:?Speichergrenze fehlt}"; shift 2 ;;
     *) printf 'Unbekannte Option: %s\n' "$1" >&2; exit 2 ;;
   esac
@@ -118,6 +122,13 @@ check_source() {
   fi
   TARGET="$("${GIT[@]}" -C "$REPO" rev-parse "refs/remotes/$REMOTE/master")"
   BEFORE="$("${GIT[@]}" -C "$REPO" rev-parse HEAD)"
+  if [[ -n "$EXPECTED_TARGET" || -n "$EXPECTED_BEFORE" ]]; then
+    [[ "$BEFORE" == "$EXPECTED_BEFORE" && "$TARGET" == "$EXPECTED_TARGET" && "$TARGET" != "$BEFORE" ]] || {
+      fail 'Der geprüfte Git-Stand hat sich geändert. Bitte erneut prüfen.'; return 1;
+    }
+    [[ ${#COMPOSE_FILES[@]} == 1 ]] || { fail 'Für GUI-Updates ist die Standardinstallation mit compose.server.yml erforderlich.'; return 1; }
+    printf 'KUNDENRAUM_PROJECT=%s\n' "$PROJECT"
+  fi
   "${GIT[@]}" -C "$REPO" merge-base --is-ancestor "$BEFORE" "$TARGET" || { fail 'Lokaler Branch weicht ab. Kein automatischer Merge/Reset.'; return 1; }
   message "Vorher: $BEFORE; bereits abgerufenes Ziel: $TARGET"
 }
@@ -217,6 +228,11 @@ main() {
   exec > >(tee -a "$RUNTIME/last-attempt.log") 2>&1
   check_environment
   if [[ "$ACTION" == check ]]; then discover_project; check_source; message 'Vorprüfung erfolgreich; keine Dienste gestoppt und keine Datenbank geändert.'; return; fi
+  if command -v flock >/dev/null; then
+    mkdir -p "$APP_DIR/backups"
+    exec 8>"$APP_DIR/backups/.server-transfer.lock"
+    flock -n 8 || { fail 'Eine Serversicherung oder Wiederherstellung läuft.'; return 1; }
+  fi
   if [[ "$ACTION" == resume ]]; then
     read_state; load_project
     if [[ "$(cat "$STATE/status")" == complete ]]; then message 'Update bereits vollständig abgeschlossen.'; return; fi

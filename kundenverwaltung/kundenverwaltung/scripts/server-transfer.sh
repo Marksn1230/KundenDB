@@ -1,0 +1,203 @@
+#!/usr/bin/env bash
+# Server administration only. The web application never receives Keycloak DB credentials.
+if [[ "${BASH_SOURCE[0]}" != "$0" ]]; then
+  printf 'Bitte mit bash ausführen.\n' >&2
+  return 2
+fi
+set -Eeuo pipefail
+umask 077
+export LC_ALL=C
+
+die() { printf 'Fehler: %s\n' "$*" >&2; exit 1; }
+usage() { die 'Aufruf im Anwendungsordner: bash scripts/server-transfer.sh create [--stop] | restore DATEI.tar.age [--identity SCHLÜSSEL]'; }
+action=${1:-}
+case "$action" in
+  create) [[ $# == 1 || ( $# == 2 && ( $2 == --stop || $2 == --update ) ) ]] || usage ;;
+  restore) [[ -s ${2:-} && ( $# == 2 || ( $# == 4 && $3 == --identity && -s $4 ) ) ]] || usage ;;
+  *) usage ;;
+esac
+[[ -f compose.server.yml && -f deploy/init-database.sh ]] || die 'Im Ordner kundenverwaltung/kundenverwaltung ausführen.'
+for tool in age docker tar sha256sum flock; do command -v "$tool" >/dev/null || die "$tool fehlt. Auf Ubuntu für age: sudo apt install age"; done
+docker info >/dev/null
+docker compose version >/dev/null
+project=${COMPOSE_PROJECT_NAME:-kundenraum}
+[[ $project =~ ^[a-z0-9][a-z0-9_-]*$ ]] || die 'Ungültiger Projektname.'
+envfile="$PWD/.env"
+compose_server() { docker compose --env-file "$envfile" -p "$project" -f compose.server.yml "$@"; }
+
+mkdir -p backups
+exec 9>backups/.server-transfer.lock
+flock -n 9 || die 'Eine Sicherung oder Wiederherstellung läuft bereits.'
+work=$(mktemp -d "$PWD/backups/.transfer-XXXXXXXX")
+writers=(caddy web worker security-controller keycloak)
+restart=0
+cleanup() {
+  local result=$?
+  trap - EXIT
+  if ((restart)); then
+    printf 'Starte zuvor laufende Dienste wieder.\n'
+    compose_server start "${writers[@]}" || result=1
+  fi
+  if [[ $work == "$PWD/backups/.transfer-"???????? ]]; then rm -rf -- "$work"; fi
+  exit "$result"
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+trap 'exit 129' HUP
+
+# Compare the host files mounted into the archived images before changing the target.
+configuration() {
+  sha256sum compose.server.yml deploy/{init-database.sh,domain-env.sh,start-caddy.sh,Caddyfile,Caddyfile.http,routes.caddy} keycloak/kundenraum-realm.json
+  find keycloak/theme/kundenraum -type f -print0 | sort -z | xargs -0 sha256sum
+}
+query_database() { compose_server exec -T "$1" psql -X -U postgres -d "$2" -Atq -v ON_ERROR_STOP=1 -c "$3"; }
+inventory() {
+  query_database db kundenraum "SELECT count(*) FROM customers; SELECT count(*) FROM periods; SELECT count(*) FROM principals;"
+  query_database identity-db keycloak "SELECT count(*) FROM user_entity; SELECT count(*) FROM credential WHERE type='otp';"
+  # Compare all users, role mappings and credentials without printing their contents.
+  query_database identity-db keycloak "COPY (SELECT id, username, realm_id, enabled FROM user_entity ORDER BY id) TO STDOUT;
+    COPY (SELECT user_id, role_id FROM user_role_mapping ORDER BY user_id, role_id) TO STDOUT;
+    COPY (SELECT id, user_id, type, credential_data, secret_data FROM credential ORDER BY id) TO STDOUT;" | sha256sum
+}
+check_dump() {
+  compose_server exec -T "$1" pg_restore --list < "$work/$2.dump" > "$work/$2.list"
+  grep -Fq " TABLE DATA public $3 " "$work/$2.list" || die "Unvollständige Sicherung von $2."
+}
+check_images() {
+  compose_server config --images | sort -u > "$work/expected-images"
+  cut -d' ' -f1 "$work/images" | cmp -s - "$work/expected-images" || die 'Die Images passen nicht zur Serverkonfiguration.'
+  local image expected current
+  while read -r image expected; do
+    if current=$(docker image inspect -f '{{.Id}}' "$image" 2>/dev/null); then
+      [[ $current == "$expected" ]] || die "Ein anderes Image ist bereits als $image installiert."
+    elif [[ ${1:-} != before-load ]]; then
+      die "Image $image fehlt."
+    fi
+  done < "$work/images"
+}
+files=(version configuration server.env images images.tar kundenraum.dump keycloak.dump inventory caddy-data.tar caddy-config.tar safety.tar)
+create() {
+  [[ -s "$envfile" ]] || die 'Server-.env fehlt.'
+  compose_server config --quiet
+  local service id image filename
+  declare -A ids
+  for service in db identity-db restore-db "${writers[@]}"; do
+    id=$(compose_server ps -q "$service")
+    [[ -n $id && $(docker inspect -f '{{.State.Running}}' "$id") == true ]] || die "Dienst $service läuft nicht."
+    [[ $(docker inspect -f '{{index .Config.Labels "com.docker.compose.project.working_dir"}}' "$id") == "$PWD" ]] || die "Fremdes Compose-Projekt für $service."
+    [[ $(docker inspect -f '{{index .Config.Labels "com.docker.compose.project.config_files"}}' "$id") == "$PWD/compose.server.yml" ]] || die 'Nur die Standardinstallation mit compose.server.yml wird unterstützt.'
+    ids[$service]=$id
+    image=$(docker inspect -f '{{.Config.Image}}' "$id")
+    printf '%s %s\n' "$image" "$(docker inspect -f '{{.Image}}' "$id")" >> "$work/images"
+  done
+  printf 'kundenraum-server-v1\n' > "$work/version"
+  configuration > "$work/configuration"
+  cp "$envfile" "$work/server.env"
+  sort -u -o "$work/images" "$work/images"
+  check_images
+  local -a images
+  mapfile -t images < "$work/expected-images"
+  printf 'Sichere die laufenden Docker-Images. Die Anwendung bleibt dabei erreichbar.\n'
+  docker image save -o "$work/images.tar" "${images[@]}"
+
+  printf 'Wartung beginnt. Sichere Kunden, Anmeldungen, 2FA und Serverdaten.\n'
+  restart=1
+  compose_server stop "${writers[@]}"
+  compose_server exec -T db pg_dump -U postgres -d kundenraum -Fc > "$work/kundenraum.dump"
+  compose_server exec -T identity-db pg_dump -U postgres -d keycloak -Fc > "$work/keycloak.dump"
+  check_dump db kundenraum customers
+  check_dump identity-db keycloak user_entity
+  grep -Fq ' TABLE DATA public credential ' "$work/keycloak.list" || die 'Keycloak-Zugangsdaten fehlen.'
+  inventory > "$work/inventory"
+  docker cp -a "${ids[caddy]}:/data/." - > "$work/caddy-data.tar"
+  docker cp -a "${ids[caddy]}:/config/." - > "$work/caddy-config.tar"
+  docker cp -a "${ids[web]}:/app/backups/." - > "$work/safety.tar"
+  cmp -s "$envfile" "$work/server.env" || die 'Die .env wurde während der Sicherung geändert.'
+  if [[ ${1:-} != --stop ]]; then
+    compose_server start "${writers[@]}"
+    restart=0
+  fi
+  filename="backups/kundenraum-$(date -u +%Y%m%dT%H%M%SZ).tar.age"
+  if [[ ${1:-} == --update ]]; then filename="${filename%.tar.age}-$$.tar.age"; fi
+  if [[ ${1:-} == --update ]]; then
+    # The private recovery key stays outside the application and its Docker mounts.
+    [[ ${UPDATE_RECIPIENT:-} =~ ^age1[a-z0-9]{58}$ ]] || die 'Ungültiger öffentlicher Backup-Schlüssel.'
+    tar -C "$work" -cf - "${files[@]}" | age -r "$UPDATE_RECIPIENT" > "$work/archive.age"
+  else
+    printf 'Passphrase getrennt vom Backup aufbewahren. Ohne sie ist keine Wiederherstellung möglich.\n'
+    tar -C "$work" -cf - "${files[@]}" | age -p > "$work/archive.age"
+  fi
+  test -s "$work/archive.age"
+  if [[ $EUID == 0 && -n ${SUDO_UID:-} ]]; then chown "$SUDO_UID" "$work/archive.age"; fi
+  ln "$work/archive.age" "$filename"
+  restart=0
+  printf 'Umzugsbackup erstellt: %s/%s\n' "$PWD" "$filename"
+  if [[ ${1:-} == --stop ]]; then printf 'Der alte Server bleibt gestoppt. Erst nach der Umschaltung wieder über einen Start entscheiden.\n'; fi
+}
+
+restore() {
+  [[ ! -e .env && ! -L .env ]] || die 'Ziel besitzt bereits eine .env. Nur auf einem neuen Server einspielen.'
+  local existing volumes name id
+  existing=$(docker ps -aq --filter "label=com.docker.compose.project=$project")
+  [[ -z "$existing" ]] || die 'Zielprojekt enthält bereits Container.'
+  printf 'Entschlüssele und prüfe das Umzugsbackup.\n'
+  if [[ ${2:-} == --identity ]]; then
+    age -d -i "$3" -o "$work/archive.tar" "$1"
+  else
+    age -d -o "$work/archive.tar" "$1"
+  fi
+  tar -tf "$work/archive.tar" > "$work/entries"
+  printf '%s\n' "${files[@]}" | cmp -s - "$work/entries" || die 'Falscher oder unvollständiger Archivinhalt.'
+  # Extract only regular files to fixed paths. Never install archive paths or links on the host.
+  tar -tvf "$work/archive.tar" > "$work/details"
+  if grep -qv '^-' "$work/details"; then die 'Das Archiv enthält ungültige Einträge.'; fi
+  tar -C "$work" -xof "$work/archive.tar" "${files[@]}"
+  [[ $(<"$work/version") == kundenraum-server-v1 ]] || die 'Unbekanntes Backupformat.'
+  configuration | cmp -s - "$work/configuration" || die 'Serverdateien weichen ab. Dieselbe Kundenraum-Version wie auf dem Quellserver bereitstellen.'
+  envfile="$work/server.env"
+  compose_server config --quiet
+  volumes=$(docker volume ls -q)
+  compose_server config --volumes > "$work/volumes"
+  while read -r name; do
+    if grep -Fxq "${project}_$name" <<< "$volumes"; then die "Zielvolume ${project}_$name existiert bereits."; fi
+  done < "$work/volumes"
+  check_images before-load
+  printf 'Lade den gesicherten Softwarestand und starte die leeren Datenbanken.\n'
+  docker image load --quiet -i "$work/images.tar"
+  check_images
+  (set -o noclobber; cat "$envfile" > .env)
+  if [[ $EUID == 0 && -n ${SUDO_UID:-} ]]; then chown "$SUDO_UID" .env; fi
+  envfile="$PWD/.env"
+  compose_server up -d --no-build --pull never --wait --wait-timeout 180 db identity-db restore-db
+  check_dump db kundenraum customers
+  check_dump identity-db keycloak user_entity
+  for name in kundenraum keycloak; do
+    local service=db
+    if [[ $name == keycloak ]]; then service=identity-db; fi
+    [[ $(query_database "$service" "$name" "SELECT count(*) FROM pg_tables WHERE schemaname='public'") == 0 ]] || die "Datenbank $name ist nicht leer."
+    compose_server exec -T "$service" pg_restore -U "$name" --no-owner --no-acl --single-transaction -d "$name" < "$work/$name.dump"
+  done
+  inventory > "$work/restored"
+  cmp -s "$work/inventory" "$work/restored" || die 'Benutzer, Anmeldedaten oder Datenbestand stimmen nicht überein.'
+  printf 'Bestand geprüft. Kunden: %s, Keycloak-Konten: %s, OTP-Einträge: %s\n' "$(sed -n 1p "$work/restored")" "$(sed -n 4p "$work/restored")" "$(sed -n 5p "$work/restored")"
+  compose_server run --rm --no-deps -T migrate
+  query_database db kundenraum "BEGIN;
+    TRUNCATE web_sessions, oauth_attempts, import_previews, bulk_batches;
+    UPDATE maintenance SET active=0 WHERE id=1;
+    UPDATE deliveries SET status='cancelled',payment_message=NULL
+      WHERE (channel='cashier_telegram' OR notification_kind='cashier_payment') AND status IN ('pending','processing');
+    UPDATE deliveries SET status='unknown' WHERE status='processing';
+    COMMIT;"
+  compose_server create --no-build --pull never web caddy
+  id=$(compose_server ps -aq caddy)
+  docker cp -a - "$id:/data/" < "$work/caddy-data.tar"
+  docker cp -a - "$id:/config/" < "$work/caddy-config.tar"
+  id=$(compose_server ps -aq web)
+  docker cp -a - "$id:/app/backups/" < "$work/safety.tar"
+  compose_server up -d --no-build --pull never keycloak
+  compose_server run --rm --no-deps -T identity-config
+  compose_server up -d --no-build --pull never --wait --wait-timeout 240 security-controller web caddy worker
+  printf 'Wiederherstellung abgeschlossen. Anmeldung mit bisherigem Passwort und 2FA prüfen.\n'
+}
+if [[ $action == create ]]; then create "${2:-}"; else restore "${@:2}"; fi

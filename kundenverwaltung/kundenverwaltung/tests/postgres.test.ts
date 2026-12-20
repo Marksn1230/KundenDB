@@ -46,17 +46,18 @@ test('PostgreSQL-Bestandsmigration erhält historische Fälligkeit, Rollen und V
  INSERT INTO principals(subject,username,name,role) VALUES('old-admin','old','Historischer Admin','admin');
  INSERT INTO customers(customer_number,name,name_key,mac_address) VALUES('OLD123','Bestand','bestand','Old.Account');
  INSERT INTO periods(customer_id,service_start,service_end,package_months,payment_status,due_date) VALUES(1,'2026-01-31','2027-01-31',12,'Bezahlt','2026-02-10');
+ INSERT INTO audit_log(actor,action,entity,changes,at) VALUES('old-admin','payment.update','1','{"period_id":1,"before":"Unbezahlt","after":"Bezahlt"}','2026-03-31T22:30:00Z');
  INSERT INTO web_sessions VALUES('old-session','old-admin','old-access',9999999999999,'old-csrf');
  UPDATE integration_settings SET telegram_hour=17;
  INSERT INTO deliveries(channel,dedupe_key,mode,status) VALUES('telegram','tg:2026-11-12','production','accepted');`);
- await withPostgresClient(client,async()=>{await migrate();const row=await customer(1);assert.equal(row.customer_number,'OLD123');assert.equal(row.due_date,'2026-02-10');assert.equal(row.payment_status,'Bezahlt');assert.equal(row.payment_method,null);assert.equal(row.cashier_subject,null);const s=await get('SELECT * FROM integration_settings WHERE id=1');assert.equal(s!.telegram_hour,17);assert.equal(s!.telegram_minute,0);assert.equal(s!.telegram_second_time,null);assert.equal((await get("SELECT role FROM principals WHERE subject='old-admin'"))!.role,'admin');assert.equal((await all('SELECT * FROM web_sessions')).length,0);assert.ok(await get("SELECT id FROM deliveries WHERE dedupe_key='tg:2026-11-12:1'"));});
+ await withPostgresClient(client,async()=>{await migrate();const row=await customer(1);assert.equal(row.customer_number,'OLD123');assert.equal(row.due_date,'2026-02-10');assert.equal((await get('SELECT paid_on FROM periods WHERE id=1'))?.paid_on,'2026-04-01');assert.equal(row.payment_status,'Bezahlt');assert.equal(row.payment_method,null);assert.equal(row.cashier_subject,null);const s=await get('SELECT * FROM integration_settings WHERE id=1');assert.equal(s!.telegram_hour,17);assert.equal(s!.telegram_minute,0);assert.equal(s!.telegram_second_time,null);assert.equal((await get("SELECT role FROM principals WHERE subject='old-admin'"))!.role,'admin');assert.equal((await all('SELECT * FROM web_sessions')).length,0);assert.ok(await get("SELECT id FROM deliveries WHERE dedupe_key='tg:2026-11-12:1'"));});
  }finally{await engine.close();}
 });
 
 test('PostgreSQL: neuer Kassierer-Bot migriert ausgeschaltet und speichert Zuweisungen im selben Commit',{timeout:60000},async()=>{
  const engine=new PGlite();const client:SqlClient={query:async(sql,values)=>{if(!values?.length&&sql.split(';').filter(s=>s.trim()).length>1){const r=await engine.exec(sql);return{rows:(r.at(-1)?.rows||[]) as Record<string,unknown>[],rowCount:r.at(-1)?.affectedRows||0};}const r=await engine.query(sql,values);return{rows:r.rows as Record<string,unknown>[],rowCount:r.affectedRows||0};}};
  try{await withPostgresClient(client,async()=>{
-  assert.equal((await migrate()).version,4);const {cashierTelegramSettings,saveCashierTelegramSettings}=await import('../lib/cashier-telegram');assert.equal((await cashierTelegramSettings()).enabled,false);
+  assert.equal((await migrate()).version,6);const {cashierTelegramSettings,saveCashierTelegramSettings}=await import('../lib/cashier-telegram');assert.equal((await cashierTelegramSettings()).enabled,false);
   process.env.SESSION_ENCRYPTION_KEY='cd'.repeat(32);await run("INSERT INTO principals(subject,username,name,role) VALUES('pg-cashier','pgcashier','Postgres Kassierer','cashier')");
   await saveCashierTelegramSettings({version:1,enabled:true,daily_time:'08:00',bot_token:'765432:postgres_test_token_1234567890',recipients:[{subject:'pg-cashier',chat_id:'123456'}]},'admin');
   await assert.rejects(()=>transaction(async()=>{await createCustomer({name:'Rollback',mac_mode:'identifier',mac_address:'PG.Bot.Rollback',cashier_subject:'pg-cashier'},'admin',true);throw Error('rollback');}),/rollback/);

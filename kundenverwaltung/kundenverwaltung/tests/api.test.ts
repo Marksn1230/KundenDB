@@ -11,6 +11,8 @@ import {chromium} from 'playwright';
 import SwaggerParser from '@apidevtools/swagger-parser';
 import {DatabaseSync} from 'node:sqlite';
 import {addDays,addMonths,today} from '../lib/domain';
+import {reportFixture} from './fixtures/report';
+import {updateService} from './fixtures/update-service';
 
 async function listen(server:Server){await new Promise<void>(resolve=>server.listen(0,'127.0.0.1',resolve));return (server.address() as {port:number}).port;}
 test('REST, OIDC/PKCE, Rollen, CSRF, widerrufbare Sitzungen und responsive Browserabläufe', {timeout:120000},async t=>{
@@ -67,8 +69,10 @@ test('REST, OIDC/PKCE, Rollen, CSRF, widerrufbare Sitzungen und responsive Brows
   issuer='http://127.0.0.1:'+await listen(fixture)+'/realms/fixture';
   const portServer=createServer();const port=await listen(portServer);await new Promise<void>(resolve=>portServer.close(()=>resolve()));origin='http://127.0.0.1:'+port;
   const dir=mkdtempSync(path.join(tmpdir(),'kundenraum-api-')),database=path.join(dir,'test.sqlite');
+  const updater = await updateService(dir);
+  t.after(()=>updater.server.close());
   let serverLog='';
-  const child=spawn(process.execPath,['node_modules/next/dist/bin/next','start','--hostname','127.0.0.1','--port',String(port)],{env:{...process.env,APP_URL:origin,DATABASE_PATH:database,OIDC_ISSUER:issuer,OIDC_CLIENT_ID:'fixture-client',OIDC_CLIENT_SECRET:'fixture-client-secret',SESSION_ENCRYPTION_KEY:randomBytes(32).toString('hex'),ALLOW_LOCAL_HTTP:'true',OIDC_INTERNAL_URL:'',DATABASE_URL:'',OIDC_PROXY_ENABLED:'false',OIDC_ADMIN_URL:issuer.split('/realms/')[0]+'/admin/realms/kundenraum'},stdio:['ignore','pipe','pipe'],windowsHide:true});
+  const child=spawn(process.execPath,['node_modules/next/dist/bin/next','start','--hostname','127.0.0.1','--port',String(port)],{env:{...process.env,UPDATE_SOCKET:updater.socket,APP_URL:origin,DATABASE_PATH:database,OIDC_ISSUER:issuer,OIDC_CLIENT_ID:'fixture-client',OIDC_CLIENT_SECRET:'fixture-client-secret',SESSION_ENCRYPTION_KEY:randomBytes(32).toString('hex'),ALLOW_LOCAL_HTTP:'true',OIDC_INTERNAL_URL:'',DATABASE_URL:'',OIDC_PROXY_ENABLED:'false',OIDC_ADMIN_URL:issuer.split('/realms/')[0]+'/admin/realms/kundenraum'},stdio:['ignore','pipe','pipe'],windowsHide:true});
   child.stdout.on('data',d=>serverLog+=d);child.stderr.on('data',d=>serverLog+=d);
   t.after(async()=>{child.kill();await new Promise<void>(resolve=>fixture.close(()=>resolve()));});
   for(let i=0;i<100;i++){try{if((await fetch(origin+'/api/v1/me')).ok)break;}catch{}if(i===99)throw new Error('Server nicht bereit: '+serverLog);await new Promise(r=>setTimeout(r,100));}
@@ -84,7 +88,10 @@ test('REST, OIDC/PKCE, Rollen, CSRF, widerrufbare Sitzungen und responsive Brows
     assert.equal((await call('imports/commit',undefined,'POST',{})).status,401);
     assert.equal((await call('customers','invalid')).status,401);
     assert.equal((await call('settings','fixture-employee')).status,403);
-    for(const endpoint of ['settings/cashier-telegram','settings/versions']){assert.equal((await call(endpoint)).status,401);assert.equal((await call(endpoint,'fixture-employee')).status,403);assert.equal((await call(endpoint,'fixture-no-mfa')).status,403);}
+    for(const endpoint of ['settings/cashier-telegram','settings/versions','updates']){assert.equal((await call(endpoint)).status,401);assert.equal((await call(endpoint,'fixture-employee')).status,403);assert.equal((await call(endpoint,'fixture-no-mfa')).status,403);}
+    assert.equal((await call('updates','fixture-admin')).status,403);
+    assert.equal((await call('updates/check','fixture-admin','POST',{})).status,403);
+    assert.deepEqual(updater.calls,[]);
     assert.equal((await call('messages/cashier-telegram-test','fixture-employee','POST',{subject:'other'})).status,403);
     assert.equal((await call('messages/cashier-telegram-chats','fixture-employee','POST',{})).status,403);
     assert.equal((await call('backups','fixture-employee')).status,403);assert.equal((await call('backups','fixture-admin')).status,403);
@@ -158,7 +165,7 @@ test('REST, OIDC/PKCE, Rollen, CSRF, widerrufbare Sitzungen und responsive Brows
     await page.getByRole('checkbox',{name:'Nur bestehende Kunden aktualisieren',exact:true}).check();await page.locator('input[type=file]').setInputFiles({name:'bestehende.csv',mimeType:'text/csv',buffer:Buffer.from('Name;MAC-Adresse;Serviceende\nFiktives API-Konto;02:11:22:33:44:55;31.12.2028\ndemo.konto.2;02:22:00:00:00:02;31.12.2028\nKein Konto;Unknown.Account;31.12.2028')});await page.getByRole('button',{name:'Vorschau erstellen'}).click();const row2=page.getByRole('checkbox',{name:'Zeile 2 freigeben',exact:true});assert.equal(await row2.isDisabled(),false);await page.getByRole('button',{name:'Alle in dieser Kategorie auswählen / abwählen',exact:true}).click();assert.equal(await row2.isChecked(),true);assert.equal(await page.getByRole('checkbox',{name:'MAC-Adresse Zeile 2 aktualisieren',exact:true}).isChecked(),false);assert.equal(await page.getByRole('checkbox',{name:'Zeile 3 freigeben',exact:true}).isChecked(),true);await page.getByRole('checkbox',{name:'MAC-Adresse Zeile 2 aktualisieren',exact:true}).check();await row2.check();await page.screenshot({path:'test-results/import-existing-desktop.png',fullPage:true});await page.getByRole('button',{name:'Auswahl importieren'}).click();await page.getByRole('button',{name:'Jetzt importieren'}).click();await page.getByText('Import abgeschlossen',{exact:true}).waitFor();
     await page.locator('input[type=file]').setInputFiles({name:'nur-mac.csv',mimeType:'text/csv',buffer:Buffer.from('Name;MAC-Adresse;Serviceende\nNeu benanntes Testkonto;02:11:22:33:44:55;31.12.2029')});await page.getByRole('button',{name:'Vorschau erstellen'}).click();assert.equal(await page.getByRole('checkbox',{name:'Name Zeile 2 aktualisieren',exact:true}).isChecked(),false);await page.getByRole('checkbox',{name:'Serviceende Zeile 2 übernehmen',exact:true}).check();await page.getByRole('button',{name:'Auswahl importieren'}).click();await page.getByRole('button',{name:'Jetzt importieren'}).click();await page.getByText('Import abgeschlossen',{exact:true}).waitFor();const afterEnd=await(await call('customers/1','fixture-admin')).json();assert.equal(afterEnd.data.name,'Fiktives API-Konto');assert.equal(afterEnd.data.service_end,'2029-12-31');
     await page.getByRole('checkbox',{name:'Nur bestehende Kunden aktualisieren',exact:true}).uncheck();await page.locator('input[type=file]').setInputFiles({name:'ohne-ende.csv',mimeType:'text/csv',buffer:Buffer.from('Name;MAC-Adresse\nBrowser ohne Ende;Browser.NoEnd')});await page.getByRole('button',{name:'Vorschau erstellen'}).click();await page.getByRole('checkbox',{name:'Zeile 2 freigeben',exact:true}).check();await page.getByRole('button',{name:'Auswahl importieren'}).click();await page.getByRole('button',{name:'Jetzt importieren'}).click();await page.getByText('Import abgeschlossen',{exact:true}).waitFor();const undated=await(await call('customers?q=Browser%20ohne%20Ende','fixture-admin')).json();assert.equal(undated.data[0].service_end,null);
-    await page.locator('.nav-link').filter({hasText:'Reports'}).click();await page.getByRole('heading',{name:'Zahlungen nach Fälligkeit'}).waitFor();await page.screenshot({path:'test-results/reports-desktop.png',fullPage:true,animations:'disabled'});
+    await page.locator('.nav-link').filter({hasText:'Reports'}).click();await page.getByRole('heading',{name:'Monatsreport'}).waitFor();await page.screenshot({path:'test-results/reports-desktop.png',fullPage:true,animations:'disabled'});
     await page.locator('.nav-link').filter({hasText:'Einstellungen'}).click();await page.getByRole('button',{name:'Datenbank-Backup',exact:true}).click();assert.equal(await page.getByRole('button',{name:'Backup erstellen und herunterladen',exact:true}).isDisabled(),true);
     await page.setViewportSize({width:390,height:844});await page.getByRole('button',{name:'Menü öffnen'}).click();await page.locator('.nav-link').filter({hasText:'Übersicht'}).click();await page.getByRole('heading',{name:'Alles im Blick.'}).waitFor();await page.screenshot({path:'test-results/dashboard-mobile.png',fullPage:true,animations:'disabled'});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true,JSON.stringify(await page.evaluate(()=>Array.from(document.querySelectorAll('body *')).map(e=>({tag:e.tagName,cls:e.className,right:Math.round(e.getBoundingClientRect().right)})).filter(e=>e.right>window.innerWidth+2).slice(0,20))));
     await page.getByRole('button',{name:'Menü öffnen'}).click();await page.locator('.nav-link').filter({hasText:'Kunden'}).click();assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);await page.screenshot({path:'test-results/customers-mobile.png',fullPage:true,animations:'disabled'});
@@ -167,17 +174,86 @@ test('REST, OIDC/PKCE, Rollen, CSRF, widerrufbare Sitzungen und responsive Brows
   await t.test('Reports: Bezahl-Button bucht den angezeigten historischen oder aktuellen Zeitraum und offene Posten ohne Datum',async()=>{
     const created=await call('customers','fixture-admin','POST',{name:'Report Zahlungsaktion',mac_mode:'identifier',mac_address:'Report.Payment.Test',provider:'Art',assignee:'Marko',package_months:12,service_start:'2025-01-31',payment_status:'Unbezahlt'});assert.equal(created.status,201);const c=await created.json();
     const renewed=await call('customers/'+c.id+'/renew','fixture-admin','POST',{version:c.version,package_months:12,service_start:'2026-01-31',payment:'unpaid'});assert.equal(renewed.status,200);const current=await renewed.json();
-    await page.setViewportSize({width:1440,height:1000});await page.goto(origin+'/reports');await page.getByRole('heading',{name:'Zahlungen nach Fälligkeit'}).waitFor();
+    await page.setViewportSize({width:1440,height:1000});await page.goto(origin+'/reports');await page.getByRole('heading',{name:'Monatsreport'}).waitFor();
+    await page.getByRole('button',{name:/^Alle offenen Posten/}).click();
     const historicalRow=page.locator('tr[data-period-id="'+c.period_id+'"]');await historicalRow.getByRole('button',{name:'Als bezahlt markieren',exact:true}).click();await historicalRow.waitFor({state:'hidden'});
     const after=await(await call('customers/'+c.id,'fixture-admin')).json();assert.equal(after.periods.find((p:any)=>p.id===c.period_id).payment_status,'Bezahlt');assert.equal(after.data.payment_status,'Unbezahlt');
     const currentRow=page.locator('tr[data-period-id="'+current.period_id+'"]');await currentRow.getByRole('button',{name:'Als bezahlt markieren',exact:true}).click();await currentRow.waitFor({state:'hidden'});assert.equal((await(await call('customers/'+c.id,'fixture-admin')).json()).data.payment_status,'Bezahlt');
     const undated=(await(await call('customers?q=Browser%20ohne%20Ende','fixture-admin')).json()).data[0];assert.equal(undated.due_date,null);assert.equal((await call('customers/'+undated.id+'/payment','fixture-admin','PATCH',{version:undated.version,period_id:undated.period_id,payment_status:'Unbezahlt'})).status,200);
     await page.reload();const row=page.locator('tr[data-period-id="'+undated.period_id+'"]');await row.getByRole('button',{name:'Als bezahlt markieren',exact:true}).click();await row.waitFor({state:'hidden'});assert.equal((await(await call('customers/'+undated.id,'fixture-admin')).json()).data.payment_status,'Bezahlt');
+    await page.getByRole('button',{name:/^Kassiert/}).click();
+    for(const id of [c.period_id,current.period_id,undated.period_id]){
+      await page.locator('tr[data-period-id="'+id+'"]').waitFor();
+    }
     assert.deepEqual(pageErrors,[]);
   });
+  await t.test('Monatsreport trennt Fälligkeiten und Eingänge, filtert auf Mobilgeräten und navigiert im Jahr',async()=>{
+    const fixture = reportFixture();
+    await page.route('**/api/v1/reports*', route => route.fulfill({json:fixture}));
+    try {
+      await page.goto(origin+'/reports');
+      const button = (name: RegExp) => page.getByRole('button',{name});
+      const rows = page.locator('tr[data-period-id]');
+      await button(/^27 von 36 Fälligkeiten bezahlt/).waitFor();
+      await button(/^Dezember 2026 · 32 kassiert/).waitFor();
+      assert.equal(await rows.count(),7);
+      await page.screenshot({path:'test-results/monatsreport.png', animations:'disabled'});
+      await button(/^Überfällig/).click();
+      assert.equal(await rows.count(),4);
+      await button(/^Ab heute/).click();
+      assert.equal(await rows.count(),3);
+      await button(/^Kassiert/).click();
+      assert.equal(await rows.count(),25);
+      await button(/^Mehr anzeigen/).click();
+      assert.equal(await rows.count(),32);
+      await page.evaluate(()=>window.scrollTo(0,0));
+      await page.screenshot({path:'test-results/monatsreport-kassiert.png', animations:'disabled'});
+      await button(/^Nachgeholt/).click();
+      assert.equal(await rows.count(),6);
+      await button(/^Unbekannt/).click();
+      assert.equal(await rows.count(),2);
+      await button(/^November 2026 · 23 kassiert/).click();
+      assert.equal(await rows.count(),23);
+      await button(/^Folgemonat$/).click();
+      await button(/^Dezember 2026$/).click();
+      await page.screenshot({path:'test-results/monatsreport-jahr.png', animations:'disabled'});
+      await button(/^Dezember · Serviceende/).click();
+      assert.equal(await rows.count(),5);
+      await page.getByRole('region',{name:'Servicezeiträume'}).getByRole('button',{name:'Offen 7'}).click();
+      assert.equal(await rows.count(),7);
+      await page.setViewportSize({width:390,height:844});
+      await page.mouse.move(0,0);
+      await page.screenshot({path:'test-results/monatsreport-mobil.png', animations:'disabled'});
+      const mobileList = page.getByRole('combobox',{name:'Posten auswählen'});
+      await mobileList.selectOption('all-open');
+      await button(/^Ohne Datum/).click();
+      assert.equal(await rows.count(),1);
+      await mobileList.selectOption('open');
+      assert.equal(await rows.count(),7);
+      for(const width of [320,390,680,681,768,1024,1180,1280,1440]){
+        await page.setViewportSize({width,height:900});
+        assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),'Reportbreite '+width);
+      }
+      await button(/^Report filtern/).click();
+      await page.getByRole('combobox',{name:'Anbieter'}).selectOption('Art');
+      assert.equal(await rows.count(),4);
+      await page.getByRole('searchbox').fill('Berger');
+      assert.equal(await rows.count(),1);
+      await button(/^Alle offenen Posten/).click();
+      await button(/^Ohne Datum/).click();
+      assert.equal(await rows.count(),1);
+      assert.deepEqual(pageErrors,[]);
+    } finally {await page.unroute('**/api/v1/reports*');}
+  });
   await t.test('Einstellungen: separater Kassierer-Bot ohne Tokenrückgabe und durchsuchbare Komponenten-Versionen',async()=>{
-    const db=new DatabaseSync(database);db.prepare("INSERT INTO principals(subject,username,name,role) VALUES('ui-cashier','ui.cashier','UI Kassierer','cashier')").run();db.close();
+    const db=new DatabaseSync(database);
+    try {
+      // The reports page may still be writing session activity to the shared test fixture.
+      db.exec('PRAGMA busy_timeout=5000');
+      db.prepare("INSERT INTO principals(subject,username,name,role) VALUES('ui-cashier','ui.cashier','UI Kassierer','cashier')").run();
+    } finally { db.close(); }
     await page.setViewportSize({width:1440,height:1000});await page.goto(origin+'/einstellungen');
+    await page.getByText('Tagesberichte und Kassiererzahlungen',{exact:true}).waitFor();
     await page.getByRole('button',{name:'Kassierer-Telegram',exact:true}).click();await page.getByRole('heading',{name:'Telegram für Kassierer'}).waitFor();
     const secret='876543:ui_fixture_token_never_sent_12345';
     await page.getByLabel('Separater Telegram-Bot-Token',{exact:true}).fill(secret);await page.getByLabel('Tägliche Kassierer-Meldung',{exact:true}).fill('09:45');await page.getByLabel('Telegram-Chat-ID für UI Kassierer',{exact:true}).fill('314159');
@@ -194,6 +270,59 @@ test('REST, OIDC/PKCE, Rollen, CSRF, widerrufbare Sitzungen und responsive Brows
     await page.getByRole('button',{name:'Kassierer-Telegram',exact:true}).click();await page.getByLabel('Telegram-Chat-ID für UI Kassierer',{exact:true}).waitFor();assert.equal(await page.getByLabel('Telegram-Chat-ID für UI Kassierer',{exact:true}).inputValue(),'314159');
     await page.screenshot({path:'test-results/cashier-telegram-settings.png',fullPage:true});
     await page.setViewportSize({width:390,height:844});await page.getByRole('heading',{name:'Telegram für Kassierer'}).waitFor();assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);
+    assert.deepEqual(pageErrors,[]);
+  });
+  await t.test('GUI-Update erfordert Administratorsitzung, CSRF, Sicherung und bestätigte lokale Datei',async()=>{
+    await page.setViewportSize({width:1440,height:960});
+    await page.goto(origin+'/einstellungen?tab=updates');
+    await page.evaluate(()=>Object.defineProperty(window,'showSaveFilePicker',{configurable:true,value:undefined}));
+    const button = (name:string) => page.getByRole('button',{name,exact:true});
+    await button('Auf Updates prüfen').waitFor();
+    const cookie='kr_session='+((await context.cookies()).find(c=>c.name==='kr_session')!.value);
+    const me=await (await fetch(origin+'/api/v1/me',{headers:{cookie}})).json();
+    const post = (action:string,body:unknown,csrf=me.user.csrf) => fetch(origin+'/api/v1/updates/'+action,{
+      method:'POST',headers:{cookie,Origin:origin,'Content-Type':'application/json','X-CSRF-Token':csrf},body:JSON.stringify(body),
+    });
+    assert.equal((await post('check',{},'wrong')).status,403);
+    assert.equal((await post('check',{remote:'custom',branch:'other'})).status,400);
+    assert.equal((await post('install',{id:updater.id(),confirm:true})).status,400);
+    await button('Auf Updates prüfen').click();
+    await button('Backup erstellen und herunterladen').waitFor();
+    await page.screenshot({path:'test-results/update-available.png',animations:'disabled'});
+    assert.equal((await post('install',{id:updater.id(),confirm:true,receipt:'0'.repeat(64)})).status,409);
+    await button('Backup erstellen und herunterladen').click();
+    const waiting = page.waitForEvent('download');
+    await button('Backup starten').click();
+    const file = await waiting;
+    assert.equal(file.suggestedFilename(),updater.files.filename);
+    assert.equal(await button('Update installieren').count(),0);
+    const input = page.locator('input[type=file]');
+    await input.setInputFiles({name:'incomplete.tar.age',mimeType:'application/octet-stream',buffer:updater.bytes.subarray(0,128)});
+    await page.getByText(/Dateigröße stimmt nicht/).waitFor();
+    assert.equal(await button('Update installieren').count(),0);
+    await input.setInputFiles(await file.path());
+    await button('Update installieren').waitFor();
+    await page.screenshot({path:'test-results/update-saved.png',animations:'disabled'});
+    await button('Update installieren').click();
+    await button('Jetzt installieren').click();
+    await page.getByRole('heading',{name:'Update erfolgreich installiert'}).waitFor();
+    assert.deepEqual(updater.calls.filter(s=>s!=='status'),['check','install','backup','download','install']);
+    // Stream to a browser file handle, then read the saved file back for the receipt.
+    await page.evaluate(`Object.defineProperty(window,'showSaveFilePicker',{configurable:true,value:async()=>{
+      const chunks=[];
+      return {createWritable:()=>new WritableStream({write(chunk){chunks.push(chunk);}}),
+        getFile:()=>new File(chunks,'backup.tar.age')};
+    }})`);
+    await button('Auf Updates prüfen').click();
+    await button('Backup erstellen und herunterladen').click();
+    await button('Backup starten').click();
+    await button('Update installieren').waitFor();
+    await page.setViewportSize({width:390,height:844});
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);
+    await page.screenshot({path:'test-results/update-mobile.png',animations:'disabled'});
+    await button('Update installieren').click();
+    await button('Jetzt installieren').click();
+    await page.getByText('Update erfolgreich installiert',{exact:true}).waitFor();
     assert.deepEqual(pageErrors,[]);
   });
   await t.test('Sitzungscookies sind HttpOnly/Strict, CSRF ist verpflichtend, Logout widerruft serverseitig',async()=>{

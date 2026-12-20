@@ -1,4 +1,6 @@
-# Bestehenden Server aktualisieren – auch nach PuTTY-/SSH-Abbruch fortsetzbar
+# Bestehenden Server aktualisieren
+
+**Neu unter Einstellungen → Updates** gibt es die [GitHub-Aktualisierung mit automatischem Backup-Download](GUI-UPDATES.md). Die folgende Anleitung bleibt für die erste Aktualisierung auf diese Version und die Wiederaufnahme bei Störungen erhalten.
 
 Diese Anleitung ersetzt die frühere Befehlsfolge vollständig. **Die alte Anleitung mit `set -euo pipefail` und der Shell-Funktion `dc` nicht weiterverwenden.** `dc` war nur eine temporäre Funktion, kein installiertes Programm. Nach einer neuen SSH-Anmeldung existiert diese Funktion nicht mehr. `set -e` direkt in der interaktiven SSH-Shell konnte bei einem fehlgeschlagenen Befehl die Shell und damit PuTTY schließen. Welcher Befehl bei deinem bisherigen Versuch fehlschlug, ist ohne Protokoll nicht mehr feststellbar.
 
@@ -104,7 +106,7 @@ Ein fehlgeschlagenes `sudo -n` oder eine Vorprüfung hat dann noch keine Anwendu
 | `04-stop` | Caddy, Web, Worker und Keycloak für die Wartung anhalten. PostgreSQL und Docker selbst bleiben in Betrieb. |
 | `05-backups` | Beide Datenbanken gemeinsam im Custom-Format sichern, Archivlisten und Prüfsummen erstellen und Kunden-/Periodenzahlen festhalten. |
 | `06-databases` | Bisherige Datenbankdienste und Keycloak starten, separate Restore-Datenbank und Sicherheitssteuerung bereitstellen. Bestehende Volumes bleiben erhalten. |
-| `07-migration` | Anwendungsschema in einer Transaktion auf Version 3 migrieren. |
+| `07-migration` | Alle noch ausstehenden Änderungen am Anwendungsschema in einer Transaktion einspielen. |
 | `08-keycloak` | Auf die Startbereitschaft warten und den vorhandenen Realm abgleichen, inklusive Kassiererrolle und 60-Minuten-Inaktivität. |
 | `09-counts` | Vor Freigabe der Schreibdienste unveränderte Kunden-/Periodenzahlen und beide Dump-Prüfsummen prüfen. |
 | `10-activate` | Web, Worker und Caddy starten und deren Bereitschaft abwarten. |

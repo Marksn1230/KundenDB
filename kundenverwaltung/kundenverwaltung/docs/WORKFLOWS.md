@@ -61,6 +61,8 @@ Sommerzeit: Eine nicht existierende Uhrzeit wird beim ersten Tick nach der Zeitl
 
 ## Backup über die Oberfläche wiederherstellen
 
+Für einen [Serverwechsel mit allen Konten, Passwörtern und 2FA](SERVER-TRANSFER.md) das Umzugsbackup auf dem Server erstellen. Der hier beschriebene Upload verarbeitet ausschließlich `.dump`-Dateien der Kundendatenbank.
+
 Nur Administratoren mit persönlicher Websitzung können diese Funktion verwenden. Bearer-Tokens sind ausgeschlossen. Vor Upload und Bestätigung muss die Anmeldung höchstens fünf Minuten alt sein; dazu im Dialog **Für Wiederherstellung erneut anmelden** verwenden. Da der Login-Flow immer das Passwort verlangt, ist dies eine aktuelle Authentifizierung nach der geltenden OTP-/IP-Regel.
 
 1. Einstellungen → Datenbank-Backup → Datei wählen. Unterstützt wird **PostgreSQL-Custom-Dump `.dump`**, genau das Format des vorhandenen Downloads; maximal 50 MiB.
@@ -83,7 +85,7 @@ Ist die Weboberfläche nicht betriebsbereit, Web und Worker stoppen, die aktuell
 
 ## Kundenformulare, Fälligkeit und Kassierer
 
-Neue und verlängerte Servicezeiträume erhalten `due_date = service_start + 1 Kalendermonat`, mit Monatsendkappung, z.B. 31.01.2026 → 28.02.2026. Das Formular zeigt den berechneten Wert schreibgeschützt. Importierte Kunden ohne Startdatum behalten eine offene Fälligkeit; beim Ergänzen des Beginns wird sie berechnet. Unveränderte Bestandszeiträume und archivierte Fälligkeiten werden nicht umgeschrieben. Reports gruppieren Zahlungswerte nach `due_date`, Serviceabläufe nach `service_end`.
+Neue und verlängerte Servicezeiträume erhalten `due_date = service_start + 1 Kalendermonat`, mit Monatsendkappung, z.B. 31.01.2026 → 28.02.2026. Das Formular zeigt den berechneten Wert schreibgeschützt. Importierte Kunden ohne Startdatum behalten eine offene Fälligkeit; beim Ergänzen des Beginns wird sie berechnet. Unveränderte Bestandszeiträume und archivierte Fälligkeiten werden nicht umgeschrieben.
 
 Zahlungsmethode ist Bar, Konto oder bei Bestandskunden Nicht angegeben. Konto blendet Welches Konto? ein. Bei Bar entfernt der Server eine eventuell mitgesendete Kontobezeichnung. Die Kundenliste zeigt eine eigene Spalte. Die administrative Ansicht zeigt außerdem den zugewiesenen Kassierer.
 
@@ -115,9 +117,20 @@ Nach erfolgreichen technischen Prüfungen bleibt die Anwendung unter **https://k
 
 Die öffentliche Root-CA des aktuellen lokalen Teststacks liegt zusätzlich unter `.runtime/workflows-ca.crt`. Bei Bedarf kann sie für den manuellen HTTPS-Test in den Zertifikatspeicher des eigenen Browsers importiert werden; sie wurde nicht automatisch systemweit installiert.
 
-## Nachbesserung beim manuellen Test
+## Monatsreport
 
-Offene Zahlungen in Reports können direkt über Als bezahlt markieren gebucht werden, einschließlich historischer Zeiträume und offener Posten ohne Fälligkeitsdatum. Die Aktion verwendet die Perioden-ID der angezeigten Zeile und die bestehende Versionsprüfung. Nach Erfolg aktualisieren sich offene Posten und Auswertungen.
+**Reports** öffnet den laufenden Monat. Ein Klick auf den Monatsnamen öffnet den Jahresvergleich. Wähle eine Zahl, um die zugehörigen Posten zu sehen. Anbieter, Benutzerzuordnung und Kassierer richten sich nach der aktuellen Kundenzuordnung. Die Suche nach Name, Kundennummer oder MAC-Adresse grenzt nur die Liste ein.
+
+- **Kassiert** zählt Buchungen pro Servicezeitraum nach dem Tag, an dem der Status auf „Bezahlt“ gesetzt wurde (Europe/Vienna). Bei manueller Neuanlage mit diesem Status zählt der Anlagetag. Hier erscheinen auch nachgeholte Zahlungen, Vorauszahlungen und Buchungen ohne Fälligkeit. Der Report nennt zusätzlich die Zahl unterschiedlicher Kundenkonten.
+- **Fälligkeiten** zeigt den aktuellen Zahlungsstatus aller im ausgewählten Monat fälligen Zeiträume. Die Quote entspricht dem bezahlten Anteil. „Offen“ umfasst nur „Unbezahlt“. „Unbekannt“ steht separat.
+- **Alle offenen Posten** umfasst alle Monate einschließlich der Einträge ohne Fälligkeitsdatum. „Als bezahlt markieren“ bucht genau den angezeigten Zeitraum mit Versionsprüfung. Wer die Zahlung zurücknimmt, entfernt sie aus den Monatseingängen. Eine erneute Buchung zählt am neuen Buchungstag.
+- **Serviceende** zeigt alle im gewählten Monat ablaufenden Zeiträume.
+
+Beispiel für einen Zahlungseingang am 3. Dezember mit Fälligkeit im November. Der November weist den Zeitraum als bezahlt aus, der Dezember zählt ihn unter „Kassiert“ und „Nachgeholt“.
+
+Beim Update werden nachweisbare Statuswechsel aus dem Änderungsprotokoll übernommen. Ohne belegbaren Buchungstag bleibt `paid_on` leer. Das gilt auch für bereits bezahlte Importe und bei Verlängerungen übernommene Zahlungsstatus. Solche Zeiträume zählen bei den Fälligkeiten als bezahlt.
+
+## Nachbesserung beim manuellen Test
 
 Die Kassiereransicht zeigt zugewiesene offene Kunden als responsive Karten mit Telefonnummer, MAC/Kennung, Adresse/PLZ, Punkten, Anbieter, Paket, Servicezuordnung, Servicebeginn/-ende, Fälligkeit, Zahlungsmethode/Konto und Kommentar. Punkte bleiben Punkte, einschließlich des Wertes 0; es wurde kein Preisfeld ergänzt. Die vorhandenen serverseitigen Rollen- und Zuweisungsprüfungen gelten unverändert. Diese Oberflächenkorrekturen benötigen keine weitere Datenbankmigration. Der Verlängerungsdialog zeigt die serverseitig berechnete Zahlungsfälligkeit.
 

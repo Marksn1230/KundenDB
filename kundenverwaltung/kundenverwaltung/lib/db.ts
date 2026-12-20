@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { Pool, types } from 'pg';
 import {fail} from './domain';
 import { db as sqlite } from './sqlite';
+import {applyPaymentDate, paymentDates, paymentHistoryQuery} from './payment-history';
 type Value = string|number|bigint|null|Uint8Array;
 type QueryResult = { rows:Record<string,unknown>[];rowCount?:number|null };
 export type SqlClient = {query:(sql:string,values?:unknown[])=>Promise<QueryResult>;release?:()=>void};
@@ -15,7 +16,7 @@ export const databaseDriver=()=>backend();
 const pg=()=>pool??=new Pool({connectionString:process.env.DATABASE_URL,max:10,connectionTimeoutMillis:10000,statement_timeout:30000});
 function exclusive<T>(fn:()=>T|Promise<T>):Promise<T>{const next=queue.then(fn,fn);queue=next.catch(()=>undefined);return next;}
 const placeholders=(sql:string)=>{let n=0;return sql.replace(/\?/g,()=>'$'+(++n));};
-function normalize<T>(row:Record<string,unknown>):T{for(const key of ['service_start','service_end','due_date','last_telegram_date'])if(row[key] instanceof Date)row[key]=(row[key] as Date).toISOString().slice(0,10);return row as T;}
+function normalize<T>(row:Record<string,unknown>):T{for(const key of ['service_start','service_end','due_date','paid_on','last_telegram_date'])if(row[key] instanceof Date)row[key]=(row[key] as Date).toISOString().slice(0,10);return row as T;}
 async function query(sql:string,args:Value[]=[]):Promise<QueryResult>{
   const c=context.getStore()?.client||pg();return c.query(placeholders(sql),args.map(v=>typeof v==='bigint'?Number(v):v));
 }
@@ -54,15 +55,27 @@ export async function transaction<T>(fn:()=>T|Promise<T>,maintenanceSensitive=fa
   });
 }
 export async function audit(actor:string,action:string,entity:string,changes:unknown){await run('INSERT INTO audit_log(actor,action,entity,changes) VALUES(?,?,?,?)',actor,action,entity,JSON.stringify(changes));}
+export async function backfillPaymentDates(){
+  const dates = paymentDates(await all(paymentHistoryQuery));
+  for (const [period, payment] of dates) {
+    await run(applyPaymentDate, payment.date, period, payment.customer);
+  }
+}
 export async function migrate(){
-  if(backend()==='sqlite'){sqlite();return {driver:'sqlite',version:7};}
+  if(backend()==='sqlite'){sqlite();return {driver:'sqlite',version:9};}
   const sql=readFileSync(new URL('../migrations/postgres/001_initial.sql',import.meta.url),'utf8');
   return transaction(async()=>{await query('CREATE TABLE IF NOT EXISTS schema_migrations(version INTEGER PRIMARY KEY)');
     if(!await get('SELECT version FROM schema_migrations WHERE version=1')){await query(sql);await run('INSERT INTO schema_migrations(version) VALUES(1)');}
     if(!await get('SELECT version FROM schema_migrations WHERE version=2')){await query(readFileSync(new URL('../migrations/postgres/002_customer_workflows.sql',import.meta.url),'utf8'));await run('INSERT INTO schema_migrations(version) VALUES(2)');}
     if(!await get('SELECT version FROM schema_migrations WHERE version=3')){await query(readFileSync(new URL('../migrations/postgres/003_security_settings.sql',import.meta.url),'utf8'));await run('INSERT INTO schema_migrations(version) VALUES(3)');}
     if(!await get('SELECT version FROM schema_migrations WHERE version=4')){await query(readFileSync(new URL('../migrations/postgres/004_cashier_telegram.sql',import.meta.url),'utf8'));await run('INSERT INTO schema_migrations(version) VALUES(4)');}
-    return {driver:'postgres',version:4};
+    if(!await get('SELECT version FROM schema_migrations WHERE version=5')){await query(readFileSync(new URL('../migrations/postgres/005_payment_notification.sql',import.meta.url),'utf8'));await run('INSERT INTO schema_migrations(version) VALUES(5)');}
+    if(!await get('SELECT version FROM schema_migrations WHERE version=6')){
+      await query(readFileSync(new URL('../migrations/postgres/006_payment_date.sql',import.meta.url),'utf8'));
+      await backfillPaymentDates();
+      await run('INSERT INTO schema_migrations(version) VALUES(6)');
+    }
+    return {driver:'postgres',version:6};
   });
 }
 /** Session-level lease keeps outbound claims committed before transport while restore waits for in-flight sends. */

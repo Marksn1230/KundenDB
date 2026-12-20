@@ -130,6 +130,7 @@
         "ACME_ENV": "${ACME_ENV:-production}",
         "RESTORE_DATABASE_URL": "postgresql://kundenraum:${POSTGRES_PASSWORD:?required}@restore-db:5432/kundenraum_restore",
         "BACKUP_DIRECTORY": "/app/backups",
+        "UPDATE_SOCKET": "/run/kundenraum-update/control.sock",
         "SESSION_IDLE_SECONDS": "3600",
         "MFA_SETTINGS_ENABLED": "true"
       },
@@ -165,7 +166,8 @@
         "restore"
       ],
       "volumes": [
-        "restore-safety-backups:/app/backups"
+        "restore-safety-backups:/app/backups",
+        "./.runtime/gui-socket:/run/kundenraum-update:ro"
       ]
     },
     "worker": {

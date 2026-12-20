@@ -2,7 +2,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { mkdirSync, existsSync, copyFileSync } from 'node:fs';
 import path from 'node:path';
 import { normalizeMac, normalizeName } from './domain';
-type Value = string | number | bigint | null | Uint8Array;
+import {applyPaymentDate, paymentDates, paymentHistoryQuery} from './payment-history';
 const globalDb = globalThis as unknown as { kundenDb?: DatabaseSync };
 export function db() {
   if (globalDb.kundenDb) return globalDb.kundenDb;
@@ -116,6 +116,22 @@ ALTER TABLE deliveries ADD COLUMN recipient_subject TEXT;
 ALTER TABLE deliveries ADD COLUMN notification_kind TEXT;
 CREATE INDEX cashier_telegram_pending ON deliveries(channel,status);
 PRAGMA user_version=7; COMMIT;`);}catch(error){connection.exec('ROLLBACK');throw error;}}
+  if(version<8){
+    connection.exec('BEGIN IMMEDIATE');
+    try { connection.exec('ALTER TABLE deliveries ADD COLUMN payment_message TEXT; PRAGMA user_version=8; COMMIT;'); }
+    catch(error){connection.exec('ROLLBACK');throw error;}
+  }
+  if (version < 9) {
+    connection.exec('BEGIN IMMEDIATE');
+    try {
+      connection.exec('ALTER TABLE periods ADD COLUMN paid_on TEXT');
+      const update = connection.prepare(applyPaymentDate);
+      for (const [period, payment] of paymentDates(connection.prepare(paymentHistoryQuery).iterate())) {
+        update.run(payment.date, period, payment.customer);
+      }
+      connection.exec('PRAGMA user_version=9; COMMIT;');
+    } catch (error) { connection.exec('ROLLBACK'); throw error; }
+  }
   globalDb.kundenDb = connection;
   return connection;
 }

@@ -339,6 +339,10 @@ sudo ./scripts/configure-domain.sh --status
 
 ## 7. Backups und Updates
 
+Für **Einstellungen → Updates** den [lokalen Updatedienst einmal einrichten](GUI-UPDATES.md). Danach können Administratoren die gesamte Serversicherung herunterladen und den neuen GitHub-Stand über die Oberfläche installieren.
+
+Für den **[Umzug mit einer verschlüsselten Datei](SERVER-TRANSFER.md)** auf einem frischen Zielserver die Abschnitte 1 und 2 ausführen. Die Umzugsfunktion richtet dann beide Datenbanken und die .env ein. Die folgenden manuellen Schritte behandeln einzelne Sicherungsdateien.
+
 ### Zusammengehöriges Wartungsbackup
 
 Kunden- und Identity-Datenbank gemeinsam sichern. Die Wartungsunterbrechung verhindert Änderungen zwischen beiden Dumps. Sicherungen enthalten vertrauliche Daten und müssen verschlüsselt außerhalb des Servers aufbewahrt werden.
@@ -391,7 +395,7 @@ Für bereits laufende Installationen ausschließlich die [aktuelle Update-Anleit
 
 Als Administrator mit MFA: **Einstellungen → Datenbank-Backup → Backup erstellen und herunterladen**. Der PostgreSQL-Custom-Dump enthält Kundendaten, Servicehistorie und Auditdaten. Der Download ist an die eigene Administratorsitzung gebunden, einmalig verfügbar und läuft nach 15 Minuten ab. Temporäre Serverdateien werden anschließend entfernt.
 
-**Keycloak-Konten, Passwörter und MFA fehlen in diesem Download** und benötigen die separate Identity-Sicherung. Die Funktion benötigt PostgreSQL und pg_dump aus dem Anwendungsimage.
+**Keycloak-Konten, Passwörter und MFA fehlen im Web-Download.** Das [Umzugsbackup](SERVER-TRANSFER.md) schließt sie mit ein. Der Web-Download benötigt PostgreSQL und pg_dump aus dem Anwendungsimage.
 
 ## 8. Wiederherstellung
 

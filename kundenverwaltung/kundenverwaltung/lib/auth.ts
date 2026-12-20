@@ -226,4 +226,4 @@ export async function manageIdentity(actor:Actor,input:{action:string;username?:
 export async function loginAccounts(){return all('SELECT subject,username,name,role,active FROM principals ORDER BY name');}
 
 export async function recordActivity(){const token=(await cookies()).get('kr_session')?.value;if(token)await run('UPDATE web_sessions SET last_activity_at=? WHERE token_hash=?',Date.now(),digest(token));}
-export function requireFreshAdmin(actor:Actor){if(actor.role!=='admin'||!actor.authenticated_at||Date.now()-actor.authenticated_at>5*60000)fail('Bitte für die Wiederherstellung erneut als Administrator anmelden (höchstens 5 Minuten).',403);}
+export function requireFreshAdmin(actor:Actor, purpose='die Wiederherstellung'){if(actor.role!=='admin'||!actor.authenticated_at||Date.now()-actor.authenticated_at>5*60000)fail('Bitte für '+purpose+' erneut als Administrator anmelden (höchstens 5 Minuten).',403);}

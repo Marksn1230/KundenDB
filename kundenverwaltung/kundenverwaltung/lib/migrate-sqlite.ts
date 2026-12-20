@@ -1,7 +1,8 @@
 import {DatabaseSync} from 'node:sqlite';
 import {existsSync} from 'node:fs';
 import path from 'node:path';
-import {all,audit,get,run,transaction} from './db';
+import {audit,backfillPaymentDates,get,run,transaction} from './db';
+import {prepareRestoredDelivery} from './restored-delivery';
 export async function copySqliteToCurrent(filename:string){
  const absolute=path.resolve(filename);if(!existsSync(absolute))throw new Error('SQLite-Quelldatei nicht gefunden.');
  const source=new DatabaseSync(absolute,{readOnly:true});
@@ -14,10 +15,11 @@ export async function copySqliteToCurrent(filename:string){
        if(!source.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name=?").get(table))continue;
        const rows=source.prepare('SELECT * FROM '+table).all();counts[table]=rows.length;
        if(table==='integration_settings'||table==='cashier_telegram_settings')await run('DELETE FROM '+table+' WHERE id=1');
-       for(const row of rows){const values={...row};if(table==='deliveries'&&values.status==='processing')values.status='unknown';if(table==='deliveries'&&values.channel==='cashier_telegram'&&values.status==='pending')values.status='cancelled';
+       for(const row of rows){const values={...row};if(table==='deliveries')prepareRestoredDelivery(values);
          const columns=Object.keys(values);await run('INSERT INTO '+table+'('+columns.join(',')+') VALUES('+columns.map(()=>'?').join(',')+')',...Object.values(values) as (string|number|null)[]);
        }
      }
+     if(version<9)await backfillPaymentDates();
      for(const table of ['customers','periods','deliveries','audit_log'])await get("SELECT setval(pg_get_serial_sequence(?, 'id'), GREATEST(COALESCE((SELECT MAX(id) FROM "+table+"),0),1), COALESCE((SELECT MAX(id) FROM "+table+"),0)>0)",table);
      await audit('migration','migration.sqlite.postgres','database',{source:path.basename(absolute),counts,revoked_sessions:true});
      return counts;

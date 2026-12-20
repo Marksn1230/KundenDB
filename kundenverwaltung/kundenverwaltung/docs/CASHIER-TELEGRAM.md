@@ -10,7 +10,23 @@ Unter **Einstellungen → Kassierer-Telegram** richtet ein Administrator den Bot
 
 Der Token wird mit AES-256-GCM und dem bestehenden serverseitigen Sitzungsschlüssel verschlüsselt gespeichert. Er wird weder beim Laden der Einstellungen zurückgegeben noch im Audit- oder Versandprotokoll ausgegeben. Ein leeres Tokenfeld behält den gespeicherten Token bei. Die Option zum Entfernen löscht ihn und deaktiviert den Bot. Ein Bot mit derselben Telegram-Bot-ID wie der konfigurierte Ablauf-Bot wird abgewiesen.
 
-## Nachrichten
+## Zahlungsbestätigung für den Hauptbenutzer
+
+Markiert ein Kassierer einen zugewiesenen Kunden als **Bezahlt**, erhält der Hauptbenutzer über den normalen Telegram-Bot eine Nachricht. Bei bereits aktivierten Tagesberichten ist alles eingerichtet. Ziel ist der private Chat aus `TELEGRAM_CHAT_ID`, gesendet wird mit `TELEGRAM_BOT_TOKEN`. Der Schalter unter **Einstellungen → Benachrichtigungen → Telegram** steuert die Tagesberichte und Zahlungsbestätigungen gemeinsam. Der Kassierer-Bot darf ausgeschaltet sein.
+
+> ✅ **Zahlung bestätigt**
+>
+> Kunde: **Max Beispiel**<br>
+> MAC-Adresse: `02:10:20:30:40:50`<br>
+> Bezahlt am 18.12.2026 um 17:45 Uhr
+
+Bei Konten mit freier Kennung zeigt die Nachricht die Kennung. Maßgeblich sind der gespeicherte Kundenname, die MAC-Adresse oder Kennung und der Zeitpunkt der Statusänderung in **Europe/Vienna**. Änderungen durch Administratoren, Mitarbeiter und Importe sowie wiederholte Klicks auf eine bereits erfasste Zahlung erzeugen keine Nachricht.
+
+Die App speichert den Auftrag mit der Zahlung und startet den Versand nach dem Speichern. Der Worker übernimmt offene Aufträge beim nächsten Lauf. Der Text wird beim Übernehmen des Auftrags entfernt. Im Versandprotokoll steht **Telegram · Zahlung**. Die Zahlung bleibt auch bei einem Versandfehler gespeichert. Unklare Zustellungen werden nicht automatisch wiederholt. Abschalten oder Wiederherstellen verwirft ausstehende Bestätigungen.
+
+Für bestehende Installationen die [Serveraktualisierung](UPDATE.md) mit PostgreSQL-Migration 005 ausführen. Lokal verwendet SQLite Schema 8.
+
+## Nachrichten an Kassierer
 
 Bei einer neuen oder geänderten Kundenzuweisung:
 
@@ -25,7 +41,7 @@ Einmal täglich zur eingestellten Uhrzeit, Zeitzone **Europe/Vienna**:
 > Tagesübersicht 19.11.2026: 5 Kunden sind noch nicht als bezahlt markiert.
 > Bitte Portal kontrollieren.
 
-Gezählt werden ausschließlich die aktuellen, diesem Kassierer zugewiesenen Servicezeiträume mit Status Unbezahlt oder Unbekannt, genauso wie im Kassiererportal. Auch bei 0 offenen Kunden wird die tägliche Nachricht gesendet. Kundennamen, Adressen und Telefonnummern werden nicht in Telegram übertragen.
+Gezählt werden ausschließlich die aktuellen, diesem Kassierer zugewiesenen Servicezeiträume mit Status Unbezahlt oder Unbekannt, genauso wie im Kassiererportal. Auch bei 0 offenen Kunden wird die tägliche Nachricht gesendet. Der Kassierer-Bot überträgt keine Kundennamen, MAC-Adressen oder Telefonnummern.
 
 ## Verarbeitung und Fehler
 

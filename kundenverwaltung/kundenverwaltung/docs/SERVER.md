@@ -107,6 +107,8 @@ Gesundheit liefert {"status":"ok"}, anonyme Kundenanfragen liefern 401. Worker-H
 
 ## 6. Backup, Update und Wiederherstellung
 
+Für einen Wechsel auf einen neuen Server die [Anleitung für ein verschlüsseltes Umzugsbackup](SERVER-TRANSFER.md) verwenden. Sie bündelt Kunden, Keycloak-Konten mit 2FA und den Softwarestand in einer Datei. Die folgenden manuellen Befehle bleiben für getrennte Wartungssicherungen verfügbar.
+
 Kundendaten und Keycloak gehören zusammen. Backups enthalten persönliche Daten und Geheimnisse: restriktive Rechte, verschlüsselte externe Kopie, Aufbewahrung und regelmäßigen Restore-Test vorsehen.
 
 ### Konsistente Wartungssicherung
@@ -259,7 +261,7 @@ Als Administrator **Einstellungen → Datenbank-Backup → Backup erstellen und 
 
 Nur eine angemeldete Administratorsitzung kann erstellen, Status lesen oder herunterladen; Bearerzugriffe sind hier ausgeschlossen. Das Ergebnis ist dem erstellenden Administrator zugeordnet, einmalig herunterladbar und höchstens 15 Minuten verfügbar. Temporäre Dateien werden nach dem Lesen/Abbruch oder Ablauf bereinigt. Neustarts können laufende Downloads verwerfen; dann ein neues Backup erstellen. Eine Erstellung gleichzeitig, maximal drei Starts pro Administrator/15 Minuten. Audit protokolliert Benutzer, Zeitpunkt, Ergebnis und Download ohne Verbindungsgeheimnisse.
 
-Die Sicherung enthält die **App-Kundendatenbank**, einschließlich technischer Audit-/Sitzungsdaten. Keycloak-Passwörter/OTP, .env und Zertifikate liegen separat. Für eine vollständige Wiederherstellung weiterhin die gemeinsame Wartungssicherung beider Datenbanken aus Abschnitt 6 verwenden. Die lokale SQLite-Umgebung zeigt diese PostgreSQL-Aktion als nicht verfügbar an.
+Die Sicherung enthält die **App-Kundendatenbank**, einschließlich technischer Audit-/Sitzungsdaten. Keycloak-Passwörter/OTP, .env und Zertifikate liegen separat. Das [Umzugsbackup](SERVER-TRANSFER.md) umfasst alle diese Daten. Die lokale SQLite-Umgebung zeigt diese PostgreSQL-Aktion als nicht verfügbar an.
 
 Das Dockerimage installiert den PostgreSQL-17-Client aus dem [offiziellen PGDG-Repository](https://www.postgresql.org/download/linux/debian/). PG_DUMP_PATH ist nur für eigene native Testinstallationen nötig. Credentials werden dem Prozess über libpq-Umgebungsvariablen übergeben, niemals in Befehlsargumenten, Browserantworten oder Rohfehlerlogs.
 

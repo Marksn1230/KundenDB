@@ -17,14 +17,14 @@ export const openapi={openapi:'3.1.0',info:{title:'Kundenraum API',version:'1.0.
   components:{securitySchemes:{sessionCookie:{type:'apiKey',in:'cookie',name:'kr_session'},oidc:{type:'openIdConnect',openIdConnectUrl:'http://localhost:8080/realms/kundenraum/.well-known/openid-configuration',description:'Für Produktivsysteme durch OIDC_ISSUER + /.well-known/openid-configuration ersetzen. Native Clients: Authorization Code + PKCE S256, Zielgruppe kundenraum-api.'}},schemas:{
     CustomerInput:object(customerProperties,['name','mac_address','provider','assignee','package_months','service_start']),
     Customer:object({...customerProperties,id:integer,customer_number:{type:'string',readOnly:true,description:'Neue Konten: sechs Zeichen A–Z/0–9. Bestehende Nummern unverändert.',example:'A7K2M9'},version,period_id:integer,end_source:{type:'string',enum:['calculated','imported']},needs_completion:{type:'boolean'},consent_at:{type:['string','null'],format:'date-time'}}),
-    Period:object({id:integer,customer_id:integer,service_start:date,service_end:date,package_months:customerProperties.package_months,payment_status:status,due_date:date,end_source:str,is_current:integer}),
+    Period:object({id:integer,customer_id:integer,service_start:date,service_end:date,package_months:customerProperties.package_months,payment_status:status,paid_on:{...date,readOnly:true,description:'Lokaler Buchungstag, sofern bekannt (Europe/Vienna).'},due_date:date,end_source:str,is_current:integer}),
     Error:object({error:object({message:str,details:{}},['message'])}),
     Renewal:object({version,package_months:{type:'integer',enum:[1,6,7,12,14]},service_start:{type:'string',format:'date'},payment:{type:'string',enum:['keep','unpaid']}},['version','package_months','payment']),
     RenewalPreview:object({service_start:date,service_end:date,due_date:date,package_months:customerProperties.package_months}),
     ImportRow:object({index:integer,category:{type:'string',enum:['existing','changed','new','review']},reason:str,data:object(customerProperties,[]),customer_id:integer,customer_number:str,previous_end:date,version,fingerprint:str},['index','category','data','fingerprint']),
     ImportPreview:object({id:{type:'string',format:'uuid'},profile:{type:'string',enum:['mgmt','customers']},counts:object({existing:integer,changed:integer,new:integer,review:integer}),rows:array(ref('ImportRow'))}),
     ImportRequest:object({profile:{type:'string',enum:['mgmt','customers']},rows:{type:'array',maxItems:5000,items:{type:'object',additionalProperties:str}},mapping:{type:'object',description:'Dateispalte → Zielfeld. MGMT: nur name, mac_address, service_end.',additionalProperties:{type:'string',enum:Object.keys(customerProperties).filter(k=>!k.startsWith('consent'))}},resolutions:{type:'object',description:'Optional Zeilenindex → ausdrücklich manuell gewählte interne Kunden-ID. Erzeugt eine neue Vorschau.',additionalProperties:integer}},['profile','rows','mapping']),
-    Report:object({as_of:date,customers:integer,active:integer,upcoming:integer,unpaid:array(ref('UnpaidItem')),undated:array(ref('UnpaidItem')),months:array(object({month:{type:'string',example:'2026-11'},paid:integer,unpaid:integer,unknown:integer,expiries:integer,customer_ids:array(integer)}))}),
+    Report:object({as_of:date,customers:integer,active:integer,upcoming:integer,unpaid:array(ref('UnpaidItem')),undated:array(ref('UnpaidItem')),months:array(object({month:{type:'string',example:'2026-11'},paid:integer,unpaid:integer,unknown:integer,collected:{...integer,description:'Im Monat gebuchte Zahlungen nach paid_on. Die übrigen Zahlungszahlen beziehen sich auf die Fälligkeit.'},expiries:integer,customer_ids:array(integer)}))}),
     UnpaidItem:object({id:integer,customer_id:integer,service_end:date,due_date:date,payment_status:status,customer:ref('Customer'),due_month:{type:['string','null']},full_months_overdue:{type:['integer','null']},overdue_label:str}),
     Settings:object({version,whatsapp_enabled:{type:'boolean',default:false},telegram_enabled:{type:'boolean',default:false},offsets:{type:'array',items:{type:'integer',minimum:-365,maximum:365},example:[-7,0,3]},upcoming_days:{type:'integer',minimum:1,maximum:90},telegram_hour:{type:'integer',minimum:0,maximum:23}}),
   }},paths:{
@@ -94,6 +94,25 @@ Object.assign(spec.components.schemas.ImportRow.properties,{previous_mac:str,pre
 spec.paths['/imports/commit'].post.requestBody.content['application/json'].schema.properties.selection.items.properties.approve_mac={const:true,description:'Nur explizit für diese Zeile bestätigen. Bei abweichender Kennung im Aktualisierungsmodus zwingend.'};
 const backupJob=object({id:{type:'string',format:'uuid'},status:{enum:['running','ready','failed','downloading']},filename:str,expires_at:{type:'string',format:'date-time'},bytes:integer,error:str},['id','status','filename','expires_at']);
 spec.components.schemas.BackupJob=backupJob;
+const updateId={type:'string',format:'uuid'};
+const updateState=object({
+ enabled:{type:'boolean'},own:{type:'boolean'},fresh:{type:'boolean'},id:updateId,
+ status:{enum:['idle','checking','current','available','preparing','ready','installing','complete','failed']},
+ current:str,target:str,phase:str,error:str,filename:str,bytes:integer,expires:integer,
+},['enabled']);
+spec.components.schemas.ServerUpdate=updateState;
+spec.paths['/updates']={get:{...op('Lokaler Updatedienst und Fortschritt der Installation',ref('ServerUpdate'),undefined,true),security:[{sessionCookie:[]}]}};
+for(const [action,summary,body] of [
+ ['check','GitHub-Stand auf master und Voraussetzungen prüfen',object({})],
+ ['backup','Verschlüsselte Serversicherung erstellen',object({id:updateId,confirm:{const:true}})],
+ ['install','Geprüften Stand erst nach dem Download installieren',object({id:updateId,confirm:{const:true},receipt:{type:'string',pattern:'^[a-f0-9]{64}$',description:'Letzte 32 Bytes der gespeicherten .tar.age-Datei in Hex.'}})],
+] as const) {
+ spec.paths['/updates/'+action]={post:{...op(summary,ref('ServerUpdate'),body,true),security:[{sessionCookie:[]}],responses:{202:response(ref('ServerUpdate'),'Schritt gestartet'),...errors}}};
+}
+spec.paths['/updates/{id}/download']={parameters:[{name:'id',in:'path',required:true,schema:updateId}],get:{
+ summary:'Verschlüsseltes Serverbackup des eigenen Updates herunterladen',security:[{sessionCookie:[]}],
+ responses:{200:{description:'Serversicherung (.tar.age)',content:{'application/octet-stream':{schema:{type:'string',format:'binary'}}}},...errors}
+}};
 spec.paths['/backups']={
  get:{...op('Backup-Verfügbarkeit; nur persönliche Administratorsitzung',object({available:{type:'boolean'},reason:{type:['string','null']}}),undefined,true),security:[{sessionCookie:[]}]},
  post:{...op('PostgreSQL-Dump asynchron erstellen; höchstens 3/15 Minuten pro Administrator',ref('BackupJob'),object({}),true),security:[{sessionCookie:[]}],responses:{202:response(ref('BackupJob'),'Backup gestartet'),...errors}}

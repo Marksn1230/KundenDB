@@ -6,6 +6,7 @@ import {restoreAvailable,restoreTarget,uploadRestore,restoreStatus,confirmRestor
 import {cashierAccounts,cashierCustomers,cashierPayment,cashierComment} from '@/lib/cashiers';
 import {dueCustomers} from '@/lib/due';
 import {backupAvailable,startBackup,backupStatus,downloadBackup} from '@/lib/backups';
+import {serverUpdates} from '@/lib/server-updates';
 import {previewBulk,commitBulk} from '@/lib/bulk';
 import {countries} from '@/lib/phone';
 import { z } from 'zod';
@@ -15,7 +16,7 @@ import { createCustomer, customer, filteredCustomers, renewCustomer, reports, se
 import { AppError, customerSchema, customerPatchSchema, dateSchema, fail, payments, renewalPreview, today } from '@/lib/domain';
 import { commitImport, makePreview, readImport } from '@/lib/imports';
 import { boundedBody, handle, input, json } from '@/lib/http';
-import { deliveryLog, messagePreview, saveSettings, sendTelegram, sendWhatsApp, settings, telegramPreview,nextTelegramExecution } from '@/lib/messages';
+import { adminTelegramTarget, deliveryLog, dispatchCashierPayments, messagePreview, saveSettings, sendTelegram, sendWhatsApp, settings, telegramPreview,nextTelegramExecution } from '@/lib/messages';
 import { openapi } from '@/lib/openapi';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -51,7 +52,7 @@ async function dispatch(request: Request, context: Context) {
                 throw e;
             }
         }
-        const admin = ['settings', 'deliveries', 'audit', 'users', 'messages', 'backups'].includes(path[0]) || method === 'DELETE';
+        const admin = ['settings', 'deliveries', 'audit', 'users', 'messages', 'backups', 'updates'].includes(path[0]) || method === 'DELETE';
         let actor;
         try {
             actor = await authorize(request, admin);
@@ -69,7 +70,9 @@ async function dispatch(request: Request, context: Context) {
           if(path.length===3&&path[0]==='customers'&&path[2]==='payment'&&method==='PATCH'){
             const id=z.coerce.number().int().positive().parse(path[1]);
             const b=z.object({version:z.number().int().positive(),period_id:z.number().int().positive(),payment_status:z.literal('Bezahlt')}).strict().parse(await input(request));
-            return json(await cashierPayment(actor,id,b.period_id,b.version));
+            const result=await cashierPayment(actor,id,b.period_id,b.version);
+            after(async()=>{try{await dispatchCashierPayments();}catch{await audit('scheduler','telegram.payment_dispatch_error','web',{});}});
+            return json(result);
           }
           if(path.length===4&&path[0]==='cashier'&&path[1]==='customers'&&path[3]==='comment'&&method==='PATCH'){const id=z.coerce.number().int().positive().parse(path[2]);const b=z.object({version:z.number().int().positive(),period_id:z.number().int().positive(),comment:z.string().max(10000)}).strict().parse(await input(request));return json(await cashierComment(actor,id,b.period_id,b.version,b.comment));}
           fail('Diese Funktion ist für Kassierer gesperrt.',403);
@@ -88,6 +91,7 @@ async function dispatch(request: Request, context: Context) {
         }
         if(endpoint==='settings/mfa'){if(request.headers.has('authorization'))fail('IP-Freigaben benötigen eine persönliche Administratorsitzung.',403);if(method==='GET')return json(await securitySettings());if(method==='PATCH'){await rateLimit('mfa-settings:'+actor.subject,12);return json(await saveSecuritySettings(await input(request),actor.subject));}}
         if(endpoint==='cashiers'&&method==='GET')return json({data:await cashierAccounts()});
+        if(path[0]==='updates')return serverUpdates(request,path,actor);
         if(path[0]==='backups'){
           if(request.headers.has('authorization'))fail('Backup-Zugriff ist ausschließlich über eine angemeldete Administratorsitzung erlaubt.',403);
           if(endpoint==='backups'&&method==='GET')return json({restore_available:restoreAvailable(),target:restoreTarget(),available:backupAvailable(),reason:backupAvailable()?null:'Diese Umgebung verwendet SQLite. Herunterladbare PostgreSQL-Backups sind im Serverbetrieb verfügbar.'});
@@ -168,7 +172,7 @@ async function dispatch(request: Request, context: Context) {
         if (endpoint === 'imports/commit' && method === 'POST')
             return json(await transaction(async()=>commitImport(await input(request), actor.subject)));
         if (endpoint === 'settings' && method === 'GET')
-            return json({ settings: await settings(),next_telegram_run:await nextTelegramExecution(), countries, test_number: process.env.WHATSAPP_TEST_NUMBER || null, whatsapp_ready: Boolean(process.env.WHATSAPP_TOKEN && process.env.WHATSAPP_TEMPLATE && process.env.WHATSAPP_PHONE_ID && process.env.WHATSAPP_API_VERSION), telegram_ready: Boolean(process.env.TELEGRAM_BOT_TOKEN && process.env.TELEGRAM_CHAT_ID), identity_admin_ready: Boolean(process.env.OIDC_ADMIN_URL) });
+            return json({ settings: await settings(),next_telegram_run:await nextTelegramExecution(), countries, test_number: process.env.WHATSAPP_TEST_NUMBER || null, whatsapp_ready: Boolean(process.env.WHATSAPP_TOKEN && process.env.WHATSAPP_TEMPLATE && process.env.WHATSAPP_PHONE_ID && process.env.WHATSAPP_API_VERSION), telegram_ready: Boolean(adminTelegramTarget()), identity_admin_ready: Boolean(process.env.OIDC_ADMIN_URL) });
         if (endpoint === 'settings' && method === 'PATCH')
             return json(await saveSettings(await input(request), actor.subject));
         if (endpoint === 'messages/preview' && method === 'GET')

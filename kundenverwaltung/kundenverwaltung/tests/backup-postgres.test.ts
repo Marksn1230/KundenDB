@@ -24,7 +24,11 @@ test('HTTPS/Caddy und echter PostgreSQL-Dump: Admin-Sessiondownload, Einmaligkei
  await root.query('CREATE DATABASE kundenraum_backup_source');await root.query('CREATE DATABASE kundenraum_backup_restore');
  process.env.DATABASE_URL=url('kundenraum_backup_source');process.env.PG_DUMP_PATH=executable('pg_dump');
  const {migrate,closeDatabase,all,transaction}=await import('../lib/db'),{createCustomer}=await import('../lib/customers');
- await migrate();await transaction(()=>createCustomer({name:'Backup Fiktiv',mac_address:'Backup.Account',mac_mode:'identifier',service_end:'2027-12-31',payment_status:'Bezahlt'},'fixture-admin',true));closeDb=closeDatabase;
+ await migrate();
+ await transaction(()=>createCustomer({name:'Backup Fiktiv',mac_address:'Backup.Account',mac_mode:'identifier',provider:'Art',assignee:'Marko',package_months:12,service_start:'2026-12-31',payment_status:'Bezahlt'},'fixture-admin'));
+ const [{paid_on:paidOn}]=await all<{paid_on:string}>('SELECT paid_on FROM periods');
+ assert.match(paidOn,/^\d{4}-\d{2}-\d{2}$/);
+ closeDb=closeDatabase;
  const {privateKey,publicKey}=await generateKeyPair('RS256'),jwk=await exportJWK(publicKey);Object.assign(jwk,{kid:'backup-fixture',alg:'RS256',use:'sig'});
  let issuer='',origin='',nextSubject='fixture-admin';const codes=new Map<string,{nonce:string;subject:string;challenge:string}>();let fixturePort=0;
  const fixture=createServer(async(req,res)=>{
@@ -66,9 +70,18 @@ test('HTTPS/Caddy und echter PostgreSQL-Dump: Admin-Sessiondownload, Einmaligkei
  const download=await request('backups/'+job.id+'/download');assert.equal(download.status,200);assert.match(download.headers.get('content-disposition')!,/kundenraum-.*\.dump/);const bytes=Buffer.from(await download.arrayBuffer());assert.equal(bytes.subarray(0,5).toString(),'PGDMP');const dump=path.join(folder,'backup.dump');writeFileSync(dump,bytes);
  assert.equal((await request('backups/'+job.id+'/download')).status,404);
  await execute(executable('pg_restore'),['--dbname','kundenraum_backup_restore','--no-owner','--no-acl','--exit-on-error',dump],{env:{...process.env,PGHOST:'127.0.0.1',PGPORT:String(port),PGUSER:'postgres',PGPASSWORD:password},windowsHide:true});
- const restored=new Pool({connectionString:url('kundenraum_backup_restore')});try{const result=await restored.query('SELECT c.name,c.mac_address,p.payment_status FROM customers c JOIN periods p ON p.customer_id=c.id');assert.deepEqual(result.rows,[{name:'Backup Fiktiv',mac_address:'Backup.Account',payment_status:'Bezahlt'}]);}finally{await restored.end();}
+ const restored=new Pool({connectionString:url('kundenraum_backup_restore')});try{const result=await restored.query('SELECT c.name,c.mac_address,p.payment_status,p.paid_on FROM customers c JOIN periods p ON p.customer_id=c.id');assert.deepEqual(result.rows,[{name:'Backup Fiktiv',mac_address:'Backup.Account',payment_status:'Bezahlt',paid_on:paidOn}]);}finally{await restored.end();}
  const audit=await all<{action:string}>("SELECT action FROM audit_log WHERE actor='fixture-admin' AND action LIKE 'backup.%'");assert.ok(audit.some(x=>x.action==='backup.create'));assert.ok(audit.some(x=>x.action==='backup.download'));
- await page.locator('.nav-link').filter({hasText:'Einstellungen'}).click();await page.getByRole('button',{name:'Datenbank-Backup',exact:true}).click();const downloadEvent=page.waitForEvent('download');await page.getByRole('button',{name:'Backup erstellen und herunterladen',exact:true}).click();const uiDownload=await downloadEvent;assert.match(uiDownload.suggestedFilename(),/kundenraum-.*\.dump/);assert.equal(readFileSync((await uiDownload.path())!).subarray(0,5).toString(),'PGDMP');await page.getByText('Backup heruntergeladen. Die temporäre Serverdatei wurde entfernt.',{exact:true}).waitFor();await page.screenshot({path:'test-results/backup-admin-https.png',fullPage:true});
+ await page.locator('.nav-link').filter({hasText:'Einstellungen'}).click();
+ await page.getByRole('button',{name:'Datenbank-Backup',exact:true}).click();
+ await page.getByText('Umzug über die Serverkonsole',{exact:true}).click();
+ const commands=await page.locator('.server-transfer pre').allInnerTexts();
+ assert.match(commands[0],/server-transfer\.sh create --stop/);
+ assert.match(commands[1],/server-transfer\.sh restore .*\.tar\.age/);
+ await page.getByText('Die Logins und 2FA fehlen.',{exact:true}).waitFor();
+ const downloadEvent=page.waitForEvent('download');await page.getByRole('button',{name:'Backup erstellen und herunterladen',exact:true}).click();const uiDownload=await downloadEvent;assert.match(uiDownload.suggestedFilename(),/kundenraum-.*\.dump/);assert.equal(readFileSync((await uiDownload.path())!).subarray(0,5).toString(),'PGDMP');await page.getByText('Backup heruntergeladen. Die temporäre Serverdatei wurde entfernt.',{exact:true}).waitFor();await page.screenshot({path:'test-results/backup-admin-https.png',fullPage:true});
+ await page.setViewportSize({width:390,height:844});
+ assert.equal(await page.locator('.server-transfer').evaluate(el=>el.scrollWidth<=el.clientWidth),true);
  const {startBackup,backupStatus,cleanupBackups}=await import('../lib/backups');const expiring=await startBackup('fixture-admin');for(let n=0;n<100;n++){if((await backupStatus(expiring.id,'fixture-admin')).status==='ready')break;await new Promise(r=>setTimeout(r,50));}await cleanupBackups(Date.now()+16*60000);await assert.rejects(()=>backupStatus(expiring.id,'fixture-admin'),/nicht gefunden/);
  process.env.PG_DUMP_PATH=path.join(folder,'missing-pg-dump');const failed=await startBackup('fixture-admin');await new Promise(r=>setTimeout(r,100));const failure=await backupStatus(failed.id,'fixture-admin');assert.equal(failure.status,'failed');assert.equal(JSON.stringify(failure).includes(password),false);await cleanupBackups(Date.now()+16*60000);
 });

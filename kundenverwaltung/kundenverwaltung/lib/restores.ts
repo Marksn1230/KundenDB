@@ -5,6 +5,7 @@ import path from 'node:path';import {tmpdir} from 'node:os';
 import {Client} from 'pg';
 import {audit,migrate,withPostgresClient} from './db';
 import {safetyBackup} from './backups';
+import {prepareRestoredDelivery} from './restored-delivery';
 import {fail} from './domain';
 type Job={id:string;owner:string;status:'validating'|'ready'|'restoring'|'complete'|'failed';step:string;directory:string;file:string;expires:number;target:string;safety_backup?:string;error?:string};
 const state=globalThis as unknown as {restoreJobs?:Map<string,Job>};const jobs=state.restoreJobs??=new Map<string,Job>();
@@ -42,7 +43,7 @@ async function validate(j:Job){const control=connection(process.env.DATABASE_URL
 export async function confirmRestore(id:string,owner:string,target:string){const j=await owned(id,owner);if(j.status!=='ready'||target!==j.target)fail('Upload oder Zieldatenbank nicht bestätigt.',409);j.status='restoring';j.step='Upload wird erneut geprüft';void restore(j).catch(()=>{});return publicJob(j);}
 async function restore(j:Job){const control=connection(process.env.DATABASE_URL!),stage=connection(process.env.RESTORE_DATABASE_URL!);let exclusive=false,writeLock=false,committed=false,isolated=false;try{
  await control.connect();exclusive=Boolean((await control.query('SELECT pg_try_advisory_lock(928341706) AS locked')).rows[0].locked);if(!exclusive)fail('Eine andere Wiederherstellung läuft bereits.',409);
- await stage.connect();await stage.query('DROP SCHEMA public CASCADE; CREATE SCHEMA public AUTHORIZATION CURRENT_USER');await pgRestore(j.file);await withPostgresClient(stage,()=>migrate());const data=await stageData(stage);
+ await stage.connect();await assertSeparateDatabase(control,stage);isolated=true;await stage.query('DROP SCHEMA public CASCADE; CREATE SCHEMA public AUTHORIZATION CURRENT_USER');await pgRestore(j.file);await withPostgresClient(stage,()=>migrate());const data=await stageData(stage);
  j.step='Wartungsmodus: Schreibzugriffe und Versandjobs pausieren';await control.query('SELECT pg_advisory_lock(928341705)');writeLock=true;await control.query('UPDATE maintenance SET active=1 WHERE id=1');
  j.step='Automatisches Sicherheitsbackup wird erstellt';j.safety_backup=await safetyBackup(j.owner);
  const principal=(await control.query('SELECT * FROM principals WHERE subject=$1',[j.owner])).rows[0];const sessions=(await control.query('SELECT * FROM web_sessions WHERE subject=$1',[j.owner])).rows;
@@ -50,7 +51,7 @@ async function restore(j:Job){const control=connection(process.env.DATABASE_URL!
  data.principals=data.principals.filter(p=>p.subject!==j.owner);if(principal)data.principals.push(principal);
  j.step='Geprüfter Datenstand wird atomar übernommen';await control.query('BEGIN');
  await control.query('TRUNCATE '+[...transient,...tables].map(t=>'"'+t+'"').join(',')+' RESTART IDENTITY');
- for(const table of tables)for(const row of data[table]){if(table==='deliveries'&&row.channel==='cashier_telegram'&&['pending','processing'].includes(String(row.status)))row.status='cancelled';const keys=Object.keys(row);await control.query('INSERT INTO "'+table+'" ('+keys.map(k=>'"'+k+'"').join(',')+') VALUES ('+keys.map((_,i)=>'$'+(i+1)).join(',')+')',keys.map(k=>row[k]));}
+ for(const table of tables)for(const row of data[table]){if(table==='deliveries')prepareRestoredDelivery(row);const keys=Object.keys(row);await control.query('INSERT INTO "'+table+'" ('+keys.map(k=>'"'+k+'"').join(',')+') VALUES ('+keys.map((_,i)=>'$'+(i+1)).join(',')+')',keys.map(k=>row[k]));}
  for(const row of sessions){const keys=Object.keys(row);await control.query('INSERT INTO web_sessions ('+keys.map(k=>'"'+k+'"').join(',')+') VALUES ('+keys.map((_,i)=>'$'+(i+1)).join(',')+')',keys.map(k=>row[k]));}
  for(const table of ['customers','periods','audit_log','deliveries'])await control.query(`SELECT setval(pg_get_serial_sequence($1,'id'),COALESCE((SELECT MAX(id) FROM "${table}"),1),EXISTS(SELECT 1 FROM "${table}"))`,[table]);
  await control.query("INSERT INTO audit_log(actor,action,entity,changes) VALUES($1,'restore.complete',$2,$3)",[j.owner,j.id,JSON.stringify({target:j.target,safety_backup:j.safety_backup})]);

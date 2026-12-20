@@ -1,6 +1,6 @@
 # Kundenraum
 
-**Bereits laufender Server:** [Update von der bisherigen GitHub-Version mit Sicherung, Migration, Keycloak-Abgleich und Aktivierung](docs/UPDATE.md).
+**Laufender Server** · [GitHub-Updates mit verschlüsseltem Backup-Download über die Oberfläche](docs/GUI-UPDATES.md) · [Erste Aktualisierung einer älteren Installation](docs/UPDATE.md)
 
 [Vollständige Installation auf einem neuen Linux-Server: GitHub, PostgreSQL, HTTPS und erster Login](docs/server-installation.md).
 
@@ -74,7 +74,7 @@ Der vorbereitete öffentliche Client **kundenraum-ios** bleibt deaktiviert. Vor 
 
 Alle Produktivschalter standardmäßig aus. Offizielle WhatsApp Business Platform, genehmigte Vorlage und dokumentierte Einwilligung erforderlich. .env benötigt WHATSAPP_API_VERSION, TOKEN, PHONE_ID, TEMPLATE, LANGUAGE und feste TEST_NUMBER. Testversand verwendet ausschließlich die Testnummer und funktioniert unabhängig vom Produktivschalter. Massenversand nutzt dieselben aktuellen Prüfungen und protokollierten eindeutigen Sendungen; unklare Resultate verlangen manuelle Prüfung vor Wiederholung.
 
-Telegram separat aktivieren; TELEGRAM_BOT_TOKEN und private TELEGRAM_CHAT_ID setzen. Tägliche Gruppen: demnächst, heute, seit letztem Bericht abgelaufen. Worker plant Europe/Vienna. [Genaue Einrichtung](docs/SERVER.md#versand-einrichten).
+Der normale Telegram-Bot verwendet `TELEGRAM_BOT_TOKEN` und die private `TELEGRAM_CHAT_ID`. Zusätzlich zu den Tagesberichten erhält der Hauptbenutzer sofort eine [Zahlungsbestätigung](docs/CASHIER-TELEGRAM.md#zahlungsbestätigung-für-den-hauptbenutzer) mit Name, MAC-Adresse oder Kennung und Zeitpunkt, wenn ein Kassierer einen Kunden auf **Bezahlt** setzt. Beide Funktionen verwenden den bestehenden Telegram-Schalter und die Zeitzone Europe/Vienna. [Einrichtung](docs/SERVER.md#versand-einrichten).
 
 Für Kassierer gibt es einen eigenen Bot unter **Einstellungen → Kassierer-Telegram**: Token, Aktivierung, tägliche Versandzeit und persönlicher Chat je Kassierer werden dort verwaltet. Jede neue Kundenzuweisung und die tägliche Anzahl noch nicht bezahlter Kunden werden mit dem Kassierernamen gemeldet. Der Ablauf-Bot bleibt getrennt. [Einrichtung und Versandverhalten](docs/CASHIER-TELEGRAM.md).
 
@@ -98,7 +98,9 @@ Server-.env verwendet APP_DOMAIN als einzige öffentliche Hosteinstellung. Caddy
 
 Der Import bietet Nur bestehende Kunden aktualisieren mit Einzelzustimmung für MAC-/Kennungswechsel. Kein Treffer legt nichts an. [Beispiel-CSV](public/examples/bestehende-kunden-aktualisieren.csv). Die Kundenliste hat einen kompakten Geldschein-/Häkchenbutton Als bezahlt markieren für unbezahlte/unbekannte aktuelle Zeiträume.
 
-Administratoren können unter Einstellungen → Datenbank-Backup PostgreSQL-Custom-Dumps erstellen und einmalig herunterladen. Temporäre Dateien laufen nach 15 Minuten ab; Keycloak benötigt weiterhin die separate Serversicherung. Download, Zugriffsschutz, Ablauf und Restore werden bei vorhandenen PostgreSQL-/Caddy-Binaries in tests/backup-postgres.test.ts gegen echte Prozesse geprüft. TEST_PG_BIN und TEST_CADDY_BINARY können eigene Testinstallationen benennen; ohne diese Binaries wird dieser Integrationstest ausdrücklich übersprungen.
+Für einen **[Serverwechsel mit allen Konten und 2FA](docs/SERVER-TRANSFER.md)** bündelt `sudo bash scripts/server-transfer.sh create` beide Datenbanken, die Serverkonfiguration, Zertifikate und laufende Docker-Images in einer verschlüsselten Datei. Die Anleitung steht auch unter **Einstellungen → Datenbank-Backup**.
+
+Der dortige Web-Download sichert ausschließlich die Kundendatenbank als PostgreSQL-Custom-Dump. Temporäre Dateien laufen nach 15 Minuten ab. Download, Zugriffsschutz, Ablauf und Restore werden bei vorhandenen PostgreSQL-/Caddy-Binaries in tests/backup-postgres.test.ts gegen echte Prozesse geprüft. TEST_PG_BIN und TEST_CADDY_BINARY können eigene Testinstallationen benennen. Ohne diese Binaries wird dieser Integrationstest ausdrücklich übersprungen.
 
 ## Erweiterung: einfacher HTTPS-Assistent und flexible Fälligkeiten
 

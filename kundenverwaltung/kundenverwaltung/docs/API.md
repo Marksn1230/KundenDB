@@ -88,7 +88,9 @@ Nur ausgewählte Indizes werden freigegeben. Leere Auswahl schreibt keine Kunden
 
 ## Reports und Administration
 
-`GET /reports?provider=Art&assignee=Marko` liefert `unpaid`, separat `undated`, Monatsbuckets und zugehörige `periods` mit Kundenreferenzen. Rückstände sind volle Kalendermonate ab Fälligkeit; `overdue_label` kennzeichnet kurze Rückstände oder noch nicht fällige Posten.
+`GET /reports?provider=Art&assignee=Marko` liefert `unpaid`, separat `undated`, Monatswerte und zugehörige `periods` mit Kundenreferenzen. Rückstände sind volle Kalendermonate ab Fälligkeit. `overdue_label` kennzeichnet kurze Rückstände oder noch nicht fällige Posten.
+
+In `months[]` zählt `collected` die im jeweiligen Monat als bezahlt gebuchten Servicezeiträume nach `paid_on` (lokaler Kalendertag in Europe/Vienna). `paid`, `unpaid`, `unknown` und `customer_ids` beziehen sich auf den Fälligkeitsmonat aus `due_date`. `expiries` zählt Serviceenden nach `service_end`. Für bezahlte Zeiträume ohne verlässliches Buchungsdatum bleibt `paid_on` leer (`null`).
 
 Nur Administrator: `/settings`, `/messages/preview`, `/messages/whatsapp-test`, `/messages/telegram-test`, `/deliveries`, `/audit`, `/users`. Secrets sind ausschließlich Umgebungsvariablen. Testversand erlaubt keine Empfängerparameter. `/users` unterstützt die Aktionen `create`, `role`, `active` und `reset`; die OpenAPI-Datei beschreibt die Eingaben. Bearer-Tokens erhalten dadurch keine weitergehenden Rechte als Websitzungen.
 

@@ -1,0 +1,40 @@
+.panel {max-width: 930px; margin-inline: auto; overflow: hidden; color:#273a2f}
+.banner,.banner p,.logo,.steps,.steps div,.steps span,.body h3,.foot,.buttons,.notice {display:flex;align-items:center}
+.banner {background:linear-gradient(112deg,#1d342a,#33573e);gap:16px;padding:26px 30px;color:white}
+.banner h2 {font-size:21px;letter-spacing:-.6px}
+.banner p {font-size:13px;color:#d0dfcb;gap:6px;margin-top:3px}
+.logo {background:#d6edb1;color:#29452e;justify-content:center;flex-shrink:0;width:48px;height:48px;border-radius:14px}
+.build {margin-left:auto;font-size:12px;color:#d7e4d1}
+.build code,.body code {font:13px Consolas,monospace;background:#eff7eb21;color:#e3f6c6;padding:6px 9px;border-radius:7px;margin-left:6px}
+.body code {background:#edf4e9;color:#37603b}
+.steps {padding:20px 30px;border-bottom:1px solid var(--line);justify-content:space-between;gap:12px}
+.steps div {gap:10px;font-size:13px;color:#68756b}
+.steps span {flex-shrink:0;justify-content:center;border-radius:50%;width:26px;height:26px;background:#f0f3ee;font-weight:600}
+.steps [data-active=true] {color:#35593e;font-weight:600}
+.steps [data-active=true] span {background:#dbedc1}
+.body {display:flex;flex-direction:column;align-items:flex-start;gap:15px;padding:30px}
+.body h3 {gap:9px;font-size:19px}
+.body p,.foot p,.notice {line-height:1.6;font-size:14px;color:#546658;max-width:660px}
+.body button,.body a {font-size:13px}
+.body progress {width:100%;accent-color:#537a3d}
+.body pre {padding:12px;background:#eef3eb;font-size:12px;border-radius:8px;white-space:pre-wrap;overflow-wrap:anywhere}
+.setup {display:grid;max-width:100%;gap:12px}
+.setup details {font-size:13px}
+.setup summary {cursor:pointer;font-weight:600;color:#41683b}
+.setup details>* {margin-block:9px}
+.foot {align-items:flex-start;gap:12px;padding:21px 30px;background:#f9fbf6;border-top:1px solid var(--line)}
+.foot p {font-size:13px}
+.foot b {display:block;color:#38513f;margin-bottom:3px}
+.foot svg,.notice svg {color:#537744;flex-shrink:0}
+.buttons {gap:12px;flex-wrap:wrap}
+.notice {background:#f2f6eb;gap:12px;padding:12px;border-radius:9px;overflow-wrap:anywhere}
+@media (max-width:850px){
+  .banner,.steps,.body,.foot {padding:18px}
+  .banner {flex-wrap:wrap;gap:12px}
+  .build {margin:0}
+  .steps {align-items:flex-start;gap:8px}
+  .steps div {flex-direction:column;text-align:center;gap:5px;font-size:12px;flex:1}
+  .body h3 {font-size:17px;flex-wrap:wrap}
+  .banner p,.foot p {font-size:12px}
+  .logo {width:39px;height:39px}
+}
