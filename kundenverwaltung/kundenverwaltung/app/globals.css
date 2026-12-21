@@ -41,8 +41,12 @@
 /* Export all contacts independently of search, filters and page selection. */
 .customer-toolbar{flex-wrap:wrap}
 .customer-toolbar .search-box{flex:1;min-width:0}
-.customer-toolbar .export-contacts{margin-left:auto;color:#35592e;min-height:42px;white-space:normal}
-.export-contacts span{font-size:10px;letter-spacing:.5px;background:#ebf3e1;border-radius:4px;padding:2px 6px}
+.google-return h1{font-size:21px}
+.google-return p{font-size:14px;line-height:1.55}
+.contacts-actions{display:flex;align-items:center;gap:8px;margin-left:auto}
+.contacts-actions>.button{min-height:42px}
+.google-return{min-height:100dvh;display:grid;place-items:center;padding:20px}
+.google-return .panel{padding:32px;max-width:460px;display:grid;gap:18px}
 .contacts-result{display:flex;align-items:flex-start;gap:12px;flex-basis:100%;padding:14px 16px;border:1px solid #d6e5ca;border-radius:9px;background:#f3f8ed;color:#365132;font-size:13px;line-height:1.55}
 .contacts-result>svg{flex-shrink:0;margin-top:1px}
 .contacts-result p{margin-top:3px}
@@ -51,7 +55,9 @@
 .contacts-details b{padding:0 5px;min-width:22px;border-radius:4px;background:#e2efd7;text-align:center}
 .contacts-result .icon-button{margin:-5px -5px 0 auto;flex-shrink:0}
 @media(max-width:680px){
-  .customer-toolbar .export-contacts{flex-basis:100%}
+  .contacts-actions{flex-basis:100%}
+  .contacts-actions>.button{padding-inline:10px}
+  .contacts-actions>.primary{flex:1}
   .contacts-result{gap:9px;padding:14px 12px}
   .contacts-result>svg{display:none}
 }

@@ -51,6 +51,28 @@ export const openapi={openapi:'3.1.0',info:{title:'Kundenraum API',version:'1.0.
 
 
 const spec=openapi as unknown as {components:{schemas:Record<string,any>;securitySchemes:Record<string,any>};paths:Record<string,any>};
+const googleOp=(summary:string,result:unknown,request?:unknown)=>({
+  ...op(summary,result,request,true),security:[{sessionCookie:[]}],
+  description:'Nur mit persönlicher Administratorsitzung. POST erfordert Origin und X-CSRF-Token.',
+});
+const googleReceipt=object({at:{type:'string',format:'date-time'},created:integer,updated:integer});
+const googleClient=object({client_id:str,client_secret:{...str,writeOnly:true}});
+const googleId={type:'string',format:'uuid'};
+const googleCounts=object({contacts:integer,create:integer,update:integer,unchanged:integer,protected:integer,
+  skipped:integer,withoutMac:integer,shared:integer,retained:integer});
+spec.paths['/google-contacts']={get:googleOp('Lokalen Verbindungsstatus ohne Google-Anfrage lesen',object({
+  email:{type:['string','null']},redirectUri:{type:'string',format:'uri'},last:{oneOf:[googleReceipt,{type:'null'}]},
+}))};
+spec.paths['/google-contacts/connect']={post:googleOp('Google OAuth starten oder eine Verbindung erneuern',
+  object({url:{type:'string',format:'uri'}}),object({client:googleClient},[]))};
+spec.paths['/google-contacts/finish']={post:googleOp('Google OAuth abschließen',object({ok:{const:true}}),
+  object({code:{...str,writeOnly:true},state:str}))};
+spec.paths['/google-contacts/disconnect']={post:googleOp('Zugangsdaten entfernen und Kontakte beibehalten',
+  object({ok:{const:true}}),object({confirm:{const:true}}))};
+spec.paths['/google-contacts/preview']={post:googleOp('Google-Kontakte lesen und eine Vorschau für fünf Minuten erstellen',
+  object({id:googleId,counts:googleCounts,changes:array(object({name:str,phone:str,action:{enum:['create','update']}}))}),object({}))};
+spec.paths['/google-contacts/sync']={post:googleOp('Bestätigte Vorschau einmalig zu Google übertragen',
+  googleReceipt,object({id:googleId,confirm:{const:true}}))};
 spec.paths['/customers/contacts.vcf']={get:{
   summary:'Alle Kundenkontakte für Samsung und Android herunterladen',
   description:'Nur Administrator. Alle Seiten und unabhängig von Filtern. Eine vCard 3.0 pro Handynummer mit Kundennummer und vorhandener MAC-Adresse.',

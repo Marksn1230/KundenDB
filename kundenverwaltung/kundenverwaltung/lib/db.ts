@@ -62,7 +62,7 @@ export async function backfillPaymentDates(){
   }
 }
 export async function migrate(){
-  if(backend()==='sqlite'){sqlite();return {driver:'sqlite',version:9};}
+  if(backend()==='sqlite'){sqlite();return {driver:'sqlite',version:10};}
   const sql=readFileSync(new URL('../migrations/postgres/001_initial.sql',import.meta.url),'utf8');
   return transaction(async()=>{await query('CREATE TABLE IF NOT EXISTS schema_migrations(version INTEGER PRIMARY KEY)');
     if(!await get('SELECT version FROM schema_migrations WHERE version=1')){await query(sql);await run('INSERT INTO schema_migrations(version) VALUES(1)');}
@@ -75,7 +75,11 @@ export async function migrate(){
       await backfillPaymentDates();
       await run('INSERT INTO schema_migrations(version) VALUES(6)');
     }
-    return {driver:'postgres',version:6};
+    if(!await get('SELECT version FROM schema_migrations WHERE version=7')){
+      await query(readFileSync(new URL('../migrations/postgres/007_google_contacts.sql',import.meta.url),'utf8'));
+      await run('INSERT INTO schema_migrations(version) VALUES(7)');
+    }
+    return {driver:'postgres',version:7};
   });
 }
 /** Session-level lease keeps outbound claims committed before transport while restore waits for in-flight sends. */

@@ -72,7 +72,8 @@ test('REST, OIDC/PKCE, Rollen, CSRF, widerrufbare Sitzungen und responsive Brows
   const updater = await updateService(dir);
   t.after(()=>updater.server.close());
   let serverLog='';
-  const child=spawn(process.execPath,['node_modules/next/dist/bin/next','start','--hostname','127.0.0.1','--port',String(port)],{env:{...process.env,UPDATE_SOCKET:updater.socket,APP_URL:origin,DATABASE_PATH:database,OIDC_ISSUER:issuer,OIDC_CLIENT_ID:'fixture-client',OIDC_CLIENT_SECRET:'fixture-client-secret',SESSION_ENCRYPTION_KEY:randomBytes(32).toString('hex'),ALLOW_LOCAL_HTTP:'true',OIDC_INTERNAL_URL:'',DATABASE_URL:'',OIDC_PROXY_ENABLED:'false',OIDC_ADMIN_URL:issuer.split('/realms/')[0]+'/admin/realms/kundenraum'},stdio:['ignore','pipe','pipe'],windowsHide:true});
+  const googleLog=path.join(dir,'google.log');
+  const child=spawn(process.execPath,['--import','./tests/fixtures/google-people.mjs','node_modules/next/dist/bin/next','start','--hostname','127.0.0.1','--port',String(port)],{env:{...process.env,GOOGLE_TEST_LOG:googleLog,UPDATE_SOCKET:updater.socket,APP_URL:origin,DATABASE_PATH:database,OIDC_ISSUER:issuer,OIDC_CLIENT_ID:'fixture-client',OIDC_CLIENT_SECRET:'fixture-client-secret',SESSION_ENCRYPTION_KEY:randomBytes(32).toString('hex'),ALLOW_LOCAL_HTTP:'true',OIDC_INTERNAL_URL:'',DATABASE_URL:'',OIDC_PROXY_ENABLED:'false',OIDC_ADMIN_URL:issuer.split('/realms/')[0]+'/admin/realms/kundenraum'},stdio:['ignore','pipe','pipe'],windowsHide:true});
   child.stdout.on('data',d=>serverLog+=d);child.stderr.on('data',d=>serverLog+=d);
   t.after(async()=>{child.kill();await new Promise<void>(resolve=>fixture.close(()=>resolve()));});
   for(let i=0;i<100;i++){try{if((await fetch(origin+'/api/v1/me')).ok)break;}catch{}if(i===99)throw new Error('Server nicht bereit: '+serverLog);await new Promise(r=>setTimeout(r,100));}
@@ -88,7 +89,7 @@ test('REST, OIDC/PKCE, Rollen, CSRF, widerrufbare Sitzungen und responsive Brows
     assert.equal((await call('imports/commit',undefined,'POST',{})).status,401);
     assert.equal((await call('customers','invalid')).status,401);
     assert.equal((await call('settings','fixture-employee')).status,403);
-    for(const endpoint of ['settings/cashier-telegram','settings/versions','updates']){assert.equal((await call(endpoint)).status,401);assert.equal((await call(endpoint,'fixture-employee')).status,403);assert.equal((await call(endpoint,'fixture-no-mfa')).status,403);}
+    for(const endpoint of ['settings/cashier-telegram','settings/versions','updates','google-contacts']){assert.equal((await call(endpoint)).status,401);assert.equal((await call(endpoint,'fixture-employee')).status,403);assert.equal((await call(endpoint,'fixture-no-mfa')).status,403);}
     assert.equal((await call('updates','fixture-admin')).status,403);
     assert.equal((await call('updates/check','fixture-admin','POST',{})).status,403);
     assert.deepEqual(updater.calls,[]);
@@ -391,6 +392,130 @@ test('REST, OIDC/PKCE, Rollen, CSRF, widerrufbare Sitzungen und responsive Brows
       assert.deepEqual(JSON.parse(String(log[0].changes)),{contacts:17,skipped:12,withoutMac:1,shared:1});
     } finally {db.close();}
     assert.deepEqual(pageErrors,[]);
+  });
+  await t.test('Google Kontakte schreibt nur nach Freigabe einer aktuellen Vorschau und schützt private Kontakte',async()=>{
+    assert.equal((await call('google-contacts','fixture-admin')).status,403);
+    const root=origin+'/api/v1/google-contacts';
+    const log=()=>existsSync(googleLog) ? readFileSync(googleLog,'utf8') : '';
+    const writes=()=>log().match(/POST \/v1\/people:\w+/g)||[];
+    const me=await (await context.request.get(origin+'/api/v1/me')).json();
+    const post=(path:string,data:unknown)=>context.request.post(root+'/'+path,{headers:{Origin:origin,'X-CSRF-Token':me.user.csrf},data});
+    assert.equal((await context.request.post(root+'/preview',{headers:{Origin:origin},data:{}})).status(),403);
+    assert.equal((await post('sync',{confirm:true})).status(),409);
+    const button=(name:string)=>page.getByRole('button',{name,exact:true});
+    page.setDefaultTimeout(7500);
+    await page.setViewportSize({width:1440,height:940});
+    await page.goto(origin+'/kunden?q=Nora');
+    await button('Google Kontakte').click();
+    await page.getByText('Einmalig einrichten').waitFor();
+    assert.equal(log(),'');
+    await page.screenshot({path:'test-results/google-einrichtung.png',animations:'disabled'});
+    const uri=origin+'/auth-google-kontakte';
+    const web={client_id:'test-client.apps.googleusercontent.com',client_secret:'test-client-secret',redirect_uris:[uri]};
+    const attempt=await post('connect',{client:{client_id:web.client_id,client_secret:web.client_secret}});
+    assert.equal(attempt.status(),200);
+    const pending=(await context.cookies(root+'/finish')).find(c=>c.name==='kr_google_oauth')!;
+    assert.equal(pending.httpOnly,true);
+    assert.equal(pending.sameSite,'Strict');
+    assert.doesNotMatch(pending.value,/test-client-secret/);
+    assert.equal((await post('finish',{code:'unused',state:'different-session'})).status(),403);
+    assert.equal(log(),'');
+    const file=page.getByLabel('Google-Clientdatei',{exact:true});
+    const upload=(value:unknown)=>file.setInputFiles({name:'google.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(value))});
+    await upload({web:{...web,redirect_uris:['https://example.invalid']}});
+    await page.getByText(/Die Weiterleitungs-URI fehlt/).waitFor();
+    assert.equal(await button('Google-Konto verbinden').isDisabled(),true);
+    await upload({web});
+    await page.route('https://accounts.google.com/**',async route=>{
+      const url=new URL(route.request().url()),p=url.searchParams;
+      assert.equal(p.get('redirect_uri'),uri);
+      assert.equal(p.get('code_challenge_method'),'S256');
+      assert.equal(p.get('access_type'),'offline');
+      assert.equal(p.get('scope'),'openid email https://www.googleapis.com/auth/contacts');
+      assert.equal(p.has('client_secret'),false);
+      const target=new URL(uri);
+      target.searchParams.set('state',p.get('state')!);
+      target.searchParams.set('code',Buffer.from(JSON.stringify({nonce:p.get('nonce'),challenge:p.get('code_challenge')})).toString('base64url'));
+      await route.fulfill({status:302,headers:{location:target.href}});
+    });
+    try {
+      await button('Google-Konto verbinden').click();
+      await button('Vorschau erstellen').waitFor();
+      assert.equal(log(),'POST /token\n');
+      assert.ok(!page.url().includes('code='));
+      assert.ok(!(await context.cookies()).some(c=>c.name==='kr_google_oauth'));
+      assert.equal((await post('finish',{code:'old',state:'old'})).status(),409);
+      const db=new DatabaseSync(database);
+      try {
+        const saved=db.prepare('SELECT * FROM google_contacts').get()!;
+        assert.ok(saved.data);
+        assert.equal(saved.pending,'');
+        assert.doesNotMatch(JSON.stringify(saved),/test-client-secret|fixture-only-refresh-token|galaxy@/);
+      } finally {db.close();}
+      const preview=async(name:string)=>{
+        const [response]=await Promise.all([page.waitForResponse(root+'/preview'),button(name).click()]);
+        assert.equal(response.status(),200,await response.text());
+        return response.json();
+      };
+      const first=await preview('Vorschau erstellen');
+      assert.deepEqual(first.counts,{contacts:17,skipped:12,withoutMac:1,shared:1,create:16,update:0,unchanged:0,protected:1,retained:0});
+      assert.equal(writes().length,0);
+      assert.equal((await post('sync',{id:first.id,confirm:false})).status(),400);
+      assert.equal(first.changes.length,16);
+      assert.doesNotMatch(JSON.stringify(first),/Privat|12025550111|Nora|resourceName|etag|Musterkonto/);
+      const review=page.getByText('Alle 16 Änderungen ansehen');
+      await review.click();
+      await button('Weitere anzeigen').click();
+      assert.equal(await page.locator('.modal details[open] li').count(),16);
+      await review.click();
+      await button('Jetzt synchronisieren').waitFor();
+      await page.screenshot({path:'test-results/google-kontakte.png',animations:'disabled'});
+      for(const width of [390,320]) {
+        await page.setViewportSize({width,height:844});
+        assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth && Array.from(document.querySelectorAll('.modal')).every(m=>m.scrollWidth<=m.clientWidth)),true);
+        if (width===390) await page.screenshot({path:'test-results/google-kontakte-mobil.png',animations:'disabled'});
+      }
+      const edit=async (mac:string)=>{
+        const customer=(await (await call('customers?q=Nora','fixture-admin')).json()).data[0];
+        const changed=await call('customers/'+customer.id,'fixture-admin','PATCH',{version:customer.version,data:{mac_address:mac}});
+        assert.equal(changed.status,200,await changed.text());
+      };
+      await edit('02:11:22:33:44:55');
+      await button('Jetzt synchronisieren').click();
+      await page.getByText(/Vorschau ist nicht mehr aktuell/).waitFor();
+      assert.equal(writes().length,0);
+      const current=await preview('Vorschau erstellen');
+      await button('Jetzt synchronisieren').click();
+      await page.getByText('16 neu · 0 aktualisiert').waitFor();
+      assert.equal((await post('sync',{id:current.id,confirm:true})).status(),409);
+      const next=await preview('Erneut prüfen');
+      assert.equal(next.counts.unchanged,16);
+      await page.getByText('Keine übertragbaren Änderungen.').waitFor();
+      assert.equal(await button('Jetzt synchronisieren').count(),0);
+      await edit('02:11:22:33:44:56');
+      assert.deepEqual(writes(),['POST /v1/people:batchCreateContacts']);
+      assert.equal((await preview('Erneut prüfen')).counts.update,1);
+      await button('Jetzt synchronisieren').click();
+      await page.getByText('0 neu · 1 aktualisiert').waitFor();
+      assert.deepEqual(writes(),['POST /v1/people:batchCreateContacts','POST /v1/people:batchUpdateContacts']);
+      const before=log();
+      await button('Google-Konto trennen').click();
+      await button('Konto trennen').click();
+      await page.getByText('Einmalig einrichten').waitFor();
+      assert.equal((await post('preview',{})).status(),409);
+      assert.equal(log(),before);
+      await upload({web});
+      await button('Google-Konto verbinden').click();
+      await button('Vorschau erstellen').waitFor();
+      const reconnected=await preview('Vorschau erstellen');
+      assert.equal(reconnected.counts.unchanged,16);
+      assert.equal(reconnected.counts.create,0);
+      assert.equal(writes().length,2);
+      assert.deepEqual(pageErrors,[]);
+    } catch (error) {
+      await page.screenshot({path:'test-results/google-fehler.png',animations:'disabled'});
+      throw error;
+    } finally {page.setDefaultTimeout(30000);}
   });
   await t.test('Sitzungscookies sind HttpOnly/Strict, CSRF ist verpflichtend, Logout widerruft serverseitig',async()=>{
     const cookies=await context.cookies(),session=cookies.find(c=>c.name==='kr_session')!;assert.equal(session.httpOnly,true);assert.equal(session.sameSite,'Strict');

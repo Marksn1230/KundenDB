@@ -132,6 +132,16 @@ PRAGMA user_version=7; COMMIT;`);}catch(error){connection.exec('ROLLBACK');throw
       connection.exec('PRAGMA user_version=9; COMMIT;');
     } catch (error) { connection.exec('ROLLBACK'); throw error; }
   }
+  if (version < 10) {
+    connection.exec('BEGIN IMMEDIATE');
+    try {
+      connection.exec(`CREATE TABLE IF NOT EXISTS google_contacts (
+        subject TEXT PRIMARY KEY REFERENCES principals(subject) ON DELETE CASCADE,
+        data TEXT NOT NULL DEFAULT '', pending TEXT NOT NULL DEFAULT '', preview_hash TEXT NOT NULL DEFAULT '',
+        preview_until INTEGER NOT NULL DEFAULT 0, busy_until INTEGER NOT NULL DEFAULT 0
+      ); PRAGMA user_version=10; COMMIT;`);
+    } catch (error) { connection.exec('ROLLBACK'); throw error; }
+  }
   globalDb.kundenDb = connection;
   return connection;
 }

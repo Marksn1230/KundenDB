@@ -87,7 +87,7 @@ test('SQLite v8 ergänzt belegbare Zahlungstage einmalig und belässt unklare Al
   connection.exec('ALTER TABLE periods DROP COLUMN paid_on; PRAGMA user_version=8;');
   connection.close();
   delete (globalThis as {kundenDb?:unknown}).kundenDb;
-  assert.equal((await migrate()).version,9);
+  assert.equal((await migrate()).version,10);
   const r = await reports(new URLSearchParams());
   assert.equal(r.periods.find(p=>p.id===c.period_id)?.paid_on,'2026-06-01');
   assert.equal(r.periods.find(p=>p.id===noHistory.period_id)?.paid_on,null);

@@ -28,10 +28,14 @@ test('Kontrollierte SQLite-v4-Übernahme nach PostgreSQL erhält Nummern, Zahlun
  const {db}=await import('../lib/db'),{copySqliteToCurrent}=await import('../lib/migrate-sqlite');
  delete process.env.DATABASE_URL;process.env.DATABASE_PATH=path.join(mkdtempSync(path.join(tmpdir(),'kundenraum-transfer-')),'source.sqlite');
  const source=await transaction(()=>createCustomer({name:'Transfer Fiktiv',mac_address:'Preserve.Case',mac_mode:'identifier',phone:'0676 1234567',service_end:'2027-04-30',payment_status:'Bezahlt'},'transfer-test',true));
- db().exec('PRAGMA wal_checkpoint(FULL)');
+ db().exec(`INSERT INTO principals(subject,username,name,role) VALUES('example','example','Demo','admin');
+ INSERT INTO google_contacts(subject,data,pending,preview_hash,preview_until,busy_until) VALUES('example','encrypted','login','old',123,456);
+ PRAGMA wal_checkpoint(FULL)`);
  const engine=new PGlite(),client:SqlClient={query:async(sql,values)=>{if(!values?.length&&sql.split(';').filter(s=>s.trim()).length>1){const r=await engine.exec(sql);return{rows:(r.at(-1)?.rows||[]) as Record<string,unknown>[],rowCount:r.at(-1)?.affectedRows||0};}const r=await engine.query(sql,values);return{rows:r.rows as Record<string,unknown>[],rowCount:r.affectedRows||0};}};
  try{await withPostgresClient(client,async()=>{
    await migrate();const counts=await copySqliteToCurrent(process.env.DATABASE_PATH!);assert.equal(counts.customers,1);
+   const google=await get("SELECT data,pending,preview_hash,preview_until::int,busy_until::int FROM google_contacts WHERE subject='example'");
+   assert.deepEqual(google,{data:'encrypted',pending:'',preview_hash:'',preview_until:0,busy_until:0});
    const copied=await customer(source.id);assert.equal(copied.customer_number,source.customer_number);assert.equal(copied.mac_address,'Preserve.Case');assert.equal(copied.payment_status,'Bezahlt');assert.equal(copied.service_end,'2027-04-30');assert.equal(copied.phone,'+436761234567');
    await assert.rejects(()=>copySqliteToCurrent(process.env.DATABASE_PATH!),/nicht leer/);
    const next=await transaction(()=>createCustomer({name:'Nach Transfer',mac_address:'After.Transfer',mac_mode:'identifier',service_end:'2027-05-31'},'transfer-test',true));assert.ok(next.id>source.id);assert.notEqual(next.customer_number,source.customer_number);
@@ -57,7 +61,7 @@ test('PostgreSQL-Bestandsmigration erhält historische Fälligkeit, Rollen und V
 test('PostgreSQL: neuer Kassierer-Bot migriert ausgeschaltet und speichert Zuweisungen im selben Commit',{timeout:60000},async()=>{
  const engine=new PGlite();const client:SqlClient={query:async(sql,values)=>{if(!values?.length&&sql.split(';').filter(s=>s.trim()).length>1){const r=await engine.exec(sql);return{rows:(r.at(-1)?.rows||[]) as Record<string,unknown>[],rowCount:r.at(-1)?.affectedRows||0};}const r=await engine.query(sql,values);return{rows:r.rows as Record<string,unknown>[],rowCount:r.affectedRows||0};}};
  try{await withPostgresClient(client,async()=>{
-  assert.equal((await migrate()).version,6);const {cashierTelegramSettings,saveCashierTelegramSettings}=await import('../lib/cashier-telegram');assert.equal((await cashierTelegramSettings()).enabled,false);
+  assert.equal((await migrate()).version,7);const {cashierTelegramSettings,saveCashierTelegramSettings}=await import('../lib/cashier-telegram');assert.equal((await cashierTelegramSettings()).enabled,false);
   process.env.SESSION_ENCRYPTION_KEY='cd'.repeat(32);await run("INSERT INTO principals(subject,username,name,role) VALUES('pg-cashier','pgcashier','Postgres Kassierer','cashier')");
   await saveCashierTelegramSettings({version:1,enabled:true,daily_time:'08:00',bot_token:'765432:postgres_test_token_1234567890',recipients:[{subject:'pg-cashier',chat_id:'123456'}]},'admin');
   await assert.rejects(()=>transaction(async()=>{await createCustomer({name:'Rollback',mac_mode:'identifier',mac_address:'PG.Bot.Rollback',cashier_subject:'pg-cashier'},'admin',true);throw Error('rollback');}),/rollback/);

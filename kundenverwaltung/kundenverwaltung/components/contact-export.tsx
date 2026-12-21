@@ -2,10 +2,11 @@
 
 import {useState} from 'react';
 import {Download, Loader2, Smartphone, X} from 'lucide-react';
+import GoogleContacts from './google-contacts';
 
 type Summary = {contacts: number; skipped: number; withoutMac: number; shared: number};
 
-export default function ContactExport({flash}: {flash: (message: string, error: boolean) => void}) {
+export default function ContactExport({api,flash}: {api:(path:string,method?:string,body?:unknown)=>Promise<unknown>; flash: (message: string, error: boolean) => void}) {
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<Summary | null>(null);
 
@@ -42,12 +43,14 @@ export default function ContactExport({flash}: {flash: (message: string, error: 
   }
 
   return <>
-    <button className="button secondary export-contacts" type="button" disabled={busy} onClick={download}
+    <div className="contacts-actions">
+    <GoogleContacts api={api}/>
+    <button className="button secondary export-contacts" type="button" disabled={busy} onClick={download} aria-label="Alle Kontakte exportieren"
       title="Alle Kunden mit Handynummer für Samsung und Android herunterladen, unabhängig von Filtern und Auswahl">
       {busy ? <Loader2 className="spin" size={16}/> : <Download size={16}/>}
-      {busy ? 'Kontakte werden erstellt …' : 'Alle Kontakte exportieren'}
-      <span aria-hidden="true">VCF</span>
+      VCF
     </button>
+    </div>
     {result && <div role="status" className="contacts-result">
       <Smartphone size={21} aria-hidden="true"/>
       <div>

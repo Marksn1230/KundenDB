@@ -5,7 +5,7 @@ const nextConfig: NextConfig = {
   distDir: process.env.NEXT_DIST_DIR || '.next',
   turbopack: { root: path.resolve('.') },
   serverExternalPackages: ['exceljs','pg'],
-  logging: {incomingRequests:{ignore:[/\/auth\//,/\/api\/auth\//]},serverFunctions:false},
+  logging: {incomingRequests:{ignore:[/\/auth\//,/\/api\/auth\//,/\/auth-google-kontakte/]},serverFunctions:false},
   async rewrites(){return process.env.OIDC_PROXY_ENABLED==='true'?[{source:'/auth/:path*',destination:(process.env.OIDC_INTERNAL_URL||'http://127.0.0.1:8080/auth').replace(/\/$/,'')+'/:path*'}]:[];},
   async headers() {
     return [{ source: "/:path*", headers: [

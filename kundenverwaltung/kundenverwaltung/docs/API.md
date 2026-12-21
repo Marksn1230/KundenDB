@@ -45,6 +45,21 @@ Content-Type: application/json
 
 Nur explizite Felder ändern sich. Importierte Enddaten bleiben erhalten, wenn `service_end` nicht ausdrücklich geändert wird. `DELETE /customers/{id}` benötigt Administratorrolle und `{ "version": 3, "confirm": true }`.
 
+## Manueller Abgleich mit Google Kontakte
+
+Alle Routen unter `/google-contacts` erfordern eine persönliche Administratorsitzung. Bearer-Zugriffe werden abgewiesen. POST erfordert JSON, Origin und den CSRF-Header der aktuellen Sitzung. Die [Einrichtung](GOOGLE-CONTACTS.md) erfolgt in der Kundenliste.
+
+| Aufruf | Verhalten |
+| --- | --- |
+| `GET /google-contacts` | Lokaler Status mit Konto, Weiterleitungs-URI und letzter erfolgreicher Übertragung. Keine Google-Anfrage. |
+| `POST /google-contacts/connect` | OAuth-Start mit `client.client_id` und `client.client_secret`. Beim erneuten Verbinden kann ein leeres Objekt die bestehende Konfiguration verwenden. |
+| `POST /google-contacts/finish` | Tauscht `code` und `state` der laufenden Anmeldung einmalig ein. Kein Kontaktzugriff. |
+| `POST /google-contacts/preview` | Ein leeres Objekt startet den Lesevergleich aller Kunden mit Google. Liefert eine fünf Minuten gültige `id`, Zählwerte und die für Google vorgesehenen Änderungen. |
+| `POST /google-contacts/sync` | Erfordert die Vorschau-ID als `id` und `confirm: true`. Prüft beide Datenstände erneut und führt den bestätigten Plan höchstens einmal aus. |
+| `POST /google-contacts/disconnect` | Entfernt die gespeicherten Zugangsdaten bei `confirm: true`. Kein Zugriff auf das Google-Adressbuch. |
+
+Eine abgelaufene, geänderte oder bereits verwendete Vorschau liefert HTTP 409. Bei unvollständiger Bestätigung durch Google können einzelne Änderungen bereits übernommen worden sein. Kontrolliere das Zielkonto vor einer neuen Vorschau. Die Anwendung wiederholt keine Schreibanfrage selbstständig.
+
 ## Kontaktdatei für Android
 
 `GET /customers/contacts.vcf` ist Administratoren vorbehalten. Der Download umfasst alle Kundenkonten unabhängig von Suche, Filtern und Seitennummer. Die Antwort ist eine UTF-8-Datei mit dem Medientyp `text/x-vcard` und dem Namen `kundenraum-kontakte-JJJJ-MM-TT.vcf`. Gibt es keine geeignete Nummer, liefert die API HTTP 400 mit einer Fehlermeldung im JSON-Format.

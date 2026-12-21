@@ -10,7 +10,7 @@ import {fail} from './domain';
 type Job={id:string;owner:string;status:'validating'|'ready'|'restoring'|'complete'|'failed';step:string;directory:string;file:string;expires:number;target:string;safety_backup?:string;error?:string};
 const state=globalThis as unknown as {restoreJobs?:Map<string,Job>};const jobs=state.restoreJobs??=new Map<string,Job>();
 const root=path.join(tmpdir(),'kundenraum-restores');
-const tables=['principals','customers','periods','integration_settings','cashier_telegram_settings','cashier_telegram_recipients','audit_log','deliveries','import_receipts'] as const;
+const tables=['principals','customers','periods','integration_settings','google_contacts','cashier_telegram_settings','cashier_telegram_recipients','audit_log','deliveries','import_receipts'] as const;
 const transient=['web_sessions','oauth_attempts','import_previews','bulk_batches','rate_limits'];
 function publicJob(j:Job){return {id:j.id,status:j.status,step:j.step,target:j.target,safety_backup:j.safety_backup,error:j.error,expires_at:new Date(j.expires).toISOString()};}
 function connection(url:string){return new Client({connectionString:url,connectionTimeoutMillis:10000,statement_timeout:60000});}
@@ -51,7 +51,9 @@ async function restore(j:Job){const control=connection(process.env.DATABASE_URL!
  data.principals=data.principals.filter(p=>p.subject!==j.owner);if(principal)data.principals.push(principal);
  j.step='Geprüfter Datenstand wird atomar übernommen';await control.query('BEGIN');
  await control.query('TRUNCATE '+[...transient,...tables].map(t=>'"'+t+'"').join(',')+' RESTART IDENTITY');
- for(const table of tables)for(const row of data[table]){if(table==='deliveries')prepareRestoredDelivery(row);const keys=Object.keys(row);await control.query('INSERT INTO "'+table+'" ('+keys.map(k=>'"'+k+'"').join(',')+') VALUES ('+keys.map((_,i)=>'$'+(i+1)).join(',')+')',keys.map(k=>row[k]));}
+ for(const table of tables)for(const row of data[table]){if(table==='deliveries')prepareRestoredDelivery(row);
+         if(table==='google_contacts')Object.assign(row,{pending:'',preview_hash:'',preview_until:0,busy_until:0});
+         const keys=Object.keys(row);await control.query('INSERT INTO "'+table+'" ('+keys.map(k=>'"'+k+'"').join(',')+') VALUES ('+keys.map((_,i)=>'$'+(i+1)).join(',')+')',keys.map(k=>row[k]));}
  for(const row of sessions){const keys=Object.keys(row);await control.query('INSERT INTO web_sessions ('+keys.map(k=>'"'+k+'"').join(',')+') VALUES ('+keys.map((_,i)=>'$'+(i+1)).join(',')+')',keys.map(k=>row[k]));}
  for(const table of ['customers','periods','audit_log','deliveries'])await control.query(`SELECT setval(pg_get_serial_sequence($1,'id'),COALESCE((SELECT MAX(id) FROM "${table}"),1),EXISTS(SELECT 1 FROM "${table}"))`,[table]);
  await control.query("INSERT INTO audit_log(actor,action,entity,changes) VALUES($1,'restore.complete',$2,$3)",[j.owner,j.id,JSON.stringify({target:j.target,safety_backup:j.safety_backup})]);

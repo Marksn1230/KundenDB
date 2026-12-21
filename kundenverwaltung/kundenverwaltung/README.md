@@ -33,7 +33,7 @@ Einstellungen → Login-Konten → **Benutzer anlegen**: Benutzername, Rolle und
 | Kunden lesen/anlegen/bearbeiten/verlängern, Zahlung ändern | Ja | Ja |
 | Import prüfen/freigeben, Reports | Ja | Ja |
 | Massenaktion bezahlt | Ja | Ja |
-| Alle Kontakte als VCF exportieren | Nein | Ja |
+| Google Kontakte manuell abgleichen oder alle Kontakte als VCF exportieren | Nein | Ja |
 | Löschen mit Bestätigung | Nein | Ja |
 | WhatsApp-Massenversand, Integrationen, Testversand | Nein | Ja |
 | Login-Konten, Audit-/Versandprotokolle | Nein | Ja |
@@ -52,9 +52,15 @@ Ein gemeinsamer Import verarbeitet CSV und XLSX. Pflicht: **Name und MAC-Adresse
 
 Name und MAC/Kennung dienen **gemeinsam** dem Abgleich; freie Kennungen unterscheiden Groß-/Kleinschreibung, Namen nicht. Vorschau: Bereits vorhanden, Serviceende geändert, Neu, Prüfung erforderlich. Fehlende/mehrdeutige Identitäten erfordern Korrektur oder manuelle Zuordnung. Neue Konten benötigen aktive Auswahl und Freigabe. Leere optionale Felder überschreiben nichts; zwei Pflichtspalten reichen für Neuanlagen mit Unbekannt/zu ergänzen. Zahlungswahl bei Änderungen standardmäßig beibehalten. Erneute Daten erzeugen keine Duplikate/zusätzlichen Zeiträume. Versionskonflikte verlangen eine neue Vorschau.
 
-## Kontakte auf Samsung und Android importieren
+## Kontakte auf Samsung und Android
 
-1. Öffne als Administrator **Kunden → Alle Kontakte exportieren**. Ein Klick lädt eine gemeinsame VCF-Datei aus dem gesamten Kundenbestand herunter. Filter, Auswahl und aktuelle Seite spielen keine Rolle.
+Öffne als Administrator **Kunden → Google Kontakte** und [verbinde einmalig dein Google-Konto](docs/GOOGLE-CONTACTS.md). Wähle **Vorschau erstellen**. Du kannst alle vorgesehenen Änderungen aufklappen. Erst **Jetzt synchronisieren** überträgt neue oder geänderte Kontakte in dein Google-Konto. Die Übertragung läuft nur in diese Richtung und hat keinen Zeitplan. Vorhandene private Kontakte werden übersprungen. Kundenraum löscht keine Google-Kontakte.
+
+Die Synchronisierung des Galaxy mit Google hat eine eigene Einstellung. Für vollständig manuellen Betrieb schalte dort die Kontaktsynchronisierung aus und ziehe zum Abrufen in Google Kontakte die Liste nach unten. [Google erklärt die Einstellung für Samsung](https://support.google.com/contacts/answer/2753077?co=GENIE.Platform%3DAndroid&hl=de).
+
+### Kontaktdatei ohne Google-Verbindung
+
+1. Öffne als Administrator **Kunden → VCF**. Ein Klick lädt eine gemeinsame VCF-Datei aus dem gesamten Kundenbestand herunter. Filter, Auswahl und aktuelle Seite spielen keine Rolle.
 2. Öffne die Datei auf deinem Galaxy unter **Eigene Dateien → Downloads** mit **Kontakte**. Wähle den gewünschten Speicherort und bestätige den Import. [Samsung beschreibt den Import aus einer VCF-Datei](https://www.samsung.com/ch/support/mobile-devices/wie-kann-ich-meine-kontakte-auf-einem-google-konto-kopieren/).
 
 Der Kontakt heißt zum Beispiel `K14215 - 02:11:22:33:44:55`. Bei einer gemeinsamen Handynummer stehen alle zugehörigen Konten im selben Kontakt. Ohne gültige MAC-Adresse erscheint nur die Kundennummer. Klarnamen, freie Kennungen und Notizen bleiben in Kundenraum. Bei lokalen Telefonnummern gilt das eingestellte Standardland. Die Meldung nach dem Download zeigt, wie viele Konten ohne gültige Handynummer übersprungen wurden.

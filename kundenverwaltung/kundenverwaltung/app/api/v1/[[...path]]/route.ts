@@ -7,6 +7,7 @@ import {cashierAccounts,cashierCustomers,cashierPayment,cashierComment} from '@/
 import {dueCustomers} from '@/lib/due';
 import {backupAvailable,startBackup,backupStatus,downloadBackup} from '@/lib/backups';
 import {serverUpdates} from '@/lib/server-updates';
+import {googleContacts} from '@/lib/google-contacts';
 import {previewBulk,commitBulk} from '@/lib/bulk';
 import {countries} from '@/lib/phone';
 import {exportContacts, type ContactRow} from '@/lib/contact-export';
@@ -54,7 +55,7 @@ async function dispatch(request: Request, context: Context) {
             }
         }
         const contactExport = endpoint === 'customers/contacts.vcf' && method === 'GET';
-        const admin = contactExport || ['settings', 'deliveries', 'audit', 'users', 'messages', 'backups', 'updates'].includes(path[0]) || method === 'DELETE';
+        const admin = contactExport || ['settings', 'deliveries', 'audit', 'users', 'messages', 'backups', 'updates','google-contacts'].includes(path[0]) || method === 'DELETE';
         let actor;
         try {
             actor = await authorize(request, admin);
@@ -94,6 +95,7 @@ async function dispatch(request: Request, context: Context) {
         if(endpoint==='settings/mfa'){if(request.headers.has('authorization'))fail('IP-Freigaben benötigen eine persönliche Administratorsitzung.',403);if(method==='GET')return json(await securitySettings());if(method==='PATCH'){await rateLimit('mfa-settings:'+actor.subject,12);return json(await saveSecuritySettings(await input(request),actor.subject));}}
         if(endpoint==='cashiers'&&method==='GET')return json({data:await cashierAccounts()});
         if(path[0]==='updates')return serverUpdates(request,path,actor);
+        if(path[0]==='google-contacts')return googleContacts(request,path,actor);
         if(path[0]==='backups'){
           if(request.headers.has('authorization'))fail('Backup-Zugriff ist ausschließlich über eine angemeldete Administratorsitzung erlaubt.',403);
           if(endpoint==='backups'&&method==='GET')return json({restore_available:restoreAvailable(),target:restoreTarget(),available:backupAvailable(),reason:backupAvailable()?null:'Diese Umgebung verwendet SQLite. Herunterladbare PostgreSQL-Backups sind im Serverbetrieb verfügbar.'});

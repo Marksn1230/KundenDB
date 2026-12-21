@@ -42,8 +42,8 @@ function fold(line: string) {
   return result;
 }
 
-export function exportContacts(rows: ContactRow[], country: string) {
-  const groups = new Map<string, string[]>();
+export function customerContacts(rows: ContactRow[], country: string) {
+  const groups = new Map<string, {number:string; label:string}[]>();
   let skipped = 0, withoutMac = 0;
   for (const row of rows) {
     const phone = mobileNumber(row.phone, country);
@@ -56,21 +56,30 @@ export function exportContacts(rows: ContactRow[], country: string) {
     if (!mac) withoutMac++;
     const label = mac ? number + ' - ' + mac : number;
     const names = groups.get(phone);
-    if (names) names.push(label);
-    else groups.set(phone, [label]);
+    if (names) names.push({number,label});
+    else groups.set(phone, [{number,label}]);
   }
 
-  const cards: string[] = [];
   let shared = 0;
-  for (const [phone, names] of groups) {
+  const contacts = Array.from(groups, ([phone, names]) => {
     if (names.length > 1) shared++;
-    const name = names.join(' / ').replace(/[\\,;]/g, '\\$&');
+    return {phone, name:names.map(n=>n.label).join(' / '), numbers:names.map(n=>n.number)};
+  });
+  return {contacts, counts:{contacts:groups.size, skipped, withoutMac, shared}};
+}
+
+export function exportContacts(rows: ContactRow[], country: string) {
+  const {contacts,counts} = customerContacts(rows,country);
+  const cards: string[] = [];
+  for (const contact of contacts) {
+    const phone = contact.phone;
+    const name = contact.name.replace(/[\\,;]/g, '\\$&');
     // Keep the full label in one name field, regardless of Android's display order.
     cards.push('BEGIN:VCARD', 'VERSION:3.0', fold(`N:;${name};;;`), fold(`FN:${name}`),
       `TEL;TYPE=CELL:${phone}`, 'END:VCARD');
   }
   return {
     vcf: cards.length ? cards.join('\r\n') + '\r\n' : '',
-    counts: {contacts: groups.size, skipped, withoutMac, shared},
+    counts,
   };
 }
