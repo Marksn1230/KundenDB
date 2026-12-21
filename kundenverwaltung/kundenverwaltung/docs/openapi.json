@@ -10437,6 +10437,530 @@
         }
       }
     },
+    "/settings/telegram-control": {
+      "get": {
+        "summary": "Status der persönlichen Telegram-Steuerung lesen",
+        "description": "Nur Administrator.",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Erfolgreich",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "configured": {
+                      "type": "boolean"
+                    },
+                    "chat": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "state": {
+                      "enum": [
+                        "off",
+                        "pending",
+                        "active",
+                        "invalid"
+                      ]
+                    },
+                    "version": {
+                      "type": "integer"
+                    },
+                    "own": {
+                      "type": "boolean"
+                    },
+                    "owner": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "permissions": {
+                      "type": "object",
+                      "properties": {
+                        "search": {
+                          "type": "boolean"
+                        },
+                        "renew": {
+                          "type": "boolean"
+                        },
+                        "payment": {
+                          "type": "boolean"
+                        },
+                        "create": {
+                          "type": "boolean"
+                        },
+                        "report": {
+                          "type": "boolean"
+                        },
+                        "timed": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "search",
+                        "renew",
+                        "payment",
+                        "create",
+                        "report",
+                        "timed"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "expires": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "writeUntil": {
+                      "type": "integer"
+                    },
+                    "problem": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "lastPoll": {
+                      "type": "integer"
+                    },
+                    "fresh": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "configured",
+                    "chat",
+                    "state",
+                    "version",
+                    "own",
+                    "owner",
+                    "permissions",
+                    "expires",
+                    "writeUntil",
+                    "problem",
+                    "lastPoll",
+                    "fresh"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validierungsfehler",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Anmeldung erforderlich oder Token widerrufen",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Berechtigung, MFA oder CSRF fehlt",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Nicht gefunden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Versionskonflikt: neu laden / Vorschau aktualisieren",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Datei oder Anfrage zu groß",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Inhaltstyp nicht unterstützt",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate Limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Interner Fehler",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Integrationsfehler",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Konfiguration fehlt",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Hauptbot verbinden, Berechtigungen speichern oder Schreibzugriff freigeben",
+        "description": "Persönliche Administratorsitzung. Für pair, save und grant ist eine frische Anmeldung erforderlich. save benötigt permissions.",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "enum": [
+                      "pair",
+                      "disconnect",
+                      "save",
+                      "grant",
+                      "lock",
+                      "test"
+                    ]
+                  },
+                  "version": {
+                    "type": "integer"
+                  },
+                  "permissions": {
+                    "type": "object",
+                    "properties": {
+                      "search": {
+                        "type": "boolean"
+                      },
+                      "renew": {
+                        "type": "boolean"
+                      },
+                      "payment": {
+                        "type": "boolean"
+                      },
+                      "create": {
+                        "type": "boolean"
+                      },
+                      "report": {
+                        "type": "boolean"
+                      },
+                      "timed": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "search",
+                      "renew",
+                      "payment",
+                      "create",
+                      "report",
+                      "timed"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "action",
+                  "version"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Erfolgreich",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "configured": {
+                      "type": "boolean"
+                    },
+                    "chat": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "state": {
+                      "enum": [
+                        "off",
+                        "pending",
+                        "active",
+                        "invalid"
+                      ]
+                    },
+                    "version": {
+                      "type": "integer"
+                    },
+                    "own": {
+                      "type": "boolean"
+                    },
+                    "owner": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "permissions": {
+                      "type": "object",
+                      "properties": {
+                        "search": {
+                          "type": "boolean"
+                        },
+                        "renew": {
+                          "type": "boolean"
+                        },
+                        "payment": {
+                          "type": "boolean"
+                        },
+                        "create": {
+                          "type": "boolean"
+                        },
+                        "report": {
+                          "type": "boolean"
+                        },
+                        "timed": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "search",
+                        "renew",
+                        "payment",
+                        "create",
+                        "report",
+                        "timed"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "expires": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "writeUntil": {
+                      "type": "integer"
+                    },
+                    "problem": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "lastPoll": {
+                      "type": "integer"
+                    },
+                    "fresh": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "configured",
+                    "chat",
+                    "state",
+                    "version",
+                    "own",
+                    "owner",
+                    "permissions",
+                    "expires",
+                    "writeUntil",
+                    "problem",
+                    "lastPoll",
+                    "fresh"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validierungsfehler",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Anmeldung erforderlich oder Token widerrufen",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Berechtigung, MFA oder CSRF fehlt",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Nicht gefunden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Versionskonflikt: neu laden / Vorschau aktualisieren",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Datei oder Anfrage zu groß",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Inhaltstyp nicht unterstützt",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate Limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Interner Fehler",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Integrationsfehler",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Konfiguration fehlt",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/settings/cashier-telegram": {
       "get": {
         "summary": "Separaten Kassierer-Bot und persönliche Chatzuordnungen ohne Token lesen",

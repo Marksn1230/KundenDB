@@ -157,6 +157,21 @@ Import benötigt nur name und mac_address. service_end darf ohne Zuordnung fehle
 
 Vollständige Modelle siehe OpenAPI.
 
+## Persönliche Telegram-Steuerung
+
+`GET /settings/telegram-control` liefert Verbindungszustand, Versionsnummer, maskiertes Chat-Ziel, Rechte und Fristen in Millisekunden. `POST /settings/telegram-control` erwartet JSON mit `version` und `action`. Beide benötigen eine persönliche Administratorsitzung. POST prüft zusätzlich Origin und CSRF-Token. Eine veraltete Version führt zu HTTP 409.
+
+| Aktion | Wirkung |
+| --- | --- |
+| `pair` | Sendet eine fünf Minuten gültige Anfrage an den konfigurierten privaten Hauptchat. |
+| `save` | Speichert die sechs booleschen Werte `search`, `renew`, `payment`, `create`, `report` und `timed` im Objekt `permissions`. Verwirft laufende Dialoge und Schreibfristen. |
+| `grant` | Gibt Schreibaktionen für 15 Minuten frei, wenn die zeitliche Begrenzung aktiv ist. |
+| `lock` | Beendet die befristete Freigabe und verwirft ausstehende Aktionen. |
+| `test` | Sendet ausdrücklich eine Testnachricht mit Menü an den verknüpften Hauptchat. |
+| `disconnect` | Trennt die Verbindung und löscht die Aktionsdaten. Auch für andere Administratoren als Notsperre verfügbar. |
+
+Für `pair`, `save` und `grant` darf die Anmeldung höchstens fünf Minuten zurückliegen. Nur der verknüpfte Administrator kann seine Rechte speichern, Schreibfristen verwalten und den Testversand nutzen. Der Worker liest eingehende Telegram-Updates per Long Polling. Es gibt keinen öffentlichen Bot-Endpunkt. [Befehle und Betrieb](TELEGRAM-CONTROL.md)
+
 ## Persönlicher Kassierer-Bot und Komponenten-Versionen
 
 Nur Administratoren mit der bestehenden MFA-Anforderung: `GET/PATCH /settings/cashier-telegram` verwaltet Aktivierung, Uhrzeit und persönliche Chat-IDs aktiver Kassierer. Änderungen benötigen die aktuelle `version`; 409 verlangt erneutes Laden. Ein übergebener `bot_token` wird verschlüsselt gespeichert und niemals zurückgegeben. Leer behält den Token bei; `remove_token:true` entfernt ihn und verlangt einen ausgeschalteten Bot.

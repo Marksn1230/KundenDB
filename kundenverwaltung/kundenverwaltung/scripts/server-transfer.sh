@@ -232,7 +232,7 @@ restore() {
   printf 'Bestand geprüft. Kunden: %s, Keycloak-Konten: %s, OTP-Einträge: %s\n' "$(sed -n 1p "$work/restored")" "$(sed -n 4p "$work/restored")" "$(sed -n 5p "$work/restored")"
   compose_server run --rm --no-deps -T migrate
   query_database db kundenraum "BEGIN;
-    TRUNCATE web_sessions, oauth_attempts, import_previews, bulk_batches;
+    TRUNCATE web_sessions, oauth_attempts, import_previews, bulk_batches, telegram_control, telegram_actions;
     UPDATE maintenance SET active=0 WHERE id=1;
     UPDATE deliveries SET status='cancelled',payment_message=NULL
       WHERE (channel='cashier_telegram' OR notification_kind='cashier_payment') AND status IN ('pending','processing');

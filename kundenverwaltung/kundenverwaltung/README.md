@@ -34,6 +34,7 @@ Einstellungen → Login-Konten → **Benutzer anlegen**: Benutzername, Rolle und
 | Import prüfen/freigeben, Reports | Ja | Ja |
 | Massenaktion bezahlt | Ja | Ja |
 | Google Kontakte manuell abgleichen oder alle Kontakte als VCF exportieren | Nein | Ja |
+| Privaten Telegram-Hauptbot verknüpfen und freigeben | Nein | Ja |
 | Löschen mit Bestätigung | Nein | Ja |
 | WhatsApp-Massenversand, Integrationen, Testversand | Nein | Ja |
 | Login-Konten, Audit-/Versandprotokolle | Nein | Ja |
@@ -51,6 +52,12 @@ Die Kundenliste zeigt Telefon, Zahlungs- und Servicestatus getrennt. Je Zeile be
 Ein gemeinsamer Import verarbeitet CSV und XLSX. Pflicht: **Name und MAC-Adresse**; Serviceende ist optional. Unterstützte optionale Spalten und genaue Formate stehen direkt im Dialog und in der [Server-/Importanleitung](docs/SERVER.md#7-gemeinsamer-csv-xlsx-import). [CSV-Vorlage](public/examples/import-vorlage.csv), [Excel-Vorlage](public/examples/import-vorlage.xlsx) enthalten fiktive Daten. UTF-8; Semikolon/Komma (auch Tab) erkannt; Datum optional als TT.MM.JJJJ oder echte Excel-Datumszelle. Telefon/PLZ als Text erfassen.
 
 Name und MAC/Kennung dienen **gemeinsam** dem Abgleich; freie Kennungen unterscheiden Groß-/Kleinschreibung, Namen nicht. Vorschau: Bereits vorhanden, Serviceende geändert, Neu, Prüfung erforderlich. Fehlende/mehrdeutige Identitäten erfordern Korrektur oder manuelle Zuordnung. Neue Konten benötigen aktive Auswahl und Freigabe. Leere optionale Felder überschreiben nichts; zwei Pflichtspalten reichen für Neuanlagen mit Unbekannt/zu ergänzen. Zahlungswahl bei Änderungen standardmäßig beibehalten. Erneute Daten erzeugen keine Duplikate/zusätzlichen Zeiträume. Versionskonflikte verlangen eine neue Vorschau.
+
+## Telegram-Steuerung
+
+Unter **Einstellungen → Telegram-Steuerung** kannst du den vorhandenen Hauptbot mit deinem Administratorkonto verbinden. Die Steuerung startet ausgeschaltet. Sende nach der Verknüpfung eine Kundennummer oder MAC-Adresse für die Kundenkarte. Mit `K14215 +12` bereitest du eine Verlängerung vor, mit `/neu` erfasst du einen Kunden und mit `/report` öffnest du den Monatsreport.
+
+Änderungen brauchen standardmäßig eine 15-minütige Freigabe und immer eine Bestätigung im privaten Chat. Die Einstellungen für Tagesberichte und den Kassierer-Bot bleiben unabhängig. Die [Anleitung zur Telegram-Steuerung](docs/TELEGRAM-CONTROL.md) erklärt die Einrichtung und alle Befehle.
 
 ## Kontakte auf Samsung und Android
 

@@ -185,6 +185,17 @@ spec.paths['/backups/restore/{restore_id}/confirm']={parameters:[restoreId],post
 const mfaPolicy=object({id:integer,version:integer,addresses:array(str),applied_addresses:array(str),applied_version:integer,status:{enum:['active','queued','applying','failed']},error:str,available:{type:'boolean'},updated_by:str,updated_at:str,changed:{type:'boolean'}},['id','version','addresses','applied_addresses','applied_version','status','error','available','updated_by','updated_at']);
 spec.paths['/settings/mfa']={get:{...op('Exakte öffentliche IP-Ausnahmen für OTP und Aktivierungsstatus lesen',mfaPolicy,undefined,true),security:[{sessionCookie:[]}]},patch:{...op('IP-Liste prüfen und geänderte Regeln mit Caddy-/Keycloak-Neustart aktivieren; unveränderte Liste startet nichts',mfaPolicy,object({version:integer,addresses:array(str)}),true),security:[{sessionCookie:[]}]}};
 spec.paths['/cashier/customers/{id}/comment']={parameters:[{name:'id',in:'path',required:true,schema:integer}],patch:{...op('Kassierer-Kommentar für eigenen aktuellen offenen Kunden speichern',ref('Customer'),object({version:integer,period_id:integer,comment:{type:'string',maxLength:10000}})),description:'Ausschließlich Kassierer. Zuweisung, offener aktueller Zeitraum und Version werden erneut geprüft; keine weiteren Stammdatenänderungen. Autor und Änderung werden auditiert.'}};
+const boolFlag={type:'boolean'};
+const controlFlags=object({search:boolFlag,renew:boolFlag,payment:boolFlag,create:boolFlag,report:boolFlag,timed:boolFlag});
+const controlState=object({configured:boolFlag,chat:{type:['string','null']},state:{enum:['off','pending','active','invalid']},
+  version:integer,own:boolFlag,owner:{type:['string','null']},permissions:controlFlags,expires:{type:['integer','null']},
+  writeUntil:integer,problem:{type:['string','null']},lastPoll:integer,fresh:boolFlag});
+const controlInput=object({action:{enum:['pair','disconnect','save','grant','lock','test']},version:integer,permissions:controlFlags},['action','version']);
+spec.paths['/settings/telegram-control']={
+  get:{...op('Status der persönlichen Telegram-Steuerung lesen',controlState,undefined,true),security:[{sessionCookie:[]}]},
+  post:{...op('Hauptbot verbinden, Berechtigungen speichern oder Schreibzugriff freigeben',controlState,controlInput,true),
+    security:[{sessionCookie:[]}],description:'Persönliche Administratorsitzung. Für pair, save und grant ist eine frische Anmeldung erforderlich. save benötigt permissions.'},
+};
 const cashierRecipient=object({subject:str,name:str,username:str,chat_id:str});
 spec.components.schemas.CashierTelegramSettings=object({version,enabled:{type:'boolean'},token_configured:{type:'boolean'},daily_time:{type:'string',pattern:'^([01][0-9]|2[0-3]):[0-5][0-9]$'},timezone:{const:'Europe/Vienna'},recipients:array(cashierRecipient)});
 const cashierBotInput=object({version,enabled:{type:'boolean'},daily_time:{type:'string',pattern:'^([01][0-9]|2[0-3]):[0-5][0-9]$'},bot_token:{type:'string',maxLength:256,writeOnly:true,description:'Leer oder weggelassen behält den verschlüsselt gespeicherten Token; eigener Bot für Kassierer.'},remove_token:{type:'boolean'},recipients:array(object({subject:str,chat_id:{type:'string',pattern:'^$|^[1-9][0-9]{0,15}$'}}))},['version','enabled','daily_time','recipients']);

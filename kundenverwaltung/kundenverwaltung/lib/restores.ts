@@ -11,7 +11,7 @@ type Job={id:string;owner:string;status:'validating'|'ready'|'restoring'|'comple
 const state=globalThis as unknown as {restoreJobs?:Map<string,Job>};const jobs=state.restoreJobs??=new Map<string,Job>();
 const root=path.join(tmpdir(),'kundenraum-restores');
 const tables=['principals','customers','periods','integration_settings','google_contacts','cashier_telegram_settings','cashier_telegram_recipients','audit_log','deliveries','import_receipts'] as const;
-const transient=['web_sessions','oauth_attempts','import_previews','bulk_batches','rate_limits'];
+const transient=['telegram_control','telegram_actions','web_sessions','oauth_attempts','import_previews','bulk_batches','rate_limits'];
 function publicJob(j:Job){return {id:j.id,status:j.status,step:j.step,target:j.target,safety_backup:j.safety_backup,error:j.error,expires_at:new Date(j.expires).toISOString()};}
 function connection(url:string){return new Client({connectionString:url,connectionTimeoutMillis:10000,statement_timeout:60000});}
 export function restoreAvailable(){try{return Boolean(process.env.DATABASE_URL&&process.env.RESTORE_DATABASE_URL&&decodeURIComponent(new URL(process.env.DATABASE_URL).pathname)!==decodeURIComponent(new URL(process.env.RESTORE_DATABASE_URL).pathname));}catch{return false;}}

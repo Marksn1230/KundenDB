@@ -142,6 +142,34 @@ PRAGMA user_version=7; COMMIT;`);}catch(error){connection.exec('ROLLBACK');throw
       ); PRAGMA user_version=10; COMMIT;`);
     } catch (error) { connection.exec('ROLLBACK'); throw error; }
   }
+  if (version < 11) {
+    connection.exec('BEGIN IMMEDIATE');
+    try {
+      connection.exec(`CREATE TABLE IF NOT EXISTS telegram_control (
+        id INTEGER PRIMARY KEY CHECK(id=1),
+        version INTEGER NOT NULL,
+        owner TEXT NOT NULL REFERENCES principals(subject) ON DELETE CASCADE,
+        binding TEXT NOT NULL,
+        origin TEXT NOT NULL,
+        state TEXT NOT NULL CHECK(state IN ('pending','active')),
+        permissions TEXT NOT NULL,
+        started INTEGER NOT NULL,
+        write_until INTEGER NOT NULL DEFAULT 0,
+        next_update INTEGER NOT NULL DEFAULT 0,
+        last_update INTEGER NOT NULL DEFAULT 0,
+        last_poll INTEGER NOT NULL DEFAULT 0,
+        problem TEXT NOT NULL DEFAULT ''
+      );
+      CREATE TABLE IF NOT EXISTS telegram_actions (
+        token TEXT PRIMARY KEY,
+        expires INTEGER NOT NULL,
+        dialog INTEGER NOT NULL DEFAULT 0,
+        payload TEXT NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS telegram_actions_expiry ON telegram_actions(expires);
+      PRAGMA user_version=11; COMMIT;`);
+    } catch (error) { connection.exec('ROLLBACK'); throw error; }
+  }
   globalDb.kundenDb = connection;
   return connection;
 }

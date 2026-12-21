@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createServer, type Server} from 'node:http';
-import {spawn} from 'node:child_process';
+import {spawn,execFileSync} from 'node:child_process';
 import {existsSync,mkdtempSync,mkdirSync,readFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
@@ -73,7 +73,8 @@ test('REST, OIDC/PKCE, Rollen, CSRF, widerrufbare Sitzungen und responsive Brows
   t.after(()=>updater.server.close());
   let serverLog='';
   const googleLog=path.join(dir,'google.log');
-  const child=spawn(process.execPath,['--import','./tests/fixtures/google-people.mjs','node_modules/next/dist/bin/next','start','--hostname','127.0.0.1','--port',String(port)],{env:{...process.env,GOOGLE_TEST_LOG:googleLog,UPDATE_SOCKET:updater.socket,APP_URL:origin,DATABASE_PATH:database,OIDC_ISSUER:issuer,OIDC_CLIENT_ID:'fixture-client',OIDC_CLIENT_SECRET:'fixture-client-secret',SESSION_ENCRYPTION_KEY:randomBytes(32).toString('hex'),ALLOW_LOCAL_HTTP:'true',OIDC_INTERNAL_URL:'',DATABASE_URL:'',OIDC_PROXY_ENABLED:'false',OIDC_ADMIN_URL:issuer.split('/realms/')[0]+'/admin/realms/kundenraum'},stdio:['ignore','pipe','pipe'],windowsHide:true});
+  const botEnv={SESSION_ENCRYPTION_KEY:randomBytes(32).toString('hex'),TELEGRAM_BOT_TOKEN:'123:fixture',TELEGRAM_CHAT_ID:'987654',TELEGRAM_TEST_FILE:path.join(dir,'telegram.json')};
+  const child=spawn(process.execPath,['--import','./tests/fixtures/google-people.mjs','--import','./tests/fixtures/telegram.mjs','node_modules/next/dist/bin/next','start','--hostname','127.0.0.1','--port',String(port)],{env:{...process.env,GOOGLE_TEST_LOG:googleLog,UPDATE_SOCKET:updater.socket,APP_URL:origin,DATABASE_PATH:database,OIDC_ISSUER:issuer,OIDC_CLIENT_ID:'fixture-client',OIDC_CLIENT_SECRET:'fixture-client-secret',...botEnv,ALLOW_LOCAL_HTTP:'true',OIDC_INTERNAL_URL:'',DATABASE_URL:'',OIDC_PROXY_ENABLED:'false',OIDC_ADMIN_URL:issuer.split('/realms/')[0]+'/admin/realms/kundenraum'},stdio:['ignore','pipe','pipe'],windowsHide:true});
   child.stdout.on('data',d=>serverLog+=d);child.stderr.on('data',d=>serverLog+=d);
   t.after(async()=>{child.kill();await new Promise<void>(resolve=>fixture.close(()=>resolve()));});
   for(let i=0;i<100;i++){try{if((await fetch(origin+'/api/v1/me')).ok)break;}catch{}if(i===99)throw new Error('Server nicht bereit: '+serverLog);await new Promise(r=>setTimeout(r,100));}
@@ -89,7 +90,7 @@ test('REST, OIDC/PKCE, Rollen, CSRF, widerrufbare Sitzungen und responsive Brows
     assert.equal((await call('imports/commit',undefined,'POST',{})).status,401);
     assert.equal((await call('customers','invalid')).status,401);
     assert.equal((await call('settings','fixture-employee')).status,403);
-    for(const endpoint of ['settings/cashier-telegram','settings/versions','updates','google-contacts']){assert.equal((await call(endpoint)).status,401);assert.equal((await call(endpoint,'fixture-employee')).status,403);assert.equal((await call(endpoint,'fixture-no-mfa')).status,403);}
+    for(const endpoint of ['settings/cashier-telegram','settings/versions','updates','google-contacts','settings/telegram-control']){assert.equal((await call(endpoint)).status,401);assert.equal((await call(endpoint,'fixture-employee')).status,403);assert.equal((await call(endpoint,'fixture-no-mfa')).status,403);}
     assert.equal((await call('updates','fixture-admin')).status,403);
     assert.equal((await call('updates/check','fixture-admin','POST',{})).status,403);
     assert.deepEqual(updater.calls,[]);
@@ -280,6 +281,56 @@ test('REST, OIDC/PKCE, Rollen, CSRF, widerrufbare Sitzungen und responsive Brows
     await page.screenshot({path:'test-results/cashier-telegram-settings.png',fullPage:true});
     await page.setViewportSize({width:390,height:844});await page.getByRole('heading',{name:'Telegram für Kassierer'}).waitFor();assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);
     assert.deepEqual(pageErrors,[]);
+  });
+  await t.test('Telegram-Steuerung koppelt nur mit Admin-Sitzung, privatem Chat und ausdrücklicher Freigabe',async()=>{
+    const endpoint='settings/telegram-control';
+    assert.equal((await call(endpoint,'fixture-admin')).status,403);
+    const root=origin+'/api/v1/'+endpoint;
+    assert.equal((await context.request.post(root,{headers:{Origin:origin},data:{action:'pair',version:0}})).status(),403);
+    const status=async()=>await (await context.request.get(root)).json();
+    const button=(name:string)=>page.getByRole('button',{name,exact:true});
+    page.setDefaultTimeout(7500);
+    try {
+      await page.setViewportSize({width:1440,height:960});
+      await button('Telegram-Steuerung').click();
+      await button('Anfrage an Telegram senden').waitFor();
+      assert.equal((await status()).state,'off');
+      assert.equal(existsSync(botEnv.TELEGRAM_TEST_FILE),false);
+      await page.screenshot({path:'test-results/telegram-start.png',animations:'disabled'});
+      await button('Anfrage an Telegram senden').click();
+      await page.getByRole('heading',{name:'In Telegram bestätigen'}).waitFor();
+      const pending=await status();
+      assert.equal(pending.state,'pending');
+      assert.doesNotMatch(JSON.stringify(pending),/123:fixture|987654|callback_data/);
+      execFileSync(process.execPath,['--import','tsx','--import','./tests/fixtures/telegram.mjs','--input-type=module','--eval',
+        "import {pollTelegram} from './lib/telegram-poller.ts';if(await pollTelegram()!==100)process.exitCode=1;"],
+        {env:{...process.env,...botEnv,APP_URL:origin,DATABASE_PATH:database,DATABASE_URL:''},windowsHide:true,timeout:6000});
+      await button('Für 15 Minuten freigeben').click();
+      await button('Jetzt sperren').waitFor();
+      assert.ok((await status()).writeUntil>Date.now());
+      await page.screenshot({path:'test-results/telegram-steuerung.png',fullPage:true,animations:'disabled'});
+      await page.setViewportSize({width:390,height:844});
+      await page.screenshot({path:'test-results/telegram-steuerung-mobil.png',fullPage:true,animations:'disabled'});
+      for(const width of [390,320]){
+        await page.setViewportSize({width,height:844});
+        assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+      }
+      await button('Jetzt sperren').click();
+      await button('Für 15 Minuten freigeben').waitFor();
+      await page.getByRole('switch',{name:'Kunden anlegen'}).uncheck();
+      await button('Berechtigungen speichern').click();
+      await page.getByText('Berechtigungen gespeichert.').waitFor();
+      assert.equal((await status()).permissions.create,false);
+      await button('Verbindung testen').click();
+      await page.getByText('Testnachricht an den Hauptbot gesendet.').waitFor();
+      await button('Verbindung trennen').click();
+      await button('Anfrage an Telegram senden').waitFor();
+      assert.equal((await status()).state,'off');
+      assert.deepEqual(pageErrors,[]);
+    }catch(error){
+      await page.screenshot({path:'test-results/telegram-failure.png',fullPage:true});
+      throw error;
+    }finally{page.setDefaultTimeout(30000);}
   });
   await t.test('GUI-Update erfordert Administratorsitzung, CSRF, Sicherung und bestätigte lokale Datei',async()=>{
     await page.setViewportSize({width:1440,height:960});
