@@ -49,7 +49,7 @@ cp deploy/.env.example .env
 chmod 600 .env
 mkdir -p transfer backups
 chmod 700 transfer backups
-sudo docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/work" -w /work node:26.13.1-bookworm-slim node scripts/setup-server.mjs --domain kunden.example.com --email admin@example.com --admin-username mein.admin
+sudo docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/work" -w /work node:26.15.1-bookworm-slim node scripts/setup-server.mjs --domain kunden.example.com --email admin@example.com --admin-username mein.admin
 ```
 
 Im letzten Befehl eigene Domain, Zertifikatskontakt und persönlichen Benutzernamen einsetzen. Das Skript ersetzt GENERIEREN durch individuelle kryptografische Zufallswerte und gibt keine Geheimnisse aus. Eine bereits initialisierte .env wird nicht überschrieben. Die Datei bei Bedarf ausschließlich lokal mit einem Editor öffnen, nie in Tickets/Logs kopieren.

@@ -1,10 +1,10 @@
-import {existsSync,readFileSync,writeFileSync,mkdirSync,readdirSync,openSync,closeSync,createReadStream,createWriteStream,cpSync} from 'node:fs';
+import {existsSync,readFileSync,writeFileSync,mkdirSync,mkdtempSync,renameSync,readdirSync,openSync,closeSync,createReadStream,createWriteStream,cpSync} from 'node:fs';
 import path from 'node:path';
 import {spawn} from 'node:child_process';
 import {createHash,randomBytes} from 'node:crypto';
 import {Readable} from 'node:stream';
 import {pipeline} from 'node:stream/promises';
-import {patchIdentity,identityPatchNeeded,manifest as securityManifest} from './patch-keycloak.mjs';
+import {copyLocalRealm,patchIdentity,identityPatchNeeded,manifest as securityManifest} from './patch-keycloak.mjs';
 const root=process.cwd(),runtime=path.join(root,'.runtime');
 if(process.platform!=='win32')throw new Error('Dieser portable Starter ist für Windows. Unter Linux bitte Docker Compose verwenden.');
 mkdirSync(runtime,{recursive:true});
@@ -59,17 +59,21 @@ if(!installation.javaHome||!existsSync(path.join(installation.javaHome,'bin/java
   const archive=path.join(runtime,pkg.name),destination=path.join(runtime,'java');await download(pkg.link,archive,pkg.checksum);await extract(archive,destination);
   installation.javaHome=path.join(destination,readdirSync(destination).find(name=>existsSync(path.join(destination,name,'bin/java.exe'))));
 }
-if(!installation.keycloakHome||!existsSync(path.join(installation.keycloakHome,'bin/kc.bat'))){
-  const release=await json('https://api.github.com/repos/keycloak/keycloak/releases/latest',{headers:{Accept:'application/vnd.github+json','User-Agent':'kundenraum-local-dev'}});
-  if(!/^26\.\d+\.\d+$/.test(release.tag_name))throw new Error('Neue Keycloak-Hauptversion bitte vor Installation prüfen.');
-  const asset=release.assets.find(a=>a.name==='keycloak-'+release.tag_name+'.zip');
-  if(!asset?.digest?.startsWith('sha256:')||!asset.browser_download_url.startsWith('https://github.com/keycloak/keycloak/'))throw new Error('Keine verifizierbare Keycloak-Distribution gefunden.');
-  const archive=path.join(runtime,asset.name),destination=path.join(runtime,'identity');await download(asset.browser_download_url,archive,asset.digest.slice(7));await extract(archive,destination);
-  installation.keycloakHome=path.join(destination,'keycloak-'+release.tag_name);installation.keycloakVersion=release.tag_name;
+const {keycloakVersion,windowsZipSha256}=securityManifest;
+if(!installation.keycloakHome||installation.keycloakVersion!==keycloakVersion||!existsSync(path.join(installation.keycloakHome,'bin/kc.bat'))){
+  const name='keycloak-'+keycloakVersion,archive=path.join(runtime,name+'.zip');
+  await download('https://github.com/keycloak/keycloak/releases/download/'+keycloakVersion+'/'+name+'.zip',archive,windowsZipSha256);
+  const identity=path.join(runtime,'identity');mkdirSync(identity,{recursive:true});
+  const destination=mkdtempSync(path.join(identity,'kc-')),home=path.join(destination,name);
+  await extract(archive,destination);
+  await patchIdentity(home);
+  if(installation.keycloakHome)await copyLocalRealm(installation,home,stopIdentityForUpdate);
+  installation.keycloakHome=home;installation.keycloakVersion=keycloakVersion;
+}else if(await identityPatchNeeded(installation.keycloakHome)){
+  await stopIdentityForUpdate();await patchIdentity(installation.keycloakHome);
 }
-if(installation.keycloakVersion!==securityManifest.keycloakVersion)throw new Error('Keycloak-Version stimmt nicht mit dem geprüften Sicherheitsmanifest überein.');
-if(await identityPatchNeeded(installation.keycloakHome)){await stopIdentityForUpdate();await patchIdentity(installation.keycloakHome);}
-writeFileSync(installationFile,JSON.stringify(installation,null,2));
+writeFileSync(installationFile+'.tmp',JSON.stringify(installation,null,2));
+renameSync(installationFile+'.tmp',installationFile);
 
 function launch(name,command,args,extraEnv={},cwd=root){const log=openSync(path.join(runtime,name+'.log'),'a');const child=spawn(command,args,{cwd,env:{...env,...extraEnv},detached:true,windowsHide:true,stdio:['ignore',log,log]});child.on('error',e=>console.error(name+': '+e.name));child.unref();closeSync(log);processes[name]={pid:child.pid,started_at:new Date().toISOString()};writeFileSync(processFile,JSON.stringify(processes,null,2));console.log(name+' gestartet (PID '+child.pid+').');return child;}
 if(publicIdentityChanged&&processes.keycloak?.pid){await new Promise((resolve,reject)=>{const child=spawn('powershell.exe',['-NoProfile','-NonInteractive','-File',path.join(root,'scripts/stop-local-identity.ps1'),'-ProcessIdToStop',String(processes.keycloak.pid),'-ExpectedRoot',installation.keycloakHome],{windowsHide:true,stdio:'inherit'});child.on('exit',code=>code===0?resolve():reject(new Error('Alte lokale Identitätslaufzeit konnte nicht angehalten werden.')));});}
@@ -112,7 +116,7 @@ const webClient=(await(await admin('/clients?clientId=kundenraum-web')).json())[
 const webMappers=await(await admin('/clients/'+webClient.id+'/protocol-mappers/models')).json();
 if(!webMappers.some(mapper=>mapper.name==='management-audience'))await admin('/clients/'+webClient.id+'/protocol-mappers/models','POST',{name:'management-audience',protocol:'openid-connect',protocolMapper:'oidc-audience-resolve-mapper',config:{'access.token.claim':'true','introspection.token.claim':'true'}});
 const managementScope=(await(await admin('/client-scopes')).json()).find(scope=>scope.name==='kc-admin-api');
-if(!managementScope)throw new Error('Keycloak kc-admin-api-Clientscope fehlt; Keycloak 26.8.2 oder neuer verwenden.');
+if(!managementScope)throw new Error('Keycloak kc-admin-api-Clientscope fehlt. Keycloak '+keycloakVersion+' prüfen.');
 const optionalScopes=await(await admin('/clients/'+webClient.id+'/optional-client-scopes')).json();
 if(!optionalScopes.some(scope=>scope.id===managementScope.id))await admin('/clients/'+webClient.id+'/optional-client-scopes/'+managementScope.id,'PUT');
 await admin('','PUT',{loginTheme:'kundenraum',verifyEmail:false});

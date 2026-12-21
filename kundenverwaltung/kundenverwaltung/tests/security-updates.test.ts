@@ -4,7 +4,7 @@ import {mkdtemp,mkdir,writeFile,readFile,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
-import {patchIdentity,identityPatchNeeded} from '../scripts/patch-keycloak.mjs';
+import {copyLocalRealm,patchIdentity,identityPatchNeeded} from '../scripts/patch-keycloak.mjs';
 const hash=(s:string)=>createHash('sha256').update(s).digest('hex');
 async function fixture(t:TestContext){
  const home=await mkdtemp(path.join(tmpdir(),'kundenraum-security-'));
@@ -30,4 +30,20 @@ test('Falscher Downloadhash oder unerwartete Eingabebibliothek verändert keine 
  await writeFile(path.join(dir,'b.jar'),'unexpected');
  await assert.rejects(patchIdentity(home,{artifacts,download:async()=>new Response('new-a')}),/Unexpected Keycloak library/);
  assert.equal(await readFile(path.join(dir,'a.jar'),'utf8'),'old-a');
+});
+test('Lokales Keycloak-Update übernimmt H2 erst nach dem Stopp und bewahrt beide Datenbanken',async t=>{
+ const {home}=await fixture(t);
+ const previous={keycloakHome:home,keycloakVersion:'26.8.2'},next=path.join(home,'next');
+ const h2='data/h2/keycloakdb.mv.db',source=path.join(home,h2),target=path.join(next,h2);
+ await mkdir(path.dirname(source),{recursive:true});
+ await writeFile(source,'running');
+ await assert.rejects(copyLocalRealm(previous,next,async()=>{throw new Error('still running');}),/still running/);
+ await assert.rejects(readFile(target),{code:'ENOENT'});
+ await copyLocalRealm(previous,next,async()=>{await writeFile(source,'stopped');});
+ assert.equal(await readFile(target,'utf8'),'stopped');
+ await writeFile(target,'newer');
+ await assert.rejects(copyLocalRealm(previous,next,async()=>{}),{code:'EEXIST'});
+ assert.equal(await readFile(target,'utf8'),'newer');
+ assert.equal(await readFile(source,'utf8'),'stopped');
+ await assert.rejects(copyLocalRealm({...previous,keycloakVersion:'26.99.0'},next,async()=>{}),/neuere lokale/);
 });

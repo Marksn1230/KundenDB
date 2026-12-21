@@ -47,7 +47,7 @@ sudo docker compose -f compose.server.yml exec -T web node --import tsx --input-
 
 Der normale Sicherheitsdienst prüft und aktiviert auch diese Wiederherstellung; sie wird als `server-console-recovery` protokolliert. Danach erneut anmelden und die Liste in der Oberfläche kontrollieren.
 
-Technische Grundlage: [Keycloak Reverse Proxy](https://www.keycloak.org/server/reverseproxy) und [Conditional OTP in der verwendeten Version](https://github.com/keycloak/keycloak/blob/26.8.2/services/src/main/java/org/keycloak/authentication/authenticators/browser/ConditionalOtpFormAuthenticator.java). Die verwendete Version prüft bei der Headerausnahme ausdrücklich die Vertrauenswürdigkeit des Proxys.
+Technische Grundlage: [Keycloak Reverse Proxy](https://www.keycloak.org/server/reverseproxy) und [Conditional OTP in der verwendeten Version](https://github.com/keycloak/keycloak/blob/26.8.4/services/src/main/java/org/keycloak/authentication/authenticators/browser/ConditionalOtpFormAuthenticator.java). Die verwendete Version prüft bei der Headerausnahme ausdrücklich die Vertrauenswürdigkeit des Proxys.
 
 ## Telegram: zwei Berichte pro lokalem Tag
 

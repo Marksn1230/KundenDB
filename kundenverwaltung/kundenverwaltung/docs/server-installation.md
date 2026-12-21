@@ -159,7 +159,7 @@ mkdir -p transfer backups
 chmod 700 transfer backups
 sudo docker run --rm --user "$(id -u):$(id -g)" \
   --mount "type=bind,source=$PWD,target=/work" --workdir /work \
-  node:26.13.1-bookworm-slim \
+  node:26.15.1-bookworm-slim \
   node scripts/setup-server.mjs \
   --domain kunden.example.at \
   --email admin@example.at \

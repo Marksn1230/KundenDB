@@ -1,4 +1,6 @@
-FROM node:26.13.1-alpine3.24
+FROM node:26.15.1-alpine3.24
+# Bump this argument to refresh the Alpine security layer on cached builds.
+ARG SECURITY_REVISION=2026-12-21
 RUN apk upgrade --no-cache && apk add --no-cache postgresql17-client bash \
     && npm install --global npm@12.2.3 --ignore-scripts && npm cache clean --force
 WORKDIR /app

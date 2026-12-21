@@ -1,6 +1,6 @@
 services:
   identity-db:
-    image: kundenraum-postgres:17.12-security.1
+    image: kundenraum-postgres:17.12-security.2
     build:
       context: .
       dockerfile: deploy/Postgres.Dockerfile
@@ -17,7 +17,7 @@ services:
       retries: 20
     restart: unless-stopped
   keycloak:
-    image: kundenraum-keycloak:26.8.2-security.1
+    image: kundenraum-keycloak:26.8.4-security.1
     build:
       context: .
       dockerfile: deploy/Keycloak.Dockerfile

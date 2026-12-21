@@ -4,11 +4,13 @@
 
 [Vollständige Installation auf einem neuen Linux-Server: GitHub, PostgreSQL, HTTPS und erster Login](docs/server-installation.md).
 
-Deutschsprachige Kundenverwaltung mit Next.js 16.4.6, TypeScript, OIDC/Keycloak, gemeinsamen CSV-/XLSX-Importen, Reports und optionalen WhatsApp-/Telegram-Nachrichten. Der vorhandene Stack wurde weiterverwendet. Lokal bleiben bestehende SQLite-Daten erhalten; für den Linux-Server gibt es PostgreSQL und eine kontrollierte Übernahme. Weboberfläche und /api/v1 nutzen dieselben Geschäftsregeln.
+Deutschsprachige Kundenverwaltung mit Next.js 16.5.3, TypeScript, OIDC/Keycloak, gemeinsamen CSV-/XLSX-Importen, Reports und optionalen WhatsApp-/Telegram-Nachrichten. Der vorhandene Stack wurde weiterverwendet. Lokal bleiben bestehende SQLite-Daten erhalten; für den Linux-Server gibt es PostgreSQL und eine kontrollierte Übernahme. Weboberfläche und /api/v1 nutzen dieselben Geschäftsregeln.
+
+[Sicherheitsupdate und Scanergebnisse vom 21. Dezember 2026](docs/SECURITY-UPDATES.md)
 
 ## Lokal unter Windows starten
 
-Node.js 26 und npm erforderlich. Im **inneren Projekt**:
+Node.js ab 26.15.1 aus der 26er-Reihe und npm verwenden. Die Befehle im **inneren Projekt** ausführen.
 
 ```powershell
 cd C:\Users\Maki\Documents\KundenDaten\kundenverwaltung\kundenverwaltung

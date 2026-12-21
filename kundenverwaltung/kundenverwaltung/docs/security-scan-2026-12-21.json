@@ -1,0 +1,290 @@
+{
+  "date": "2026-12-21",
+  "platform": "linux/amd64",
+  "scope": "Local Docker image archives. The baseline uses the four available November test images. No production host was scanned.",
+  "scanner": {
+    "name": "Trivy",
+    "version": "0.77.0",
+    "vulnerabilityDbUpdatedAt": "2026-12-21T19:15:13Z",
+    "javaDbUpdatedAt": "2026-12-21T01:02:40Z",
+    "severityFilter": "all",
+    "ignoreUnfixed": false,
+    "scanners": [
+      "vuln"
+    ],
+    "offlineScan": true
+  },
+  "scans": [
+    {
+      "phase": "before",
+      "findings": 168,
+      "distinctAdvisories": 45,
+      "severity": {
+        "CRITICAL": 1,
+        "HIGH": 74,
+        "MEDIUM": 52,
+        "LOW": 40,
+        "UNKNOWN": 1
+      },
+      "images": [
+        {
+          "component": "app",
+          "tag": "kundenraum:workflows-test",
+          "imageConfigDigest": "sha256:d5a2d654b27bb66df07c6e6dc32ca67ce8472f84fd22da1b693976dfb7df61fa",
+          "builtAt": "2026-11-19T22:11:04.483525703Z",
+          "scannedAt": "2026-12-21T21:43:05.222414103Z",
+          "alpine": "3.24.4",
+          "packagesByType": {
+            "alpine": 28,
+            "node-pkg": 519
+          },
+          "findings": 37,
+          "severity": {
+            "CRITICAL": 1,
+            "HIGH": 16,
+            "MEDIUM": 10,
+            "LOW": 10,
+            "UNKNOWN": 0
+          }
+        },
+        {
+          "component": "keycloak",
+          "tag": "kundenraum-keycloak:26.8.2-security.1",
+          "imageConfigDigest": "sha256:3db0f6dbb8e2738afab786f8d58b97888f3c807c485d6dad63c6ceba662429ad",
+          "builtAt": "2026-11-19T14:57:16.611613335Z",
+          "scannedAt": "2026-12-21T21:43:19.80200017Z",
+          "alpine": "3.24.4",
+          "packagesByType": {
+            "alpine": 24,
+            "jar": 515
+          },
+          "findings": 32,
+          "severity": {
+            "CRITICAL": 0,
+            "HIGH": 13,
+            "MEDIUM": 10,
+            "LOW": 9,
+            "UNKNOWN": 0
+          }
+        },
+        {
+          "component": "postgres",
+          "tag": "kundenraum-postgres:17.12-security.1",
+          "imageConfigDigest": "sha256:bb546915e2f6fd3993ca5e5974b7240ebea34b12a5ff18a9ddacbd3a642d74b4",
+          "builtAt": "2026-11-19T15:01:05.644239831Z",
+          "scannedAt": "2026-12-21T21:43:28.791795474Z",
+          "alpine": "3.24.4",
+          "packagesByType": {
+            "alpine": 45,
+            "gobinary": 4
+          },
+          "findings": 59,
+          "severity": {
+            "CRITICAL": 0,
+            "HIGH": 26,
+            "MEDIUM": 20,
+            "LOW": 12,
+            "UNKNOWN": 1
+          }
+        },
+        {
+          "component": "caddy",
+          "tag": "kundenraum-caddy:2.11.9-security.1",
+          "imageConfigDigest": "sha256:8d14d0809e784c34ed44f2b75413ae96b83a1bdb36fcba80cecb3346c50f6e17",
+          "builtAt": "2026-11-19T14:47:05.913585745Z",
+          "scannedAt": "2026-12-21T21:43:36.526260423Z",
+          "alpine": "3.24.4",
+          "packagesByType": {
+            "alpine": 32,
+            "gobinary": 162
+          },
+          "findings": 40,
+          "severity": {
+            "CRITICAL": 0,
+            "HIGH": 19,
+            "MEDIUM": 12,
+            "LOW": 9,
+            "UNKNOWN": 0
+          }
+        }
+      ]
+    },
+    {
+      "phase": "after",
+      "findings": 0,
+      "distinctAdvisories": 0,
+      "severity": {
+        "CRITICAL": 0,
+        "HIGH": 0,
+        "MEDIUM": 0,
+        "LOW": 0,
+        "UNKNOWN": 0
+      },
+      "images": [
+        {
+          "component": "app",
+          "tag": "kundenraum:security-20261221-app",
+          "imageConfigDigest": "sha256:e52f33d4c0a91a1d59bcb18b603d48720d735f75ce5c521892cd440a8295c750",
+          "builtAt": "2026-12-21T21:50:37.163075698Z",
+          "scannedAt": "2026-12-21T21:53:14.615178879Z",
+          "alpine": "3.24.4",
+          "packagesByType": {
+            "alpine": 28,
+            "node-pkg": 511
+          },
+          "findings": 0,
+          "severity": {
+            "CRITICAL": 0,
+            "HIGH": 0,
+            "MEDIUM": 0,
+            "LOW": 0,
+            "UNKNOWN": 0
+          }
+        },
+        {
+          "component": "keycloak",
+          "tag": "kundenraum:security-20261221-keycloak",
+          "imageConfigDigest": "sha256:8386553ea5cb8eb5d935220cd68dd2a1b9150067516e96b722de6e13ba53b826",
+          "builtAt": "2026-12-21T21:47:23.78934352Z",
+          "scannedAt": "2026-12-21T21:50:40.854226194Z",
+          "alpine": "3.24.4",
+          "packagesByType": {
+            "alpine": 24,
+            "jar": 515
+          },
+          "findings": 0,
+          "severity": {
+            "CRITICAL": 0,
+            "HIGH": 0,
+            "MEDIUM": 0,
+            "LOW": 0,
+            "UNKNOWN": 0
+          }
+        },
+        {
+          "component": "postgres",
+          "tag": "kundenraum:security-20261221-postgres",
+          "imageConfigDigest": "sha256:c127c7a0646bf8365ea93ce518b53101d6b3421a0834bf2d92f48f04dd62e1ad",
+          "builtAt": "2026-12-21T21:47:24.201752841Z",
+          "scannedAt": "2026-12-21T21:48:42.53709498Z",
+          "alpine": "3.25.1",
+          "packagesByType": {
+            "alpine": 45,
+            "gobinary": 4
+          },
+          "findings": 0,
+          "severity": {
+            "CRITICAL": 0,
+            "HIGH": 0,
+            "MEDIUM": 0,
+            "LOW": 0,
+            "UNKNOWN": 0
+          }
+        },
+        {
+          "component": "caddy",
+          "tag": "kundenraum:security-20261221-caddy",
+          "imageConfigDigest": "sha256:c26df27a28e3fe908fc4db8792a3f7477b8b306c4bc6cc0b5d9bbd1f6a25963c",
+          "builtAt": "2026-12-21T21:48:01.52333739Z",
+          "scannedAt": "2026-12-21T21:50:01.871583772Z",
+          "alpine": "3.24.4",
+          "packagesByType": {
+            "alpine": 32,
+            "gobinary": 163
+          },
+          "findings": 0,
+          "severity": {
+            "CRITICAL": 0,
+            "HIGH": 0,
+            "MEDIUM": 0,
+            "LOW": 0,
+            "UNKNOWN": 0
+          }
+        }
+      ]
+    }
+  ],
+  "npm": [
+    {
+      "project": ".",
+      "before": {
+        "info": 0,
+        "low": 0,
+        "moderate": 0,
+        "high": 0,
+        "critical": 0,
+        "total": 0
+      },
+      "after": {
+        "info": 0,
+        "low": 0,
+        "moderate": 0,
+        "high": 0,
+        "critical": 0,
+        "total": 0
+      },
+      "dependencies": {
+        "prod": 10,
+        "dev": 0,
+        "optional": 0,
+        "peer": 0,
+        "peerOptional": 0,
+        "total": 9
+      }
+    },
+    {
+      "project": "kundenverwaltung",
+      "before": {
+        "info": 0,
+        "low": 7,
+        "moderate": 0,
+        "high": 0,
+        "critical": 1,
+        "total": 8
+      },
+      "after": {
+        "info": 0,
+        "low": 0,
+        "moderate": 0,
+        "high": 0,
+        "critical": 0,
+        "total": 0
+      },
+      "dependencies": {
+        "prod": 17,
+        "dev": 384,
+        "optional": 100,
+        "peer": 0,
+        "peerOptional": 0,
+        "total": 450
+      }
+    },
+    {
+      "project": "kundenverwaltung/kundenverwaltung",
+      "before": {
+        "info": 0,
+        "low": 1,
+        "moderate": 0,
+        "high": 2,
+        "critical": 1,
+        "total": 4
+      },
+      "after": {
+        "info": 0,
+        "low": 0,
+        "moderate": 0,
+        "high": 0,
+        "critical": 0,
+        "total": 0
+      },
+      "dependencies": {
+        "prod": 130,
+        "dev": 424,
+        "optional": 128,
+        "peer": 1,
+        "peerOptional": 0,
+        "total": 604
+      }
+    }
+  ]
+}

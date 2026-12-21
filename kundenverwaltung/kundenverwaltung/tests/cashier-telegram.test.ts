@@ -1,4 +1,5 @@
 import {test} from 'node:test';
+import packageInfo from '../package.json' with {type:'json'};
 import assert from 'node:assert/strict';
 import {mkdtempSync} from 'node:fs';
 import {tmpdir} from 'node:os';
@@ -84,7 +85,7 @@ test('Versionsinventar enthält gemessene und konfigurierte Versionen, transitiv
  const inventory=await componentVersions();
  assert.ok(inventory.components.some(c=>c.name==='Node.js'&&c.version===process.versions.node&&c.source==='Gemessen'));
  assert.ok(inventory.components.some(c=>c.name==='SQLite'&&c.source==='Gemessen'));
- assert.ok(inventory.components.some(c=>c.name==='next'&&c.version==='16.4.6'&&c.installed));
+ assert.ok(inventory.components.some(c=>c.name==='next'&&c.version===packageInfo.dependencies.next&&c.installed));
  assert.ok(inventory.components.some(c=>c.name==='com.google.guava:guava'&&c.version==='33.7.2-jre'));
  assert.ok(inventory.components.some(c=>c.group==='Go · Caddy'&&!c.direct));
  assert.equal(JSON.stringify(inventory).includes(token),false);assert.equal(JSON.stringify(inventory).includes(process.cwd()),false);

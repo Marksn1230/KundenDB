@@ -2,7 +2,7 @@
   "name": "kundenraum",
   "services": {
     "db": {
-      "image": "kundenraum-postgres:17.12-security.1",
+      "image": "kundenraum-postgres:17.12-security.2",
       "environment": {
         "POSTGRES_USER": "postgres",
         "POSTGRES_PASSWORD": "${POSTGRES_ADMIN_PASSWORD:?POSTGRES_ADMIN_PASSWORD setzen}",
@@ -30,7 +30,7 @@
       }
     },
     "identity-db": {
-      "image": "kundenraum-postgres:17.12-security.1",
+      "image": "kundenraum-postgres:17.12-security.2",
       "environment": {
         "POSTGRES_USER": "postgres",
         "POSTGRES_PASSWORD": "${KEYCLOAK_DB_ADMIN_PASSWORD:?KEYCLOAK_DB_ADMIN_PASSWORD setzen}",
@@ -54,7 +54,7 @@
       "restart": "unless-stopped"
     },
     "keycloak": {
-      "image": "kundenraum-keycloak:26.8.2-security.1",
+      "image": "kundenraum-keycloak:26.8.4-security.1",
       "command": [
         ". /opt/keycloak/domain-env.sh; export KC_HOSTNAME=\"$$APP_URL/auth\"; exec /opt/keycloak/bin/kc.sh start --import-realm"
       ],
@@ -210,7 +210,7 @@
       "restart": "unless-stopped"
     },
     "caddy": {
-      "image": "kundenraum-caddy:2.11.9-security.1",
+      "image": "kundenraum-caddy:2.11.9-security.2",
       "environment": {
         "APP_DOMAIN": "${APP_DOMAIN:?APP_DOMAIN setzen}",
         "HTTPS_ENABLED": "${HTTPS_ENABLED:-true}",
@@ -325,7 +325,7 @@
       ]
     },
     "restore-db": {
-      "image": "kundenraum-postgres:17.12-security.1",
+      "image": "kundenraum-postgres:17.12-security.2",
       "environment": {
         "POSTGRES_USER": "postgres",
         "POSTGRES_PASSWORD": "${POSTGRES_ADMIN_PASSWORD:?required}",

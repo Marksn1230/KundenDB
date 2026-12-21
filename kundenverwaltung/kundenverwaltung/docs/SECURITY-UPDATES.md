@@ -1,49 +1,33 @@
-# Sicherheitsupdate vom 19. November 2026
+# Sicherheitsupdate vom 21. Dezember 2026
 
-## Aktualisierte Komponenten
+**Trivy meldete in den vier neu gebauten Linux-Images keine bekannten Schwachstellen.** Die Vergleichswerte stammen aus den vier lokal vorhandenen Test-Images vom 19. November. Der Stand einer konkreten Serverinstallation kann abweichen.
 
-| Komponente | Stand |
-|---|---|
-| Node.js | 26.13.1; projektweit als Mindestversion und in .node-version |
-| Next.js / React | 16.4.6 / 19.3.1 in beiden Anwendungsordnern |
-| minimatch in TypeScript-ESLint | Override 11.0.9 in beiden Anwendungsordnern |
-| PostgreSQL und Client | 17.12, bestehende PostgreSQL-17-Datenverzeichnisse bleiben erhalten |
-| PostgreSQL gosu | Herstellerquelle 1.20, festgeschriebene Go-Module; Go 1.27.4 und x/sys 0.50.0 |
-| Keycloak | 26.8.2 mit gezielter Bibliothekskorrektur und Temurin 21.0.13.1+2 |
-| Keycloak-Bibliotheken | Guava 33.7.2-jre, OpenTelemetry API und Context 1.67.0, MariaDB JDBC 3.5.11 |
-| Caddy | 2.11.9, neu gebaut mit Go 1.27.4 und gepatchten Go-Abhängigkeiten |
-| Containerbasis | Alpine 3.24; verfügbare APK-Sicherheitsupdates werden beim Build installiert |
+| Image | Bisherige Paketmeldungen | Davon kritisch / hoch | Nach dem Update |
+|---|---:|---:|---:|
+| Kundenraum für Web, Worker und Hilfsdienste | 37 | 1 / 16 | 0 |
+| Keycloak | 32 | 0 / 13 | 0 |
+| PostgreSQL für alle drei Datenbanken | 59 | 0 / 26 | 0 |
+| Caddy | 40 | 0 / 19 | 0 |
+| **Gesamt** | **168** | **1 / 74** | **0** |
 
-Alle drei npm-Projekte besitzen eine Lockdatei. Die Hauptanwendung bleibt im Verzeichnis kundenverwaltung/kundenverwaltung. Der zusätzliche Ordner kundenverwaltung wird ebenfalls reproduzierbar installiert.
+Die 168 Paketmeldungen betreffen 45 unterschiedliche Sicherheitskennungen. Betroffene Bibliotheken können mehrfach vorkommen. Trivy 0.77.0 prüfte jeweils die fertigen Images für `linux/amd64` mit denselben Datenbanken vom 21. Dezember, allen Schweregraden und einschließlich Befunden ohne verfügbaren Fix. Die [Scanergebnisse](security-scan-2026-12-21.json) enthalten die Image-Kennungen, Zeitpunkte, Paketanzahlen und alle drei npm-Audits. Der [Novemberbericht](security-scan-2026-11-19.json) verwendet den damaligen Stand der Schwachstellendatenbank.
 
-## Reproduzierbare Herstellerkorrekturen
+## Was aktualisiert wurde
 
-Keycloak und Caddy hatten zum Prüfzeitpunkt kein neueres offizielles Release. Deshalb werden die Sicherheitskorrekturen aus öffentlichen Herstellerquellen in eigene lokale Images eingebaut. Es erfolgt keine Veröffentlichung dieser Images in einer Registry.
+- Die Anwendung verwendet [Node.js 26.15.1 LTS](https://nodejs.org/en/blog/release/v26.15.1), Next.js 16.5.3 mit den [Dezemberkorrekturen](https://nextjs.org/blog/december-2026-security-release) und React 19.3.1. Die Lockdateien legen unter anderem `cross-spawn` 7.1.2, `unzipper` 0.12.5 für ExcelJS und `minimatch` 11.0.21 für TypeScript-ESLint fest. Die drei npm-Audits ergaben zusammen 0 Meldungen. Im Build bleibt npm 12.2.3. Das Laufzeit-Image startet direkt über Node.
+- [Keycloak 26.8.4](https://github.com/keycloak/keycloak/releases/tag/26.8.4) liefert Guava 33.7.2-jre und MariaDB JDBC 3.5.11 bereits mit. Für OpenTelemetry API und Context 1.69.1 prüft `scripts/patch-keycloak.mjs` die SHA-256-Werte der Ausgangsdateien und der Downloads aus `deploy/keycloak-security.json`. Die JAR-Dateinamen bleiben für den Quarkus-Klassenpfad erhalten. Das Image verwendet Temurin 21.0.13.1+2.
+- PostgreSQL bleibt bei [17.12](https://www.postgresql.org/docs/17/release-17-12.html). Die drei Dienste nutzen dasselbe aktualisierte Image mit neu gebautem gosu 1.20. Der PostgreSQL-Client im App-Image hat ebenfalls Version 17.12.
+- Caddy 2.11.9 und gosu verwenden [Go 1.27.5](https://go.dev/doc/devel/release#go1.27.5). Caddy bindet `x/net` 0.65.0, [Smallstep Certificates 0.31.0](https://github.com/smallstep/certificates/releases/tag/v0.31.0) und quic-go 0.64.1 ein. Die getesteten neueren quic-go-Versionen ab 0.65 stellen eine von diesem Caddy-Release benötigte Funktion nicht mehr bereit.
+- Die Image-Builds erneuern die Alpine-Pakete. Bei einem neuen Sicherheitslauf mit unverändertem Basis-Image die `SECURITY_REVISION` im jeweiligen Dockerfile erhöhen oder mit `--no-cache` bauen. Geänderte Server-Images für Keycloak, Caddy und PostgreSQL haben jeweils neue Tags.
 
-Keycloak: deploy/keycloak-security.json enthält die erwarteten SHA-256-Werte sowohl der ursprünglichen als auch der aktualisierten JAR-Dateien. scripts/patch-keycloak.mjs prüft sämtliche Downloads, bevor es die erste Bibliothek ersetzt. Unbekannte Ausgangsdateien und falsche Prüfsummen brechen ab. Die bisherigen Dateinamen bleiben wegen der serialisierten Quarkus-Klassenpfade bestehen; die tatsächlichen Maven-Versionen stehen in den aktualisierten JAR-Dateien. Die Java-Laufzeit wird aus einem ebenfalls SHA-256-geprüften Temurin-Archiv bezogen. Das aktuelle Archiv und damit dieser Keycloak-Build sind für die dokumentierte Zielplattform Linux/amd64 vorgesehen.
+ESLint 9.39.5 und TypeScript 6.0.3 entsprechen den unterstützten Versionsbereichen der installierten React-, Import- und Next.js-Plugins. Für einen Wechsel auf ESLint 10 oder TypeScript 7 zuerst deren Kompatibilität prüfen.
 
-Caddy: deploy/caddy/go.mod und go.sum schreiben den vollständigen Modulstand fest. Smallstep certificates ist auf den Hersteller-Commit cddde30af36e238f156bb557bfd1f11a05ffe6f9 festgelegt. Dieser enthält die Umstellung auf die gepatchte go-jose-v4-API und ist noch kein getaggtes Release. Ein bloßes Upgrade von go.step.sm/crypto wäre mit Smallstep 0.30.2 inkompatibel. Die normale öffentliche Let's-Encrypt-Anbindung, lokale Test-CA und Proxyfunktionen bleiben verfügbar. Sobald kompatible Herstellerreleases erscheinen, diese Sonderkorrekturen gegen die Releases austauschen und erneut testen.
+## Installation und Prüfung
 
-PostgreSQL: deploy/gosu/go.mod und go.sum fixieren die gleiche gosu-1.20-Herstellerquelle, die im offiziellen Image verwendet wird. Der Hilfsprozess wird mit der gepatchten Go-Laufzeit und Systembibliothek neu gebaut.
+Auf dem laufenden Server über **Einstellungen → Updates** die Sicherung herunterladen und das Update bestätigen. Die [GUI-Anleitung](GUI-UPDATES.md) beschreibt den Ablauf. Für ältere Installationen gilt die [Anleitung zur ersten Aktualisierung](UPDATE.md). Beim Wechsel bleiben die PostgreSQL-17-Volumes bestehen. Ein Git-Push allein aktualisiert keine laufenden Container.
 
-npm 12.2.3 wird ausschließlich im Build verwendet. Das fertige Anwendungsimage enthält keinen npm-/npx-Paketmanager; Worker und Migration starten direkt über Node und tsx. Dadurch gelangen die beiden noch gemeldeten npm-internen glob-/minimatch-Versionen nicht in die Laufzeit. Die npm-Skripte im lokalen Quellprojekt bleiben benutzbar.
+Für den lokalen Windows-Starter ist Node.js 26.15.1 oder neuer aus der 26er-Reihe vorgesehen. `npm run dev:full` lädt die festgelegte Keycloak-Version und prüft das ZIP-Archiv. Bei einem Wechsel kopiert der Starter die H2-Datenbank nach dem Anhalten des Anmeldedienstes in ein neues Verzeichnis. Die alte Datenbank bleibt erhalten. Der automatische Wechsel bricht bei einer fehlenden Datenbank oder einem Downgrade ab.
 
-## Bestehende Installation aktualisieren
+Beide Next.js-Projekte ließen sich bauen. Typprüfung, Lint der geänderten Skripte und Tests sowie alle 124 Anwendungstests bestanden, einschließlich Backup und Wiederherstellung. Ein zusätzlicher Test startete sieben Dienste im internen Docker-Netz mit leeren Testdatenbanken. Geprüft wurden Migration, Einrichtung der Anmeldung, Synchronisierung der 2FA-Regeln und die HTTPS-Routen für Dienststatus und OIDC. Der Test verwendete ein internes TLS-Zertifikat und eine feste Test-Proxyregel ohne Docker-Socket. Die lokale H2-Übernahme wurde mit Testdateien geprüft.
 
-Den in UPDATE.md beschriebenen Updateprozess mit Datenbank- und Quellstandsicherung verwenden. Schritt 03-build baut jetzt web, keycloak, caddy und db. Alle drei Datenbankdienste verwenden dasselbe neu gebaute PostgreSQL-Image. Keinen Versionswechsel auf PostgreSQL 18 durchführen und keine Volumes löschen.
-
-Für eine Neuinstallation:
-
-~~~sh
-sudo docker compose -f compose.server.yml build --pull web keycloak caddy db
-~~~
-
-Der Git-Push installiert die Images nicht auf einem entfernten Server. Bestehende Container müssen durch den dokumentierten Updateprozess ersetzt werden.
-
-Für Windows mindestens Node.js 26.13.1 verwenden. Der lokale Starter aktualisiert die Keycloak-Bibliotheken bei angehaltenem Identitätsprozess und bevorzugt Temurin 25.0.5.1+2, sobald dessen Windows-Archiv veröffentlicht ist. Unabhängig davon deaktiviert jeder neue Java-Start den betroffenen Base64-Intrinsic mit -XX:-UseBASE64Intrinsics. Eine bereits laufende lokale Java-Instanz übernimmt neue Startparameter erst nach einem Neustart.
-
-## Prüfung
-
-Nachweise und Grenzen des konkreten Prüflaufs stehen am Ende von VERIFICATION.md. Die maschinenlesbare Zusammenfassung der abschließenden Scans steht in security-scan-2026-11-19.json. Ein Scan dokumentiert bekannte veröffentlichte Schwachstellen zum Prüfzeitpunkt und muss regelm??ig wiederholt werden.
-
-Referenzen: [Node-Sicherheitsrelease](https://nodejs.org/en/blog/release/v26.13.1), [PostgreSQL 17.12](https://www.postgresql.org/docs/17/release-17-12.html), [Java4Shell und gepatchte Temurin-Versionen](https://adoptium.net/news/2026/11/temurin-november-2026-cspu-java4shell), [Smallstep-Herstellerkorrektur](https://github.com/smallstep/certificates/commit/cddde30af36e238f156bb557bfd1f11a05ffe6f9).
+Der Scan erfasst bekannte Paketprobleme zum angegebenen Zeitpunkt. Für einen neu gebauten oder produktiv eingesetzten Stand den Scan auf dessen konkreten Images wiederholen.

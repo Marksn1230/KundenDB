@@ -11,5 +11,7 @@ test-results
 .runtime
 .next-dev
 .next-verify
+*.tsbuildinfo
+next-env.d.ts
 backups
 transfer

@@ -1,5 +1,5 @@
 {
-  "keycloakVersion": "26.8.2",
+  "keycloakVersion": "26.8.4",
   "source": "Keycloak distribution Maven metadata and artifact filenames; security overrides applied at display time",
   "components": [
     {
@@ -16,43 +16,43 @@
     },
     {
       "name": "com.fasterxml.jackson.core:jackson-core",
-      "version": "2.21.7"
+      "version": "2.21.8"
     },
     {
       "name": "com.fasterxml.jackson.core:jackson-databind",
-      "version": "2.21.7"
+      "version": "2.21.8"
     },
     {
       "name": "com.fasterxml.jackson.dataformat:jackson-dataformat-cbor",
-      "version": "2.21.7"
+      "version": "2.21.8"
     },
     {
       "name": "com.fasterxml.jackson.dataformat:jackson-dataformat-yaml",
-      "version": "2.21.7"
+      "version": "2.21.8"
     },
     {
       "name": "com.fasterxml.jackson.datatype:jackson-datatype-jdk8",
-      "version": "2.21.7"
+      "version": "2.21.8"
     },
     {
       "name": "com.fasterxml.jackson.datatype:jackson-datatype-jsr310",
-      "version": "2.21.7"
+      "version": "2.21.8"
     },
     {
       "name": "com.fasterxml.jackson.jakarta.rs:jackson-jakarta-rs-base",
-      "version": "2.21.7"
+      "version": "2.21.8"
     },
     {
       "name": "com.fasterxml.jackson.jakarta.rs:jackson-jakarta-rs-yaml-provider",
-      "version": "2.21.7"
+      "version": "2.21.8"
     },
     {
       "name": "com.fasterxml.jackson.module:jackson-module-jakarta-xmlbind-annotations",
-      "version": "2.21.7"
+      "version": "2.21.8"
     },
     {
       "name": "com.fasterxml.jackson.module:jackson-module-parameter-names",
-      "version": "2.21.7"
+      "version": "2.21.8"
     },
     {
       "name": "com.github.ben-manes.caffeine:caffeine",
@@ -88,7 +88,7 @@
     },
     {
       "name": "com.google.guava:guava",
-      "version": "33.6.0-jre"
+      "version": "33.7.2-jre"
     },
     {
       "name": "com.google.protobuf:protobuf-java",
@@ -116,15 +116,15 @@
     },
     {
       "name": "com.h2database:h2",
-      "version": "2.4.240"
+      "version": "2.5.252"
     },
     {
       "name": "com.microsoft.sqlserver:mssql-jdbc",
-      "version": "13.4.0"
+      "version": "13.6.2"
     },
     {
       "name": "com.mysql:mysql-connector-j",
-      "version": "9.7.0"
+      "version": "26.7.0"
     },
     {
       "name": "com.opencsv:opencsv",
@@ -152,7 +152,7 @@
     },
     {
       "name": "commons-codec:commons-codec",
-      "version": "1.22.1"
+      "version": "1.23.0"
     },
     {
       "name": "commons-io:commons-io",
@@ -224,71 +224,71 @@
     },
     {
       "name": "io.netty:netty-buffer",
-      "version": "4.1.139.Final"
+      "version": "4.1.140.Final"
     },
     {
       "name": "io.netty:netty-codec",
-      "version": "4.1.139.Final"
+      "version": "4.1.140.Final"
     },
     {
       "name": "io.netty:netty-codec-dns",
-      "version": "4.1.139.Final"
+      "version": "4.1.140.Final"
     },
     {
       "name": "io.netty:netty-codec-haproxy",
-      "version": "4.1.139.Final"
+      "version": "4.1.140.Final"
     },
     {
       "name": "io.netty:netty-codec-http",
-      "version": "4.1.139.Final"
+      "version": "4.1.140.Final"
     },
     {
       "name": "io.netty:netty-codec-http2",
-      "version": "4.1.139.Final"
+      "version": "4.1.140.Final"
     },
     {
       "name": "io.netty:netty-codec-socks",
-      "version": "4.1.139.Final"
+      "version": "4.1.140.Final"
     },
     {
       "name": "io.netty:netty-common",
-      "version": "4.1.139.Final"
+      "version": "4.1.140.Final"
     },
     {
       "name": "io.netty:netty-handler",
-      "version": "4.1.139.Final"
+      "version": "4.1.140.Final"
     },
     {
       "name": "io.netty:netty-handler-proxy",
-      "version": "4.1.139.Final"
+      "version": "4.1.140.Final"
     },
     {
       "name": "io.netty:netty-resolver",
-      "version": "4.1.139.Final"
+      "version": "4.1.140.Final"
     },
     {
       "name": "io.netty:netty-resolver-dns",
-      "version": "4.1.139.Final"
+      "version": "4.1.140.Final"
     },
     {
       "name": "io.netty:netty-tcnative-classes",
-      "version": "2.0.84.Final"
+      "version": "2.0.85.Final"
     },
     {
       "name": "io.netty:netty-transport",
-      "version": "4.1.139.Final"
+      "version": "4.1.140.Final"
     },
     {
       "name": "io.netty:netty-transport-classes-epoll",
-      "version": "4.1.139.Final"
+      "version": "4.1.140.Final"
     },
     {
       "name": "io.netty:netty-transport-native-epoll",
-      "version": "4.1.139.Final"
+      "version": "4.1.140.Final"
     },
     {
       "name": "io.netty:netty-transport-native-unix-common",
-      "version": "4.1.139.Final"
+      "version": "4.1.140.Final"
     },
     {
       "name": "io.opentelemetry:opentelemetry-api",
@@ -412,123 +412,123 @@
     },
     {
       "name": "io.quarkus:quarkus-agroal",
-      "version": "3.40.1.1"
+      "version": "3.40.2"
     },
     {
       "name": "io.quarkus:quarkus-agroal-deployment",
-      "version": "3.40.1.1"
+      "version": "3.40.2"
     },
     {
       "name": "io.quarkus:quarkus-agroal-spi",
-      "version": "3.40.1.1"
+      "version": "3.40.2"
     },
     {
       "name": "io.quarkus:quarkus-arc",
-      "version": "3.40.1.1"
+      "version": "3.40.2"
     },
     {
       "name": "io.quarkus:quarkus-arc-deployment",
-      "version": "3.40.1.1"
+      "version": "3.40.2"
     },
     {
       "name": "io.quarkus:quarkus-arc-test-supplement",
-      "version": "3.40.1.1"
+      "version": "3.40.2"
     },
     {
       "name": "io.quarkus:quarkus-arc-test-supplement-decorator",
-      "version": "3.40.1.1"
+      "version": "3.40.2"
     },
     {
       "name": "io.quarkus:quarkus-assistant-deployment-spi",
-      "version": "3.40.1.1"
+      "version": "3.40.2"
     },
     {
       "name": "io.quarkus:quarkus-assistant-dev",
-      "version": "3.40.1.1"
+      "version": "3.40.2"
     },
     {
       "name": "io.quarkus:quarkus-avro-spi",
-      "version": "3.40.1.1"
+      "version": "3.40.2"
     },
     {
       "name": "io.quarkus:quarkus-bootstrap-app-model",
-      "version": "3.40.1.1"
+      "version": "3.40.2"
     },
     {
       "name": "io.quarkus:quarkus-bootstrap-core",
-      "version": "3.40.1.1"
+      "version": "3.40.2"
     },
     {
       "name": "io.quarkus:quarkus-bootstrap-json",
-      "version": "3.40.1.1"
+      "version": "3.40.2"
     },
     {
       "name": "io.quarkus:quarkus-bootstrap-runner",
-      "version": "3.40.1.1"
+      "version": "3.40.2"
     },
     {
       "name": "io.quarkus:quarkus-builder",
-      "version": "3.40.1.1"
+      "version": "3.40.2"
     },
     {
       "name": "io.quarkus:quarkus-caffeine",
-      "version": "3.40.1.1"
+      "version": "3.40.2"
     },
     {
       "name": "io.quarkus:quarkus-caffeine-deployment",
-      "version": "3.40.1.1"
+      "version": "3.40.2"
     },
     {
       "name": "io.quarkus:quarkus-class-change-agent",
-      "version": "3.40.1.1"
+      "version": "3.40.2"
     },
     {
       "name": "io.quarkus:quarkus-classloader-commons",
-      "version": "3.40.1.1"
+      "version": "3.40.2"
     },
     {
       "name": "io.quarkus:quarkus-core",
-      "version": "3.40.1.1"
+      "version": "3.40.2"
     },
     {
       "name": "io.quarkus:quarkus-core-deployment",
-      "version": "3.40.1.1"
+      "version": "3.40.2"
     },
     {
       "name": "io.quarkus:quarkus-credentials",
-      "version": "3.40.1.1"
+      "version": "3.40.2"
     },
     {
       "name": "io.quarkus:quarkus-credentials-deployment",
-      "version": "3.40.1.1"
+      "version": "3.40.2"
     },
     {
       "name": "io.quarkus:quarkus-datasource",
-      "version": "3.40.1.1"
+      "version": "3.40.2"
     },
     {
       "name": "io.quarkus:quarkus-datasource-common",
-      "version": "3.40.1.1"
+      "version": "3.40.2"
     },
     {
       "name": "io.quarkus:quarkus-datasource-deployment",
-      "version": "3.40.1.1"
+      "version": "3.40.2"
     },
     {
       "name": "io.quarkus:quarkus-datasource-deployment-spi",
-      "version": "3.40.1.1"
+      "version": "3.40.2"
     },
     {
       "name": "io.quarkus:quarkus-development-mode-spi",
-      "version": "3.40.1.1"
+      "version": "3.40.2"
     },
     {
       "name": "io.quarkus:quarkus-devservices",
-      "version": "3.40.1.1"
+      "version": "3.40.2"
     },
     {
       "name": "io.quarkus:quarkus-devui-deployment-spi",
-      "version": "3.40.1.1"
+      "version": "3.40.2"
     },
     {
       "name": "io.quarkus:quarkus-fs-util",
@@ -536,387 +536,387 @@
     },
     {
       "name": "io.quarkus:quarkus-grpc-common",
-      "version": "3.40.1.1"
+      "version": "3.40.2"
     },
     {
       "name": "io.quarkus:quarkus-grpc-common-deployment",
-      "version": "3.40.1.1"
+      "version": "3.40.2"
     },
     {
       "name": "io.quarkus:quarkus-hibernate-orm",
-      "version": "3.40.1.1"
+      "version": "3.40.2"
     },
     {
       "name": "io.quarkus:quarkus-hibernate-orm-deployment",
-      "version": "3.40.1.1"
+      "version": "3.40.2"
     },
     {
       "name": "io.quarkus:quarkus-hibernate-orm-deployment-spi",
-      "version": "3.40.1.1"
+      "version": "3.40.2"
     },
     {
       "name": "io.quarkus:quarkus-hibernate-validator",
-      "version": "3.40.1.1"
+      "version": "3.40.2"
     },
     {
       "name": "io.quarkus:quarkus-hibernate-validator-deployment",
-      "version": "3.40.1.1"
+      "version": "3.40.2"
     },
     {
       "name": "io.quarkus:quarkus-hibernate-validator-spi",
-      "version": "3.40.1.1"
+      "version": "3.40.2"
     },
     {
       "name": "io.quarkus:quarkus-jackson",
-      "version": "3.40.1.1"
+      "version": "3.40.2"
     },
     {
       "name": "io.quarkus:quarkus-jackson-deployment",
-      "version": "3.40.1.1"
+      "version": "3.40.2"
     },
     {
       "name": "io.quarkus:quarkus-jackson-spi",
-      "version": "3.40.1.1"
+      "version": "3.40.2"
     },
     {
       "name": "io.quarkus:quarkus-jaxrs-spi-deployment",
-      "version": "3.40.1.1"
+      "version": "3.40.2"
     },
     {
       "name": "io.quarkus:quarkus-jdbc-h2",
-      "version": "3.40.1.1"
+      "version": "3.40.2"
     },
     {
       "name": "io.quarkus:quarkus-jdbc-h2-deployment",
-      "version": "3.40.1.1"
+      "version": "3.40.2"
     },
     {
       "name": "io.quarkus:quarkus-jdbc-mariadb",
-      "version": "3.40.1.1"
+      "version": "3.40.2"
     },
     {
       "name": "io.quarkus:quarkus-jdbc-mariadb-deployment",
-      "version": "3.40.1.1"
+      "version": "3.40.2"
     },
     {
       "name": "io.quarkus:quarkus-jdbc-mssql",
-      "version": "3.40.1.1"
+      "version": "3.40.2"
     },
     {
       "name": "io.quarkus:quarkus-jdbc-mssql-deployment",
-      "version": "3.40.1.1"
+      "version": "3.40.2"
     },
     {
       "name": "io.quarkus:quarkus-jdbc-mysql",
-      "version": "3.40.1.1"
+      "version": "3.40.2"
     },
     {
       "name": "io.quarkus:quarkus-jdbc-mysql-deployment",
-      "version": "3.40.1.1"
+      "version": "3.40.2"
     },
     {
       "name": "io.quarkus:quarkus-jdbc-oracle",
-      "version": "3.40.1.1"
+      "version": "3.40.2"
     },
     {
       "name": "io.quarkus:quarkus-jdbc-oracle-deployment",
-      "version": "3.40.1.1"
+      "version": "3.40.2"
     },
     {
       "name": "io.quarkus:quarkus-jdbc-postgresql",
-      "version": "3.40.1.1"
+      "version": "3.40.2"
     },
     {
       "name": "io.quarkus:quarkus-jdbc-postgresql-deployment",
-      "version": "3.40.1.1"
+      "version": "3.40.2"
     },
     {
       "name": "io.quarkus:quarkus-jsonp",
-      "version": "3.40.1.1"
+      "version": "3.40.2"
     },
     {
       "name": "io.quarkus:quarkus-jsonp-deployment",
-      "version": "3.40.1.1"
+      "version": "3.40.2"
     },
     {
       "name": "io.quarkus:quarkus-kubernetes-service-binding-spi",
-      "version": "3.40.1.1"
+      "version": "3.40.2"
     },
     {
       "name": "io.quarkus:quarkus-kubernetes-spi",
-      "version": "3.40.1.1"
+      "version": "3.40.2"
     },
     {
       "name": "io.quarkus:quarkus-logging-json",
-      "version": "3.40.1.1"
+      "version": "3.40.2"
     },
     {
       "name": "io.quarkus:quarkus-logging-json-deployment",
-      "version": "3.40.1.1"
+      "version": "3.40.2"
     },
     {
       "name": "io.quarkus:quarkus-micrometer",
-      "version": "3.40.1.1"
+      "version": "3.40.2"
     },
     {
       "name": "io.quarkus:quarkus-micrometer-deployment",
-      "version": "3.40.1.1"
+      "version": "3.40.2"
     },
     {
       "name": "io.quarkus:quarkus-micrometer-opentelemetry",
-      "version": "3.40.1.1"
+      "version": "3.40.2"
     },
     {
       "name": "io.quarkus:quarkus-micrometer-opentelemetry-deployment",
-      "version": "3.40.1.1"
+      "version": "3.40.2"
     },
     {
       "name": "io.quarkus:quarkus-micrometer-registry-prometheus",
-      "version": "3.40.1.1"
+      "version": "3.40.2"
     },
     {
       "name": "io.quarkus:quarkus-micrometer-registry-prometheus-deployment",
-      "version": "3.40.1.1"
+      "version": "3.40.2"
     },
     {
       "name": "io.quarkus:quarkus-mutiny",
-      "version": "3.40.1.1"
+      "version": "3.40.2"
     },
     {
       "name": "io.quarkus:quarkus-mutiny-deployment",
-      "version": "3.40.1.1"
+      "version": "3.40.2"
     },
     {
       "name": "io.quarkus:quarkus-narayana-jta",
-      "version": "3.40.1.1"
+      "version": "3.40.2"
     },
     {
       "name": "io.quarkus:quarkus-narayana-jta-deployment",
-      "version": "3.40.1.1"
+      "version": "3.40.2"
     },
     {
       "name": "io.quarkus:quarkus-netty",
-      "version": "3.40.1.1"
+      "version": "3.40.2"
     },
     {
       "name": "io.quarkus:quarkus-netty-deployment",
-      "version": "3.40.1.1"
+      "version": "3.40.2"
     },
     {
       "name": "io.quarkus:quarkus-opentelemetry",
-      "version": "3.40.1.1"
+      "version": "3.40.2"
     },
     {
       "name": "io.quarkus:quarkus-opentelemetry-deployment",
-      "version": "3.40.1.1"
+      "version": "3.40.2"
     },
     {
       "name": "io.quarkus:quarkus-panache-common",
-      "version": "3.40.1.1"
+      "version": "3.40.2"
     },
     {
       "name": "io.quarkus:quarkus-panache-common-deployment",
-      "version": "3.40.1.1"
+      "version": "3.40.2"
     },
     {
       "name": "io.quarkus:quarkus-panache-hibernate-common",
-      "version": "3.40.1.1"
+      "version": "3.40.2"
     },
     {
       "name": "io.quarkus:quarkus-panache-hibernate-common-deployment",
-      "version": "3.40.1.1"
+      "version": "3.40.2"
     },
     {
       "name": "io.quarkus:quarkus-reactive-datasource-spi",
-      "version": "3.40.1.1"
+      "version": "3.40.2"
     },
     {
       "name": "io.quarkus:quarkus-rest",
-      "version": "3.40.1.1"
+      "version": "3.40.2"
     },
     {
       "name": "io.quarkus:quarkus-rest-common",
-      "version": "3.40.1.1"
+      "version": "3.40.2"
     },
     {
       "name": "io.quarkus:quarkus-rest-common-deployment",
-      "version": "3.40.1.1"
+      "version": "3.40.2"
     },
     {
       "name": "io.quarkus:quarkus-rest-deployment",
-      "version": "3.40.1.1"
+      "version": "3.40.2"
     },
     {
       "name": "io.quarkus:quarkus-rest-jackson",
-      "version": "3.40.1.1"
+      "version": "3.40.2"
     },
     {
       "name": "io.quarkus:quarkus-rest-jackson-common",
-      "version": "3.40.1.1"
+      "version": "3.40.2"
     },
     {
       "name": "io.quarkus:quarkus-rest-jackson-common-deployment",
-      "version": "3.40.1.1"
+      "version": "3.40.2"
     },
     {
       "name": "io.quarkus:quarkus-rest-jackson-deployment",
-      "version": "3.40.1.1"
+      "version": "3.40.2"
     },
     {
       "name": "io.quarkus:quarkus-rest-server-spi-deployment",
-      "version": "3.40.1.1"
+      "version": "3.40.2"
     },
     {
       "name": "io.quarkus:quarkus-rest-spi-deployment",
-      "version": "3.40.1.1"
+      "version": "3.40.2"
     },
     {
       "name": "io.quarkus:quarkus-resteasy-common-spi",
-      "version": "3.40.1.1"
+      "version": "3.40.2"
     },
     {
       "name": "io.quarkus:quarkus-resteasy-server-common-spi",
-      "version": "3.40.1.1"
+      "version": "3.40.2"
     },
     {
       "name": "io.quarkus:quarkus-security-runtime-spi",
-      "version": "3.40.1.1"
+      "version": "3.40.2"
     },
     {
       "name": "io.quarkus:quarkus-security-spi",
-      "version": "3.40.1.1"
+      "version": "3.40.2"
     },
     {
       "name": "io.quarkus:quarkus-smallrye-context-propagation",
-      "version": "3.40.1.1"
+      "version": "3.40.2"
     },
     {
       "name": "io.quarkus:quarkus-smallrye-context-propagation-deployment",
-      "version": "3.40.1.1"
+      "version": "3.40.2"
     },
     {
       "name": "io.quarkus:quarkus-smallrye-context-propagation-spi",
-      "version": "3.40.1.1"
+      "version": "3.40.2"
     },
     {
       "name": "io.quarkus:quarkus-smallrye-health",
-      "version": "3.40.1.1"
+      "version": "3.40.2"
     },
     {
       "name": "io.quarkus:quarkus-smallrye-health-deployment",
-      "version": "3.40.1.1"
+      "version": "3.40.2"
     },
     {
       "name": "io.quarkus:quarkus-smallrye-health-dev",
-      "version": "3.40.1.1"
+      "version": "3.40.2"
     },
     {
       "name": "io.quarkus:quarkus-smallrye-health-spi",
-      "version": "3.40.1.1"
+      "version": "3.40.2"
     },
     {
       "name": "io.quarkus:quarkus-smallrye-openapi",
-      "version": "3.40.1.1"
+      "version": "3.40.2"
     },
     {
       "name": "io.quarkus:quarkus-smallrye-openapi-common-deployment",
-      "version": "3.40.1.1"
+      "version": "3.40.2"
     },
     {
       "name": "io.quarkus:quarkus-smallrye-openapi-deployment",
-      "version": "3.40.1.1"
+      "version": "3.40.2"
     },
     {
       "name": "io.quarkus:quarkus-smallrye-openapi-dev",
-      "version": "3.40.1.1"
+      "version": "3.40.2"
     },
     {
       "name": "io.quarkus:quarkus-smallrye-openapi-spi",
-      "version": "3.40.1.1"
+      "version": "3.40.2"
     },
     {
       "name": "io.quarkus:quarkus-swagger-ui",
-      "version": "3.40.1.1"
+      "version": "3.40.2"
     },
     {
       "name": "io.quarkus:quarkus-swagger-ui-deployment",
-      "version": "3.40.1.1"
+      "version": "3.40.2"
     },
     {
       "name": "io.quarkus:quarkus-tls-registry",
-      "version": "3.40.1.1"
+      "version": "3.40.2"
     },
     {
       "name": "io.quarkus:quarkus-tls-registry-deployment",
-      "version": "3.40.1.1"
+      "version": "3.40.2"
     },
     {
       "name": "io.quarkus:quarkus-tls-registry-deployment-spi",
-      "version": "3.40.1.1"
+      "version": "3.40.2"
     },
     {
       "name": "io.quarkus:quarkus-tls-registry-spi",
-      "version": "3.40.1.1"
+      "version": "3.40.2"
     },
     {
       "name": "io.quarkus:quarkus-transaction-annotations",
-      "version": "3.40.1.1"
+      "version": "3.40.2"
     },
     {
       "name": "io.quarkus:quarkus-undertow-spi",
-      "version": "3.40.1.1"
+      "version": "3.40.2"
     },
     {
       "name": "io.quarkus:quarkus-value-registry",
-      "version": "3.40.1.1"
+      "version": "3.40.2"
     },
     {
       "name": "io.quarkus:quarkus-vertx",
-      "version": "3.40.1.1"
+      "version": "3.40.2"
     },
     {
       "name": "io.quarkus:quarkus-vertx-deployment",
-      "version": "3.40.1.1"
+      "version": "3.40.2"
     },
     {
       "name": "io.quarkus:quarkus-vertx-deployment-spi",
-      "version": "3.40.1.1"
+      "version": "3.40.2"
     },
     {
       "name": "io.quarkus:quarkus-vertx-http",
-      "version": "3.40.1.1"
+      "version": "3.40.2"
     },
     {
       "name": "io.quarkus:quarkus-vertx-http-deployment",
-      "version": "3.40.1.1"
+      "version": "3.40.2"
     },
     {
       "name": "io.quarkus:quarkus-vertx-http-deployment-spi",
-      "version": "3.40.1.1"
+      "version": "3.40.2"
     },
     {
       "name": "io.quarkus:quarkus-vertx-latebound-mdc-provider",
-      "version": "3.40.1.1"
+      "version": "3.40.2"
     },
     {
       "name": "io.quarkus:quarkus-virtual-threads",
-      "version": "3.40.1.1"
+      "version": "3.40.2"
     },
     {
       "name": "io.quarkus:quarkus-virtual-threads-deployment",
-      "version": "3.40.1.1"
+      "version": "3.40.2"
     },
     {
       "name": "io.quarkus:quarkus-websockets-next-spi",
-      "version": "3.40.1.1"
+      "version": "3.40.2"
     },
     {
       "name": "io.quarkus.arc:arc",
-      "version": "3.40.1.1"
+      "version": "3.40.2"
     },
     {
       "name": "io.quarkus.arc:arc-processor",
-      "version": "3.40.1.1"
+      "version": "3.40.2"
     },
     {
       "name": "io.quarkus.gizmo:gizmo",
@@ -940,31 +940,31 @@
     },
     {
       "name": "io.quarkus.resteasy.reactive:resteasy-reactive",
-      "version": "3.40.1.1"
+      "version": "3.40.2"
     },
     {
       "name": "io.quarkus.resteasy.reactive:resteasy-reactive-common",
-      "version": "3.40.1.1"
+      "version": "3.40.2"
     },
     {
       "name": "io.quarkus.resteasy.reactive:resteasy-reactive-common-processor",
-      "version": "3.40.1.1"
+      "version": "3.40.2"
     },
     {
       "name": "io.quarkus.resteasy.reactive:resteasy-reactive-common-types",
-      "version": "3.40.1.1"
+      "version": "3.40.2"
     },
     {
       "name": "io.quarkus.resteasy.reactive:resteasy-reactive-jackson",
-      "version": "3.40.1.1"
+      "version": "3.40.2"
     },
     {
       "name": "io.quarkus.resteasy.reactive:resteasy-reactive-processor",
-      "version": "3.40.1.1"
+      "version": "3.40.2"
     },
     {
       "name": "io.quarkus.resteasy.reactive:resteasy-reactive-vertx",
-      "version": "3.40.1.1"
+      "version": "3.40.2"
     },
     {
       "name": "io.quarkus.security:quarkus-security",
@@ -972,7 +972,7 @@
     },
     {
       "name": "io.quarkus.vertx.utils:quarkus-vertx-utils",
-      "version": "3.40.1.1"
+      "version": "3.40.2"
     },
     {
       "name": "io.reactivex.rxjava3:rxjava",
@@ -1008,7 +1008,7 @@
     },
     {
       "name": "io.smallrye:smallrye-fault-tolerance-vertx",
-      "version": "6.11.4"
+      "version": "6.11.5"
     },
     {
       "name": "io.smallrye:smallrye-health",
@@ -1184,51 +1184,51 @@
     },
     {
       "name": "io.vertx:vertx-auth-common",
-      "version": "4.5.35"
+      "version": "4.5.36"
     },
     {
       "name": "io.vertx:vertx-bridge-common",
-      "version": "4.5.35"
+      "version": "4.5.36"
     },
     {
       "name": "io.vertx:vertx-codegen",
-      "version": "4.5.35"
+      "version": "4.5.36"
     },
     {
       "name": "io.vertx:vertx-core",
-      "version": "4.5.35"
+      "version": "4.5.36"
     },
     {
       "name": "io.vertx:vertx-grpc",
-      "version": "4.5.35"
+      "version": "4.5.36"
     },
     {
       "name": "io.vertx:vertx-grpc-client",
-      "version": "4.5.35"
+      "version": "4.5.36"
     },
     {
       "name": "io.vertx:vertx-grpc-common",
-      "version": "4.5.35"
+      "version": "4.5.36"
     },
     {
       "name": "io.vertx:vertx-grpc-server",
-      "version": "4.5.35"
+      "version": "4.5.36"
     },
     {
       "name": "io.vertx:vertx-uri-template",
-      "version": "4.5.35"
+      "version": "4.5.36"
     },
     {
       "name": "io.vertx:vertx-web",
-      "version": "4.5.35"
+      "version": "4.5.36"
     },
     {
       "name": "io.vertx:vertx-web-client",
-      "version": "4.5.35"
+      "version": "4.5.36"
     },
     {
       "name": "io.vertx:vertx-web-common",
-      "version": "4.5.35"
+      "version": "4.5.36"
     },
     {
       "name": "jakarta.activation:jakarta.activation-api",
@@ -1304,11 +1304,11 @@
     },
     {
       "name": "net.bytebuddy:byte-buddy",
-      "version": "1.18.8"
+      "version": "1.18.14"
     },
     {
       "name": "net.bytebuddy:byte-buddy-agent",
-      "version": "1.18.8"
+      "version": "1.18.14"
     },
     {
       "name": "net.java.dev.jna:jna",
@@ -1468,19 +1468,19 @@
     },
     {
       "name": "org.hibernate.orm:hibernate-community-dialects",
-      "version": "7.4.9.Final"
+      "version": "7.4.17.Final"
     },
     {
       "name": "org.hibernate.orm:hibernate-core",
-      "version": "7.4.9.Final"
+      "version": "7.4.17.Final"
     },
     {
       "name": "org.hibernate.orm:hibernate-graalvm",
-      "version": "7.4.9.Final"
+      "version": "7.4.17.Final"
     },
     {
       "name": "org.hibernate.orm:hibernate-jcache",
-      "version": "7.4.9.Final"
+      "version": "7.4.17.Final"
     },
     {
       "name": "org.hibernate.validator:hibernate-validator",
@@ -1600,151 +1600,151 @@
     },
     {
       "name": "org.keycloak:keycloak-account-ui",
-      "version": "26.8.2"
+      "version": "26.8.4"
     },
     {
       "name": "org.keycloak:keycloak-admin-ui",
-      "version": "26.8.2"
+      "version": "26.8.4"
     },
     {
       "name": "org.keycloak:keycloak-admin-v2-api",
-      "version": "26.8.2"
+      "version": "26.8.4"
     },
     {
       "name": "org.keycloak:keycloak-admin-v2-services",
-      "version": "26.8.2"
+      "version": "26.8.4"
     },
     {
       "name": "org.keycloak:keycloak-authz-policy-common",
-      "version": "26.8.2"
+      "version": "26.8.4"
     },
     {
       "name": "org.keycloak:keycloak-authzen-services",
-      "version": "26.8.2"
+      "version": "26.8.4"
     },
     {
       "name": "org.keycloak:keycloak-common",
-      "version": "26.8.2"
+      "version": "26.8.4"
     },
     {
       "name": "org.keycloak:keycloak-config-api",
-      "version": "26.8.2"
+      "version": "26.8.4"
     },
     {
       "name": "org.keycloak:keycloak-core",
-      "version": "26.8.2"
+      "version": "26.8.4"
     },
     {
       "name": "org.keycloak:keycloak-crypto-default",
-      "version": "26.8.2"
+      "version": "26.8.4"
     },
     {
       "name": "org.keycloak:keycloak-crypto-fips1402",
-      "version": "26.8.2"
+      "version": "26.8.4"
     },
     {
       "name": "org.keycloak:keycloak-ipatuura-federation",
-      "version": "26.8.2"
+      "version": "26.8.4"
     },
     {
       "name": "org.keycloak:keycloak-kerberos-federation",
-      "version": "26.8.2"
+      "version": "26.8.4"
     },
     {
       "name": "org.keycloak:keycloak-ldap-federation",
-      "version": "26.8.2"
+      "version": "26.8.4"
     },
     {
       "name": "org.keycloak:keycloak-model-infinispan",
-      "version": "26.8.2"
+      "version": "26.8.4"
     },
     {
       "name": "org.keycloak:keycloak-model-jpa",
-      "version": "26.8.2"
+      "version": "26.8.4"
     },
     {
       "name": "org.keycloak:keycloak-model-storage",
-      "version": "26.8.2"
+      "version": "26.8.4"
     },
     {
       "name": "org.keycloak:keycloak-model-storage-private",
-      "version": "26.8.2"
+      "version": "26.8.4"
     },
     {
       "name": "org.keycloak:keycloak-model-storage-services",
-      "version": "26.8.2"
+      "version": "26.8.4"
     },
     {
       "name": "org.keycloak:keycloak-quarkus-server",
-      "version": "26.8.2"
+      "version": "26.8.4"
     },
     {
       "name": "org.keycloak:keycloak-quarkus-server-app",
-      "version": "26.8.2"
+      "version": "26.8.4"
     },
     {
       "name": "org.keycloak:keycloak-quarkus-server-deployment",
-      "version": "26.8.2"
+      "version": "26.8.4"
     },
     {
       "name": "org.keycloak:keycloak-rest-admin-ui-ext",
-      "version": "26.8.2"
+      "version": "26.8.4"
     },
     {
       "name": "org.keycloak:keycloak-saml-core",
-      "version": "26.8.2"
+      "version": "26.8.4"
     },
     {
       "name": "org.keycloak:keycloak-saml-core-public",
-      "version": "26.8.2"
+      "version": "26.8.4"
     },
     {
       "name": "org.keycloak:keycloak-scim-core",
-      "version": "26.8.2"
+      "version": "26.8.4"
     },
     {
       "name": "org.keycloak:keycloak-scim-model",
-      "version": "26.8.2"
+      "version": "26.8.4"
     },
     {
       "name": "org.keycloak:keycloak-scim-services",
-      "version": "26.8.2"
+      "version": "26.8.4"
     },
     {
       "name": "org.keycloak:keycloak-server-spi",
-      "version": "26.8.2"
+      "version": "26.8.4"
     },
     {
       "name": "org.keycloak:keycloak-server-spi-private",
-      "version": "26.8.2"
+      "version": "26.8.4"
     },
     {
       "name": "org.keycloak:keycloak-services",
-      "version": "26.8.2"
+      "version": "26.8.4"
     },
     {
       "name": "org.keycloak:keycloak-ssf-core",
-      "version": "26.8.2"
+      "version": "26.8.4"
     },
     {
       "name": "org.keycloak:keycloak-ssf-services",
-      "version": "26.8.2"
+      "version": "26.8.4"
     },
     {
       "name": "org.keycloak:keycloak-ssf-transmitter",
-      "version": "26.8.2"
+      "version": "26.8.4"
     },
     {
       "name": "org.keycloak:keycloak-sssd-federation",
-      "version": "26.8.2"
+      "version": "26.8.4"
     },
     {
       "name": "org.keycloak:keycloak-themes",
-      "version": "26.8.2"
+      "version": "26.8.4"
     },
     {
       "name": "org.keycloak:keycloak-themes-vendor",
-      "version": "26.8.2"
+      "version": "26.8.4"
     },
     {
       "name": "org.latencyutils:LatencyUtils",
@@ -1760,7 +1760,7 @@
     },
     {
       "name": "org.mariadb.jdbc:mariadb-java-client",
-      "version": "3.5.10"
+      "version": "3.5.11"
     },
     {
       "name": "org.openjdk.nashorn:nashorn-core",
@@ -1788,27 +1788,27 @@
     },
     {
       "name": "org.ow2.asm:asm",
-      "version": "9.10.1"
+      "version": "9.11.1"
     },
     {
       "name": "org.ow2.asm:asm-analysis",
-      "version": "9.10.1"
+      "version": "9.11.1"
     },
     {
       "name": "org.ow2.asm:asm-commons",
-      "version": "9.10.1"
+      "version": "9.11.1"
     },
     {
       "name": "org.ow2.asm:asm-tree",
-      "version": "9.10.1"
+      "version": "9.11.1"
     },
     {
       "name": "org.ow2.asm:asm-util",
-      "version": "9.10.1"
+      "version": "9.11.1"
     },
     {
       "name": "org.postgresql:postgresql",
-      "version": "42.7.13"
+      "version": "42.7.14"
     },
     {
       "name": "org.reactivestreams:reactive-streams",
@@ -1832,119 +1832,119 @@
     },
     {
       "name": "org.wildfly.security:wildfly-elytron-asn1",
-      "version": "2.9.2.SP1"
+      "version": "2.9.4.Final"
     },
     {
       "name": "org.wildfly.security:wildfly-elytron-auth",
-      "version": "2.9.2.SP1"
+      "version": "2.9.4.Final"
     },
     {
       "name": "org.wildfly.security:wildfly-elytron-auth-server",
-      "version": "2.9.2.SP1"
+      "version": "2.9.4.Final"
     },
     {
       "name": "org.wildfly.security:wildfly-elytron-base",
-      "version": "2.9.2.SP1"
+      "version": "2.9.4.Final"
     },
     {
       "name": "org.wildfly.security:wildfly-elytron-credential",
-      "version": "2.9.2.SP1"
+      "version": "2.9.4.Final"
     },
     {
       "name": "org.wildfly.security:wildfly-elytron-http",
-      "version": "2.9.2.SP1"
+      "version": "2.9.4.Final"
     },
     {
       "name": "org.wildfly.security:wildfly-elytron-keystore",
-      "version": "2.9.2.SP1"
+      "version": "2.9.4.Final"
     },
     {
       "name": "org.wildfly.security:wildfly-elytron-mechanism",
-      "version": "2.9.2.SP1"
+      "version": "2.9.4.Final"
     },
     {
       "name": "org.wildfly.security:wildfly-elytron-mechanism-digest",
-      "version": "2.9.2.SP1"
+      "version": "2.9.4.Final"
     },
     {
       "name": "org.wildfly.security:wildfly-elytron-mechanism-gssapi",
-      "version": "2.9.2.SP1"
+      "version": "2.9.4.Final"
     },
     {
       "name": "org.wildfly.security:wildfly-elytron-mechanism-oauth2",
-      "version": "2.9.2.SP1"
+      "version": "2.9.4.Final"
     },
     {
       "name": "org.wildfly.security:wildfly-elytron-mechanism-scram",
-      "version": "2.9.2.SP1"
+      "version": "2.9.4.Final"
     },
     {
       "name": "org.wildfly.security:wildfly-elytron-password-impl",
-      "version": "2.9.2.SP1"
+      "version": "2.9.4.Final"
     },
     {
       "name": "org.wildfly.security:wildfly-elytron-permission",
-      "version": "2.9.2.SP1"
+      "version": "2.9.4.Final"
     },
     {
       "name": "org.wildfly.security:wildfly-elytron-provider-util",
-      "version": "2.9.2.SP1"
+      "version": "2.9.4.Final"
     },
     {
       "name": "org.wildfly.security:wildfly-elytron-sasl",
-      "version": "2.9.2.SP1"
+      "version": "2.9.4.Final"
     },
     {
       "name": "org.wildfly.security:wildfly-elytron-sasl-digest",
-      "version": "2.9.2.SP1"
+      "version": "2.9.4.Final"
     },
     {
       "name": "org.wildfly.security:wildfly-elytron-sasl-external",
-      "version": "2.9.2.SP1"
+      "version": "2.9.4.Final"
     },
     {
       "name": "org.wildfly.security:wildfly-elytron-sasl-gs2",
-      "version": "2.9.2.SP1"
+      "version": "2.9.4.Final"
     },
     {
       "name": "org.wildfly.security:wildfly-elytron-sasl-gssapi",
-      "version": "2.9.2.SP1"
+      "version": "2.9.4.Final"
     },
     {
       "name": "org.wildfly.security:wildfly-elytron-sasl-oauth2",
-      "version": "2.9.2.SP1"
+      "version": "2.9.4.Final"
     },
     {
       "name": "org.wildfly.security:wildfly-elytron-sasl-plain",
-      "version": "2.9.2.SP1"
+      "version": "2.9.4.Final"
     },
     {
       "name": "org.wildfly.security:wildfly-elytron-sasl-scram",
-      "version": "2.9.2.SP1"
+      "version": "2.9.4.Final"
     },
     {
       "name": "org.wildfly.security:wildfly-elytron-security-manager-action",
-      "version": "2.9.2.SP1"
+      "version": "2.9.4.Final"
     },
     {
       "name": "org.wildfly.security:wildfly-elytron-ssl",
-      "version": "2.9.2.SP1"
+      "version": "2.9.4.Final"
     },
     {
       "name": "org.wildfly.security:wildfly-elytron-util",
-      "version": "2.9.2.SP1"
+      "version": "2.9.4.Final"
     },
     {
       "name": "org.wildfly.security:wildfly-elytron-x500",
-      "version": "2.9.2.SP1"
+      "version": "2.9.4.Final"
     },
     {
       "name": "org.wildfly.security:wildfly-elytron-x500-cert",
-      "version": "2.9.2.SP1"
+      "version": "2.9.4.Final"
     },
     {
       "name": "org.wildfly.security:wildfly-elytron-x500-cert-util",
-      "version": "2.9.2.SP1"
+      "version": "2.9.4.Final"
     },
     {
       "name": "org.yaml:snakeyaml",
