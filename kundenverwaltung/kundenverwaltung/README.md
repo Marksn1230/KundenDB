@@ -14,11 +14,11 @@ Kundenraum unter der gewohnten HTTPS-Adresse öffnen und anmelden. In der mobile
 
 - Auf dem iPhone oder iPad in Safari **Teilen → Zum Home-Bildschirm** wählen. Falls angeboten, **Als Web-App öffnen** einschalten.
 - Auf Samsung und anderen Android-Geräten in Chrome **⋮ → Zum Startbildschirm hinzufügen → Installieren** wählen, falls der Browser keinen Installationsdialog zeigt.
-- Unter **Mehr** bzw. **Konto → Passkey einrichten** erneut anmelden und dem Gerätedialog folgen. Bei der nächsten Anmeldung **Anmelden mit Passkey** wählen. Die bestehende OTP-Regel gilt weiterhin. Die Anmeldung mit Passwort bleibt möglich.
+- Unter **Mehr** bzw. **Konto → Passkey einrichten** erneut anmelden und dem Gerätedialog folgen. Bei der nächsten Anmeldung **Mit vorhandenem Passkey anmelden** wählen. Die bestehende OTP-Regel gilt weiterhin. Die Anmeldung mit Passwort bleibt möglich.
 
 **1Password in Safari auf iPhone und iPad**
 
-Unter **Einstellungen → Allgemein → Automatisch ausfüllen & Passwörter** die Passkey-Funktion und 1Password aktivieren. Dann in Kundenraum **Passkey einrichten → Passkey erstellen** wählen. In 1Password den passenden Login aktualisieren oder einen neuen Login anlegen und speichern. [Anleitung von 1Password](https://support.1password.com/ios-autofill/)
+Unter **Einstellungen → Allgemein → Automatisch ausfüllen & Passwörter** die Passkey-Funktion und 1Password aktivieren. In Kundenraum **Passkey einrichten** wählen und die Anmeldung mit Passwort und gegebenenfalls Bestätigungscode abschließen. Für 1Password auf diesem Gerät **Auf diesem Gerät speichern** wählen. Über **QR-Code oder Sicherheitsschlüssel** kannst du stattdessen ein zweites Gerät oder einen separaten Sicherheitsschlüssel verwenden. In 1Password den passenden Login aktualisieren oder einen neuen Login anlegen und speichern. [Anleitung von 1Password](https://support.1password.com/ios-autofill/)
 
 Kundenraum bestätigt die Registrierung erst, wenn der Anmeldedienst im aktuellen Vorgang einen neuen Passkey für das Konto ausweist. Welcher Tresor ihn gespeichert hat, sieht nur der Passwortmanager. Falls die Bestätigung fehlt, zuerst den Login in 1Password prüfen und die Anmeldung in einem privaten Safari-Tab testen. Den bisherigen Zugang bis zum erfolgreichen Test behalten.
 

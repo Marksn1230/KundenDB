@@ -37,7 +37,10 @@
 .kr-provider strong {font-size:16px}
 .kr-provider p {margin:6px 0}
 .kr-provider summary {cursor:pointer;font-weight:600;padding:7px 0 3px}
-#registerWebAuthn {display:block;width:100%;margin-top:15px;min-height:50px;border-radius:12px;background:#123d31;color:white;font:600 16px system-ui,sans-serif}
+.kr-provider ol {margin:8px 0;padding-left:22px}
+.kr-provider li+li {margin-top:5px}
+#registerWebAuthnOther {display:block;width:100%;margin-top:10px;min-height:46px;border-radius:12px;background:#fff;color:#123d31;border:1px solid #d5e0d9;font:600 14px system-ui,sans-serif}
+#registerWebAuthn, #registerWebAuthnOther:only-of-type {display:block;width:100%;margin-top:15px;min-height:50px;border-radius:12px;background:#123d31;color:white;font:600 16px system-ui,sans-serif}
 #kr-passkey-status:not(:empty) {background:#fff4d9;color:#704513;padding:12px;border-radius:12px;margin:12px 0}
 #kc-content .kr-registration #cancelWebAuthnAIA {background:#fff}
 @media (max-width:1180px), (pointer:coarse), (display-mode:standalone) {

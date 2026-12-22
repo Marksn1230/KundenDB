@@ -129,7 +129,7 @@ function RegistrationNotice({result,onClose}:{result:PasskeyResult;onClose:()=>v
   const messages={
     registered:['Passkey registriert','Kundenraum hat den neuen Passkey für dein Konto bestätigt. Wenn du 1Password gewählt hast, prüfe dort den Login und teste die Anmeldung in einem neuen privaten Tab in Safari.'],
     cancelled:['Einrichtung abgebrochen','Die Registrierung wurde abgebrochen. Bereits eingerichtete Passkeys bleiben erhalten.'],
-    unconfirmed:['Passkey nicht bestätigt','Kundenraum konnte keinen neuen Passkey bestätigen. Prüfe deinen Eintrag in 1Password und teste „Anmelden mit Passkey“, bevor du einen weiteren Passkey erstellst.'],
+    unconfirmed:['Passkey nicht bestätigt','Kundenraum konnte keinen neuen Passkey bestätigen. Prüfe deinen Eintrag in 1Password und teste „Mit vorhandenem Passkey anmelden“, bevor du einen weiteren Passkey erstellst.'],
   };
   const [title,message]=messages[result];
   return <Modal title={title} onClose={onClose}>

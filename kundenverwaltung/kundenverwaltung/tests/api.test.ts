@@ -167,7 +167,7 @@ test('REST, OIDC/PKCE, Rollen, CSRF, widerrufbare Sitzungen und responsive Brows
   });
   await t.test('OpenAPI-Dokument ist strukturell gültig',async()=>{const spec=await(await call('openapi.json')).json();await SwaggerParser.validate(spec);});
   const browser=await chromium.launch({headless:true,executablePath:existsSync('C:/Program Files/Google/Chrome/Application/chrome.exe')?'C:/Program Files/Google/Chrome/Application/chrome.exe':undefined});t.after(()=>browser.close());
-  await t.test('Passkey-Dialog behält die Anbieterauswahl, reagiert auf Abbruch und benötigt keine Namensabfrage',async()=>{
+  await t.test('Passkey-Erstellung trennt lokalen Passwortmanager und externe Geräte, respektiert Keycloak und erlaubt Wiederholung',async()=>{
     const ctx=await browser.newContext({viewport:{width:390,height:844},hasTouch:true});
     try{
       const p=await ctx.newPage();
@@ -187,7 +187,9 @@ test('REST, OIDC/PKCE, Rollen, CSRF, widerrufbare Sitzungen und responsive Brows
         <script type="importmap">{"imports":{"rfc4648":"/codec.js"}}</script>
         <form id="register">
           ${['authenticatorLabel','publicKeyCredentialId','clientDataJSON','attestationObject','authenticatorAttachment','transports'].map(k=>'<input type="hidden" name="'+k+'">').join('')}
-          <button type="button" disabled id="registerWebAuthn">Passkey erstellen</button>
+          <button type="button" disabled id="registerWebAuthn">Auf diesem Gerät speichern</button>
+          <button type="button" disabled id="registerWebAuthnOther">QR-Code oder Sicherheitsschlüssel</button>
+          <details id="kr-provider-help"><summary>Hilfe</summary></details>
         </form>
         <p id="kr-passkey-status" role="status"></p>
         <script type="module">
@@ -196,28 +198,39 @@ test('REST, OIDC/PKCE, Rollen, CSRF, widerrufbare Sitzungen und responsive Brows
           Object.defineProperty(navigator.credentials,'create',{value:async({publicKey})=>{
             document.body.dataset.active=String(navigator.userActivation.isActive);
             document.body.dataset.options=JSON.stringify(publicKey.authenticatorSelection);
+            document.body.dataset.hints=JSON.stringify(publicKey.hints);
             if(!attempts++)throw new DOMException('Cancel','NotAllowedError');
             return {rawId:new Uint8Array([0]),response:{clientDataJSON:new Uint8Array([1]),attestationObject:new Uint8Array([2])}};
           }});
           document.querySelector('form').onsubmit=e=>{e.preventDefault();document.body.dataset.saved='yes'};
           setupRegistration({challenge:'YQ',userId:'Yg',username:'demo',rpName:'Kundenraum',rpId:'localhost',algorithms:[-7],
-            attachment:'not specified',residentKey:'required',userVerification:'required'});
+            attachment:location.hash.slice(1)||'not specified',residentKey:'required',userVerification:'required'});
         </script>
       `}));
       let prompts=0;
       p.on('dialog',async dialog=>{prompts++;await dialog.dismiss()});
       const labels=new Set<string>();
-      for(let n=0;n<2;n++){
+      for(const local of [true,false]){
         await p.goto(base+'/register');
-        await p.getByRole('button',{name:'Passkey erstellen'}).tap();
-        await p.getByText(/Dialog wurde geschlossen/).waitFor();
+        const button=p.locator(local?'#registerWebAuthn':'#registerWebAuthnOther');
+        await button.tap();
+        await p.getByText(local?/Dialog wurde geschlossen/:/andere Gerät oder der Sicherheitsschlüssel/).waitFor();
         assert.equal(await p.locator('body').getAttribute('data-active'),'true');
         assert.deepEqual(JSON.parse((await p.locator('body').getAttribute('data-options'))!),{
           userVerification:'required',residentKey:'required',requireResidentKey:true,
+          authenticatorAttachment:local?'platform':'cross-platform',
         });
-        await p.getByRole('button',{name:'Erneut versuchen'}).tap();
+        assert.deepEqual(JSON.parse((await p.locator('body').getAttribute('data-hints'))!),local?['client-device']:['hybrid','security-key']);
+        assert.equal(await p.locator('details[open]').count(),local?1:0);
+        await button.tap();
         await p.locator('body[data-saved=yes]').waitFor();
         labels.add(await p.locator('[name=authenticatorLabel]').inputValue());
+      }
+      for(const attachment of ['platform','cross-platform']){
+        await p.goto(base+'/register#'+attachment);
+        await p.reload();
+        assert.equal(await p.locator('#registerWebAuthn').isEnabled(),attachment==='platform');
+        assert.equal(await p.locator('#registerWebAuthnOther').isEnabled(),attachment==='cross-platform');
       }
       assert.equal(labels.size,2);
       assert.equal(prompts,0);
