@@ -261,16 +261,35 @@ test('REST, OIDC/PKCE, Rollen, CSRF, widerrufbare Sitzungen und responsive Brows
     const redirect=await fetch(origin+'/kunden?provider=Art&q=Fiktives',{redirect:'manual'});assert.equal(redirect.status,307);assert.ok(redirect.headers.get('location')?.includes('returnTo='));
     const isolated=await browser.newContext(),protectedPage=await isolated.newPage();let premature=false;
     protectedPage.on('request',r=>{if(r.url().includes('/api/v1/customers')&&!r.headers().cookie?.includes('kr_session='))premature=true;});
-    await protectedPage.goto(origin+'/kunden?provider=Art&q=Fiktives');await protectedPage.getByRole('heading',{name:'Deine Kunden.'}).waitFor();assert.equal(new URL(protectedPage.url()).pathname,'/kunden');assert.equal(new URL(protectedPage.url()).search,'?provider=Art&q=Fiktives');assert.equal(await protectedPage.getByRole('textbox',{name:'Kunden suchen'}).inputValue(),'Fiktives');assert.equal(premature,false);await isolated.close();
+    await protectedPage.goto(origin+'/kunden?provider=Art&q=Fiktives');await protectedPage.getByRole('heading',{name:'Kunden',exact:true}).waitFor();assert.equal(new URL(protectedPage.url()).pathname,'/kunden');assert.equal(new URL(protectedPage.url()).search,'?provider=Art&q=Fiktives');assert.equal(await protectedPage.getByRole('textbox',{name:'Kunden suchen'}).inputValue(),'Fiktives');assert.equal(premature,false);await isolated.close();
   });
   const context=await browser.newContext({viewport:{width:1440,height:1000}}),page=await context.newPage();const pageErrors:string[]=[];page.on('pageerror',e=>pageErrors.push(e.message));
   mkdirSync('test-results',{recursive:true});
   await t.test('Browser: OIDC-Rücksprung, Kundensuche, Formularvorschau, Importfreigabe und mobile Navigation',async()=>{
     await page.goto(origin+'/?auth_error=1');await page.getByRole('link',{name:/Sicher anmelden/}).waitFor();await page.screenshot({path:'test-results/login-desktop.png',fullPage:true,animations:'disabled'});
-    await page.getByRole('link',{name:/Sicher anmelden/}).click();await page.getByRole('heading',{name:'Alles im Blick.'}).waitFor({timeout:8000}).catch(()=>{throw new Error('OIDC-Test fehlgeschlagen: '+page.url()+'; Diagnose: '+tokenDiagnostic+'; Server: '+serverLog);});await page.locator('.stat-card strong').first().filter({hasText:'9'}).waitFor();await page.screenshot({path:'test-results/dashboard-desktop.png',fullPage:true,animations:'disabled'});
-    const expiredGroup=page.getByRole('region',{name:'Abgelaufen',exact:true});await expiredGroup.getByRole('button',{name:'demo.konto.1 löschen',exact:true}).click();const deletion=page.getByRole('dialog');assert.ok((await deletion.innerText()).includes('demo.konto.1'));assert.match(await deletion.innerText(),/[A-Z0-9]{6}/);await deletion.getByRole('button',{name:'Abbrechen',exact:true}).click();await expiredGroup.getByRole('button',{name:'demo.konto.1 verlängern',exact:true}).click();const renewal=page.getByRole('dialog');await renewal.getByLabel('Zahlungsstatus für den neuen Zeitraum').selectOption('keep');await renewal.getByText('Fälligkeit: '+addMonths(today(),1).split('-').reverse().join('.'),{exact:true}).waitFor();await renewal.getByRole('button',{name:'Verbindlich verlängern'}).click();await expiredGroup.getByRole('button',{name:'demo.konto.1 verlängern',exact:true}).waitFor({state:'hidden'});
-    await page.locator('.nav-link').filter({hasText:'Kunden'}).click();await page.getByRole('textbox',{name:'Kunden suchen'}).fill('Fiktives API-Konto');await page.getByRole('button',{name:/Fiktives API-Konto/}).first().waitFor();
-    await page.getByRole('textbox',{name:'Kunden suchen'}).fill('demo.konto.2');const paymentRow=page.locator('.customer-table tbody tr').filter({hasText:'demo.konto.2'}),paidButton=paymentRow.getByRole('button',{name:'Als bezahlt markieren',exact:true});await paidButton.waitFor();await paidButton.click();await paidButton.waitFor({state:'hidden'});assert.ok(await paymentRow.getByText('Bezahlt',{exact:true}).count());
+    await page.getByRole('link',{name:/Sicher anmelden/}).click();await page.getByRole('heading',{name:/^Guten Tag, /}).waitFor({timeout:8000}).catch(()=>{throw new Error('OIDC-Test fehlgeschlagen: '+page.url()+'; Diagnose: '+tokenDiagnostic+'; Server: '+serverLog);});const quick=page.getByRole('group',{name:'Kunden filtern'});
+    await quick.getByRole('button',{name:'Alle 9',exact:true}).waitFor();
+    assert.equal(await quick.getByRole('button',{name:'Alle 9'}).getAttribute('aria-pressed'),'true');
+    await page.screenshot({path:'test-results/dashboard-desktop.png',fullPage:true,animations:'disabled'});
+    await quick.getByRole('button',{name:/^Serviceende/}).click();
+    const expiredRow=page.locator('tr[data-customer-id]').filter({hasText:'demo.konto.1'});
+    await expiredRow.getByText('Abgelaufen',{exact:true}).waitFor();
+    await expiredRow.click();
+    const expiredGroup=page.getByRole('complementary',{name:'Kundenblatt'});
+    await expiredGroup.getByRole('button',{name:'demo.konto.1 löschen',exact:true}).click();const deletion=page.getByRole('dialog');assert.ok((await deletion.innerText()).includes('demo.konto.1'));assert.match(await deletion.innerText(),/[A-Z0-9]{6}/);await deletion.getByRole('button',{name:'Abbrechen',exact:true}).click();await expiredGroup.getByRole('button',{name:'demo.konto.1 verlängern',exact:true}).click();const renewal=page.getByRole('dialog');await renewal.getByLabel('Zahlungsstatus für den neuen Zeitraum').selectOption('keep');await renewal.getByText('Fälligkeit: '+addMonths(today(),1).split('-').reverse().join('.'),{exact:true}).waitFor();await renewal.getByRole('button',{name:'Verbindlich verlängern'}).click();await expiredRow.waitFor({state:'hidden'});
+    await page.locator('.nav-link').filter({hasText:'Kunden'}).click();
+    await page.keyboard.press('Control+k');
+    assert.ok(await page.getByRole('textbox',{name:'Kunden suchen'}).evaluate(el=>el===document.activeElement));
+    await page.getByRole('textbox',{name:'Kunden suchen'}).fill('Fiktives API-Konto');await page.getByRole('button',{name:/Fiktives API-Konto/}).first().waitFor();
+    await page.getByRole('textbox',{name:'Kunden suchen'}).fill('demo.konto.2');const paymentRow=page.locator('tr[data-customer-id]').filter({hasText:'demo.konto.2'});
+    await paymentRow.click();
+    const paidButton=expiredGroup.getByRole('button',{name:'Als bezahlt markieren',exact:true});
+    await paidButton.click();
+    await page.getByRole('button',{name:'Zahlung buchen'}).click();
+    await paidButton.waitFor({state:'hidden'});
+    await paymentRow.getByText('Bezahlt',{exact:true}).waitFor();
+    await page.keyboard.press('Escape');
+    await expiredGroup.waitFor({state:'hidden'});
     await page.getByRole('button',{name:'Kunde anlegen',exact:true}).click();const dialog=page.getByRole('dialog');await dialog.getByLabel('Servicebeginn *',{exact:true}).fill('2026-01-31');await dialog.getByLabel('Paket *').selectOption('1');
     await page.waitForFunction(()=>Array.from(document.querySelectorAll('input')).some(e=>e.readOnly&&e.value==='28.02.2026'));await dialog.getByRole('button',{name:'Abbrechen',exact:true}).click();await page.getByRole('button',{name:'Änderungen verwerfen',exact:true}).click();
     await page.locator('.nav-link').filter({hasText:'Import'}).click();await page.locator('input[type=file]').setInputFiles({name:'mgmt.csv',mimeType:'text/csv',buffer:Buffer.from('Name;MAC-Adresse;Serviceende\nDemo Import;02:33:00:00:00:01;31.12.2027')});await page.getByRole('button',{name:'Vorschau erstellen'}).click();await page.getByRole('button',{name:'Auswahl importieren'}).waitFor();assert.equal(await page.getByRole('button',{name:'Auswahl importieren'}).isDisabled(),true);
@@ -278,7 +297,7 @@ test('REST, OIDC/PKCE, Rollen, CSRF, widerrufbare Sitzungen und responsive Brows
     await page.getByRole('checkbox',{name:'Nur bestehende Kunden aktualisieren',exact:true}).check();await page.locator('input[type=file]').setInputFiles({name:'bestehende.csv',mimeType:'text/csv',buffer:Buffer.from('Name;MAC-Adresse;Serviceende\nFiktives API-Konto;02:11:22:33:44:55;31.12.2028\ndemo.konto.2;02:22:00:00:00:02;31.12.2028\nKein Konto;Unknown.Account;31.12.2028')});await page.getByRole('button',{name:'Vorschau erstellen'}).click();const row2=page.getByRole('checkbox',{name:'Zeile 2 freigeben',exact:true});assert.equal(await row2.isDisabled(),false);await page.getByRole('button',{name:'Alle in dieser Kategorie auswählen / abwählen',exact:true}).click();assert.equal(await row2.isChecked(),true);assert.equal(await page.getByRole('checkbox',{name:'MAC-Adresse Zeile 2 aktualisieren',exact:true}).isChecked(),false);assert.equal(await page.getByRole('checkbox',{name:'Zeile 3 freigeben',exact:true}).isChecked(),true);await page.getByRole('checkbox',{name:'MAC-Adresse Zeile 2 aktualisieren',exact:true}).check();await row2.check();await page.screenshot({path:'test-results/import-existing-desktop.png',fullPage:true});await page.getByRole('button',{name:'Auswahl importieren'}).click();await page.getByRole('button',{name:'Jetzt importieren'}).click();await page.getByText('Import abgeschlossen',{exact:true}).waitFor();
     await page.locator('input[type=file]').setInputFiles({name:'nur-mac.csv',mimeType:'text/csv',buffer:Buffer.from('Name;MAC-Adresse;Serviceende\nNeu benanntes Testkonto;02:11:22:33:44:55;31.12.2029')});await page.getByRole('button',{name:'Vorschau erstellen'}).click();assert.equal(await page.getByRole('checkbox',{name:'Name Zeile 2 aktualisieren',exact:true}).isChecked(),false);await page.getByRole('checkbox',{name:'Serviceende Zeile 2 übernehmen',exact:true}).check();await page.getByRole('button',{name:'Auswahl importieren'}).click();await page.getByRole('button',{name:'Jetzt importieren'}).click();await page.getByText('Import abgeschlossen',{exact:true}).waitFor();const afterEnd=await(await call('customers/1','fixture-admin')).json();assert.equal(afterEnd.data.name,'Fiktives API-Konto');assert.equal(afterEnd.data.service_end,'2029-12-31');
     await page.getByRole('checkbox',{name:'Nur bestehende Kunden aktualisieren',exact:true}).uncheck();await page.locator('input[type=file]').setInputFiles({name:'ohne-ende.csv',mimeType:'text/csv',buffer:Buffer.from('Name;MAC-Adresse\nBrowser ohne Ende;Browser.NoEnd')});await page.getByRole('button',{name:'Vorschau erstellen'}).click();await page.getByRole('checkbox',{name:'Zeile 2 freigeben',exact:true}).check();await page.getByRole('button',{name:'Auswahl importieren'}).click();await page.getByRole('button',{name:'Jetzt importieren'}).click();await page.getByText('Import abgeschlossen',{exact:true}).waitFor();const undated=await(await call('customers?q=Browser%20ohne%20Ende','fixture-admin')).json();assert.equal(undated.data[0].service_end,null);
-    await page.locator('.nav-link').filter({hasText:'Reports'}).click();await page.getByRole('heading',{name:'Monatsreport'}).waitFor();await page.screenshot({path:'test-results/reports-desktop.png',fullPage:true,animations:'disabled'});
+    await page.locator('.nav-link').filter({hasText:'Monatsreport'}).click();await page.getByRole('heading',{name:'Monatsreport'}).waitFor();await page.screenshot({path:'test-results/reports-desktop.png',fullPage:true,animations:'disabled'});
     await page.locator('.nav-link').filter({hasText:'Einstellungen'}).click();await page.getByRole('button',{name:'Datenbank-Backup',exact:true}).click();assert.equal(await page.getByRole('button',{name:'Backup erstellen und herunterladen',exact:true}).isDisabled(),true);
     await page.setViewportSize({width:390,height:844});
     const navigation=page.getByRole('navigation',{name:'Hauptnavigation'});
@@ -340,12 +359,16 @@ test('REST, OIDC/PKCE, Rollen, CSRF, widerrufbare Sitzungen und responsive Brows
   });
   await t.test('Reports: Bezahl-Button bucht den angezeigten historischen oder aktuellen Zeitraum und offene Posten ohne Datum',async()=>{
     const created=await call('customers','fixture-admin','POST',{name:'Report Zahlungsaktion',mac_mode:'identifier',mac_address:'Report.Payment.Test',provider:'Art',assignee:'Marko',package_months:12,service_start:'2025-01-31',payment_status:'Unbezahlt'});assert.equal(created.status,201);const c=await created.json();
-    const renewed=await call('customers/'+c.id+'/renew','fixture-admin','POST',{version:c.version,package_months:12,service_start:'2026-01-31',payment:'unpaid'});assert.equal(renewed.status,200);const current=await renewed.json();
+    const renewed=await call('customers/'+c.id+'/renew','fixture-admin','POST',{version:c.version,package_months:6,service_start:'2026-01-31',payment:'unpaid'});assert.equal(renewed.status,200);const current=await renewed.json();
     await page.setViewportSize({width:1440,height:1000});await page.goto(origin+'/reports');await page.getByRole('heading',{name:'Monatsreport'}).waitFor();
     await page.getByRole('button',{name:/^Alle offenen Posten/}).click();
-    const historicalRow=page.locator('tr[data-period-id="'+c.period_id+'"]');await historicalRow.getByRole('button',{name:'Als bezahlt markieren',exact:true}).click();await historicalRow.waitFor({state:'hidden'});
+    const historicalRow=page.locator('tr[data-period-id="'+c.period_id+'"]');await historicalRow.getByText('12 Monate',{exact:true}).waitFor();
+    await historicalRow.getByText('31.01.2026',{exact:true}).waitFor();
+    await historicalRow.getByRole('button',{name:'Als bezahlt markieren',exact:true}).click();await historicalRow.waitFor({state:'hidden'});
     const after=await(await call('customers/'+c.id,'fixture-admin')).json();assert.equal(after.periods.find((p:any)=>p.id===c.period_id).payment_status,'Bezahlt');assert.equal(after.data.payment_status,'Unbezahlt');
-    const currentRow=page.locator('tr[data-period-id="'+current.period_id+'"]');await currentRow.getByRole('button',{name:'Als bezahlt markieren',exact:true}).click();await currentRow.waitFor({state:'hidden'});assert.equal((await(await call('customers/'+c.id,'fixture-admin')).json()).data.payment_status,'Bezahlt');
+    const currentRow=page.locator('tr[data-period-id="'+current.period_id+'"]');await currentRow.getByText('6 Monate',{exact:true}).waitFor();
+    await currentRow.getByText('31.07.2026',{exact:true}).waitFor();
+    await currentRow.getByRole('button',{name:'Als bezahlt markieren',exact:true}).click();await currentRow.waitFor({state:'hidden'});assert.equal((await(await call('customers/'+c.id,'fixture-admin')).json()).data.payment_status,'Bezahlt');
     const undated=(await(await call('customers?q=Browser%20ohne%20Ende','fixture-admin')).json()).data[0];assert.equal(undated.due_date,null);assert.equal((await call('customers/'+undated.id+'/payment','fixture-admin','PATCH',{version:undated.version,period_id:undated.period_id,payment_status:'Unbezahlt'})).status,200);
     await page.reload();const row=page.locator('tr[data-period-id="'+undated.period_id+'"]');await row.getByRole('button',{name:'Als bezahlt markieren',exact:true}).click();await row.waitFor({state:'hidden'});assert.equal((await(await call('customers/'+undated.id,'fixture-admin')).json()).data.payment_status,'Bezahlt');
     await page.getByRole('button',{name:/^Kassiert/}).click();
@@ -535,6 +558,7 @@ test('REST, OIDC/PKCE, Rollen, CSRF, widerrufbare Sitzungen und responsive Brows
     await button('Backup starten').click();
     await button('Update installieren').waitFor();
     await page.setViewportSize({width:390,height:844});
+    await page.getByRole('navigation',{name:'Hauptnavigation'}).getByRole('button',{name:'Mehr'}).waitFor();
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);
     await page.screenshot({path:'test-results/update-mobile.png',animations:'disabled'});
     await button('Update installieren').click();
@@ -581,7 +605,7 @@ test('REST, OIDC/PKCE, Rollen, CSRF, widerrufbare Sitzungen und responsive Brows
     await download.saveAs('test-results/kontakte-test.vcf');
     await page.getByText('17 Kontakte · Download gestartet',{exact:true}).waitFor();
     await page.getByRole('button',{name:'Suche leeren'}).click();
-    await page.getByRole('button',{name:'Musterkonto 17 bearbeiten'}).waitFor();
+    await page.getByRole('button',{name:/^Musterkonto 17 .* öffnen$/}).waitFor();
     await page.screenshot({path:'test-results/kontakte-export.png',animations:'disabled'});
     await page.setViewportSize({width:390,height:844});
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);
@@ -725,7 +749,7 @@ test('REST, OIDC/PKCE, Rollen, CSRF, widerrufbare Sitzungen und responsive Brows
       throw error;
     } finally {page.setDefaultTimeout(30000);}
   });
-  await t.test('PWA für Kassierer zeigt nur die eigenen offenen Kunden und bestätigt Zahlungen erst nach dem Speichern',async()=>{
+  await t.test('Kassierer auf Desktop und PWA zeigt nur die eigenen offenen Kunden und bestätigt Zahlungen erst nach dem Speichern',async()=>{
     const cash=await browser.newContext({viewport:{width:412,height:915},hasTouch:true});
     try{
       const p=await cash.newPage();
@@ -742,6 +766,37 @@ test('REST, OIDC/PKCE, Rollen, CSRF, widerrufbare Sitzungen und responsive Brows
       assert.equal(created.status,201);
       const customer=await created.json();
       await p.reload();
+      const desktop=await browser.newPage({viewport:{width:1440,height:940}});
+      try{
+        await desktop.goto(origin+'/');
+        const desktopRow=desktop.locator('tr[data-customer-id="'+customer.id+'"]');
+        await desktopRow.waitFor();
+        await desktop.locator('table[data-paired=false]').waitFor();
+        assert.equal(await desktop.getByRole('button',{name:'Monatsreport'}).count(),0);
+        assert.equal(await desktop.getByRole('button',{name:'Kunde anlegen'}).count(),0);
+        const desktopCustomer=(await(await call('customers/'+customer.id,'fixture-admin')).json()).data;
+        assert.ok(desktopCustomer.cashier_name);
+        for(const width of [1440,1280,1181,1920]){
+          await desktop.setViewportSize({width,height:940});
+          for(const open of [false,true]){
+            if(open)await desktopRow.click();
+            const sheet=desktop.getByRole('complementary',{name:'Kundenblatt'});
+            if(open)await sheet.waitFor();
+            for(const value of [customer.name,customer.customer_number,customer.mac_address,customer.phone,
+              '10.03.2027','Unbezahlt','Art','12 Monate',desktopCustomer.cashier_name]){
+              assert.ok(await desktopRow.getByText(value,{exact:true}).isVisible(),width+' · '+value);
+            }
+            assert.ok(await desktop.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth&&
+              [...document.querySelectorAll('th,td')].every(cell=>cell.scrollWidth<=cell.clientWidth+1)));
+            if(open){
+              await sheet.getByRole('textbox',{name:/Kommentar/}).fill('Test');
+              assert.ok(await sheet.getByRole('button',{name:'Als bezahlt markieren'}).isDisabled());
+              await sheet.getByRole('textbox',{name:/Kommentar/}).fill('');
+              await sheet.getByRole('button',{name:'Kundenblatt schließen'}).click();
+            }
+          }
+        }
+      }finally{await desktop.close()}
       const card=p.locator('[data-customer]');
       await card.waitFor();
       assert.equal(await card.count(),1);
@@ -767,6 +822,53 @@ test('REST, OIDC/PKCE, Rollen, CSRF, widerrufbare Sitzungen und responsive Brows
       browserSubject='fixture-admin';
       await cash.close();
     }
+  });
+  await t.test('Desktop zeigt sämtliche Kontodaten bei allen Zahlungsstatus auch neben dem Kundenblatt',async()=>{
+    const created=await call('customers','fixture-admin','POST',{
+      name:'Ansicht Desktop',mac_address:'02:16:35:10:33:44',phone:'+436641234588',provider:'2GO',assignee:'Marko',
+      package_months:6,service_start:'2026-09-11',payment_status:'Unbekannt',cashier_subject:'fixture-cashier',
+    });
+    assert.equal(created.status,201);
+    const c=await created.json();
+    assert.ok(c.cashier_name);
+    const desk=await context.newPage();
+    try{
+      desk.setDefaultTimeout(6000);
+      await desk.setViewportSize({width:1440,height:960});
+      await desk.goto(origin+'/');
+      const quick=desk.getByRole('group',{name:'Kunden filtern'});
+      const row=desk.locator('tr[data-customer-id="'+c.id+'"]');
+      const sheet=desk.getByRole('complementary',{name:'Kundenblatt'});
+      const checkValues=async()=>{
+        await row.waitFor();
+        for(const value of [c.name,c.customer_number,c.mac_address,c.phone,c.provider,'6 Monate','11.03.2027','Unbekannt',c.cashier_name]){
+          assert.ok(await row.getByText(value,{exact:true}).isVisible(),value+' fehlt in der Zeile');
+        }
+        assert.ok(await desk.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));
+      };
+      await checkValues();
+      await quick.getByRole('button',{name:/^Unbezahlt/}).click();
+      await row.waitFor({state:'hidden'});
+      await quick.getByRole('button',{name:/^Unbekannt/}).click();
+      await checkValues();
+      await desk.locator('.nav-link').filter({hasText:'Kunden'}).click();
+      await desk.locator('table[data-paired=false]').waitFor();
+      assert.equal(await quick.getByRole('button',{name:/^Alle /}).getAttribute('aria-pressed'),'true');
+      for(const label of ['Kunde / Nr.','MAC-Adresse','Telefonnummer','Anbieter','Paket','Serviceende','Zahlung','Kassierer']){
+        assert.ok(await desk.getByRole('columnheader',{name:label,exact:true}).isVisible(),label);
+      }
+      await checkValues();
+      await row.click();
+      await sheet.waitFor();
+      await desk.setViewportSize({width:1181,height:800});
+      await desk.locator('table[data-narrow=true]').waitFor();
+      await checkValues();
+      await desk.keyboard.press('Escape');
+      await sheet.waitFor({state:'hidden'});
+      await desk.getByRole('textbox',{name:'Kunden suchen'}).fill(c.mac_address.replaceAll(':',''));
+      await checkValues();
+      assert.equal(await desk.locator('tbody tr[data-customer-id]').count(),1);
+    }finally{await desk.close()}
   });
   await t.test('Sitzungscookies sind HttpOnly/Strict, CSRF ist verpflichtend, Logout widerruft serverseitig',async()=>{
     const cookies=await context.cookies(),session=cookies.find(c=>c.name==='kr_session')!;assert.equal(session.httpOnly,true);assert.equal(session.sameSite,'Strict');

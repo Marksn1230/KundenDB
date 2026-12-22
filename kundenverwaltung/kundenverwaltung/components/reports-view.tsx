@@ -8,6 +8,8 @@ import {
 import type {reports} from '@/lib/customers';
 import {monthlyTotals} from '@/lib/report';
 import {fmt, Modal} from './ui';
+import {DesktopTable} from './desktop-table';
+import {useCompact} from './pwa';
 import styles from './reports-view.module.css';
 
 type Report = Awaited<ReturnType<typeof reports>>;
@@ -135,6 +137,28 @@ function DueBreakdown({month, totals, show}: {
   </section>;
 }
 
+function DesktopBreakdown({month, totals, show}: {
+  month:string; totals?:Totals; show:(list:List, filter?:Filter)=>void;
+}) {
+  const count=totals?.customer_ids.length||0;
+  const paid=totals?.paid||0;
+  const rate=count?100*paid/count:0;
+  return <section className={styles.dueCard}>
+    <h2><button onClick={()=>show('due')}>Im {monthName(month)} fällig
+      <small>{!count?'Keine Fälligkeiten':(paid<count&&rate>=99.5?'>99':Math.round(rate))+' % bezahlt'}</small>
+    </button></h2>
+    <button className={styles.ratio} onClick={()=>show('due')} aria-label={paid+' von '+count+' Fälligkeiten bezahlt'}>
+      <strong>{paid}</strong> von {count} bezahlt
+      <span><i style={{width:rate+'%'}}/></span>
+    </button>
+    <div>
+      <button onClick={()=>show('open')}>Offen <b>{totals?.unpaid||0}</b></button>
+      <button onClick={()=>show('due','Unbekannt')}>Unbekannt <b>{totals?.unknown||0}</b></button>
+      <button onClick={()=>show('due','Bezahlt')}>Bezahlt <b>{paid}</b></button>
+    </div>
+  </section>;
+}
+
 function PaymentState({row, today}: {row: Period; today: string}) {
   if (row.payment_status === 'Bezahlt') return <span className={styles.settled}><CircleCheck size={14}/> {row.paid_on ? fmt(row.paid_on) : 'Bezahlt · Datum fehlt'}</span>;
   if (row.payment_status === 'Unbekannt') return <span className={styles.neutral}>Unbekannt</span>;
@@ -148,6 +172,7 @@ function PaymentState({row, today}: {row: Period; today: string}) {
 function Entries({rows, today, onOpen, onChanged, api, flash, list}: Omit<Props,'data'> & {
   rows: Period[]; today: string; list: List;
 }) {
+  const compact = useCompact();
   const [paying, setPaying] = useState<number | null>(null);
   const [limit, setLimit] = useState(25);
   async function pay(row: Period) {
@@ -165,6 +190,12 @@ function Entries({rows, today, onOpen, onChanged, api, flash, list}: Omit<Props,
     }
   }
   return <>
+    {!compact?<DesktopTable now={today} onOpen={c=>onOpen(c.id)}
+      entries={rows.slice(0,limit).map(period=>({period,customer:period.customer}))}
+      action={({period,customer})=>period&&period.payment_status!=='Bezahlt'?
+        <button className={styles.periodAction} title="Als bezahlt markieren" aria-label="Als bezahlt markieren"
+          disabled={paying!==null} onClick={()=>void pay(period)}><Check size={17}/></button>:
+        <button className={styles.periodAction} aria-label={customer.name+' öffnen'} onClick={()=>onOpen(customer.id)}><ArrowUpRight size={16}/></button>}/>:
     <table className={styles.table}>
       <thead><tr><th>Kunde</th><th>Servicezeitraum</th><th>Fällig am</th>
         <th>{list === 'collected' ? 'Kassiert am' : 'Zahlungsstatus'}</th><th>Aktion</th>
@@ -187,7 +218,7 @@ function Entries({rows, today, onOpen, onChanged, api, flash, list}: Omit<Props,
           </div></td>
         </tr>;
       })}</tbody>
-    </table>
+    </table>}
     {rows.length > limit && <button className={styles.more} onClick={() => setLimit(limit + 25)}>
       Mehr anzeigen · {limit} von {rows.length}<ChevronDown size={16}/>
     </button>}
@@ -215,7 +246,7 @@ function Details({data, groups, month, list, filter, show, ...actions}: Props & 
   const term = query.trim().toLocaleLowerCase('de');
   const source = groups[list];
   const rows = source.filter(p => matches(p, filter, data.as_of) && (!term ||
-    [p.customer.name, p.customer.customer_number, p.customer.mac_address, p.customer.mac_address.replaceAll(':', '')]
+    [p.customer.name, p.customer.customer_number, p.customer.phone||"", p.customer.mac_address, p.customer.mac_address.replaceAll(':', '')]
       .some(v => v.toLocaleLowerCase('de').includes(term))));
   const chips: [Filter, string][] = [['all', 'Alle']];
   if (list === 'open' || list === 'all-open') {
@@ -270,6 +301,7 @@ function Details({data, groups, month, list, filter, show, ...actions}: Props & 
 }
 
 function MonthlyReport({data, ...actions}: Props & {data: Report}) {
+  const compact = useCompact();
   const current = data.as_of.slice(0, 7);
   const [params] = useState(() => new URLSearchParams(window.location.search));
   const [month, setMonth] = useState(() => {
@@ -334,7 +366,7 @@ function MonthlyReport({data, ...actions}: Props & {data: Report}) {
     setDialog(null);
   }
   const missingDates = periods.filter(p => p.payment_status === 'Bezahlt' && !p.paid_on).length;
-  return <div className={styles.report}>
+  return <div className={styles.report} data-desktop={!compact}>
     <div className={styles.heading}>
       <div className={styles.title}>
         <h1>Monatsreport</h1>
@@ -370,7 +402,8 @@ function MonthlyReport({data, ...actions}: Props & {data: Report}) {
     </div>}
     <div className={styles.summary}>
       <Collections month={month} totals={totals} rows={groups.collected} choose={key => choose(key, 'collected')}/>
-      <DueBreakdown month={month} totals={totals.get(month)} show={show}/>
+      {compact?<DueBreakdown month={month} totals={totals.get(month)} show={show}/>:
+        <DesktopBreakdown month={month} totals={totals.get(month)} show={show}/>}
     </div>
     {missingDates > 0 && <button className={styles.note} onClick={() => setDialog('info')}>
       <CircleHelp size={15}/>{missingDates === 1 ? '1 bezahlter Zeitraum' : missingDates + ' bezahlte Zeiträume'} ohne Buchungsdatum · keinem Buchungsmonat zugeordnet

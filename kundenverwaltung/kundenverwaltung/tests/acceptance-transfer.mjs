@@ -45,7 +45,7 @@ async function login(account,initial){
   await page.locator('#password').fill(initial||account.password);
   await page.locator('#kc-login').click();
   const submit=()=>page.locator('input[type=submit],button[type=submit]').first().click();
-  const ready=page.getByRole('heading',{name:account===admin?'Deine Kunden.':'Meine offenen Kunden',exact:true});
+  const ready=page.getByRole('heading',{name:account===admin?'Kunden':'Meine offenen Kunden',exact:true});
   let challenged=false;
   for(let n=0;n<5;n++){
     await page.locator('#password-new,#totp,#otp,#input-error').or(ready).first().waitFor();

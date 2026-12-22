@@ -276,3 +276,30 @@
   .yearTotal b:first-child {padding-left: 3px}
   .yearRow > button:first-child, .yearLabels > span:first-child {padding-left: 3px}
 }
+
+.report[data-desktop=true] .summary {grid-template-columns:1.3fr 1fr;gap:var(--gap);margin-bottom:var(--gap)}
+.report[data-desktop=true] .summary section {padding:20px 24px;gap:13px}
+.report[data-desktop=true] .collections {color:var(--ink);background:white;border-color:var(--line)}
+.report[data-desktop=true] .collections :is(.symbol,.amount b,.bars b,.bars button,.amount:hover strong,h2 svg) {color:var(--forest)}
+.report[data-desktop=true] .collections :is(.symbol,.bars i) {background:#dcecd8}
+.report[data-desktop=true] .bars {height:118px}
+.report[data-desktop=true] .amount strong {font-size:51px}
+.report[data-desktop=true] .amount b {margin:2px 0}
+.report[data-desktop=true] .amount span {color:var(--subtle)}
+.report[data-desktop=true] .bars button:is([aria-pressed=true],:hover) i {background:#33744c}
+.report[data-desktop=true] .bars button:is([aria-pressed=true],:hover) :is(b,small) {color:#255c34}
+.summary .dueCard {background:#103c32;border-color:#103c32;color:#fff;justify-content:space-between}
+.dueCard h2 small {margin-left:auto;color:#104736;background:#e9f6e5;border-radius:16px;padding:6px 10px;font-size:11px}
+.ratio {text-align:left;font-size:14px;color:#e3efe9;padding:0}
+.ratio strong {font-size:41px;letter-spacing:-1.6px;color:#c9f398;line-height:1.1}
+.ratio span,.ratio i {display:block;border-radius:16px;height:10px;background:#ffffff30}
+.ratio span {margin-top:14px}
+.ratio i {background:#c9f398}
+.dueCard>div {display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap;font-size:12px}
+.dueCard>div button {padding:4px 0}
+.dueCard>div button:hover {text-decoration:underline}
+.dueCard>div b {color:#caf397;margin-left:4px}
+.periodAction {background:#ebf5e7;color:#205338;border-radius:10px;display:grid;place-items:center;width:34px;height:34px}
+.periodAction:hover {background:#c9f398}
+.report[data-desktop=true] .tabs button[aria-pressed=true] {border-color:#134437;color:#134437}
+.report[data-desktop=true] .chips button[aria-pressed=true] {background:#134437}

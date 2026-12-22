@@ -8,6 +8,15 @@ Deutschsprachige Kundenverwaltung mit Next.js 16.5.3, TypeScript, OIDC/Keycloak,
 
 [Sicherheitsupdate und Scanergebnisse vom 21. Dezember 2026](docs/SECURITY-UPDATES.md)
 
+## Am Desktop
+
+**Heute** und **Kunden** starten mit **Alle**. Jede Zeile enthält Name und Kundennummer, MAC-Adresse oder Kennung, Telefonnummer, Anbieter, Paket, Serviceende, Zahlungsstatus und Kassierer. Fehlt eine Angabe, steht dort ein Gedankenstrich. Wenn rechts das Kundenblatt geöffnet ist, stehen einzelne Werte je nach Platz untereinander.
+
+- Mit **Strg + K** oder **⌘ + K** nach Name, Kundennummer, Telefon oder MAC-Adresse suchen. Bei MAC-Adressen können die Doppelpunkte entfallen.
+- Eine Zeile anklicken, um das Kundenblatt zu öffnen. Mit **↑** und **↓** auf derselben Seite den Kunden wechseln. **Esc** schließt das Blatt. Unter **Details & Verlauf** stehen alle Servicezeiträume.
+- **Heute** zeigt offene und überfällige Zahlungen für den jeweils aktuellen Servicezeitraum. **Kassiert** zählt die im Monat gebuchten Zahlungen, einschließlich nachgeholter Zahlungen. Der **Monatsreport** zeigt auch frühere Zeiträume und trennt Buchungsmonat und Fälligkeit. Ein unbekannter Status zählt separat.
+- Unter **Kunden** stehen weitere Filter, die Mehrfachauswahl und für Administratoren der manuelle Kontaktabgleich zur Verfügung. Kassierer sehen in **Meine Liste** ausschließlich die eigenen noch nicht als bezahlt markierten Konten. Bei einem geänderten Kommentar zuerst speichern, dann die Zahlung bestätigen.
+
 ## Als App auf Handy und Tablet
 
 Kundenraum unter der gewohnten HTTPS-Adresse öffnen und anmelden. In der mobilen Ansicht unter **Mehr → App installieren** dem Dialog folgen. Kassierer finden den Eintrag unter **Konto**.
@@ -153,7 +162,7 @@ Der dortige Web-Download sichert ausschließlich die Kundendatenbank als Postgre
 
 Öffentliche Domain direkt am Linux-Server mit sudo ./scripts/configure-domain.sh einrichten. APP_DOMAIN, HTTPS_ENABLED und ACME_EMAIL sind zentral; Caddy verwendet ausschließlich Let’s Encrypt, Zertifikate bleiben im Volume. Der Assistent prüft DNS, fragt vor Änderungen, sichert .env, aktualisiert nur betroffene Dienste und prüft Zertifikatsablauf/Login-Origin. --acme-env staging für wiederholte Tests, --restore SICHERUNG für Rückkehr. [Alle kopierbaren Schritte](docs/DOMAIN.md).
 
-Als Nächstes fällig enthält getrennt alle Abgelaufenen sowie heute bis einschließlich 15 Tage, sortiert und paginiert, jeweils nur den aktuellen Zeitraum. Verlängern und adminpflichtiges Löschen verwenden die bestehenden Bestätigungen. Konten ohne Datum zeigen Serviceende fehlt.
+Der Schnellzugriff **Serviceende** zeigt abgelaufene Services und alle Laufzeiten, die heute oder in den nächsten 15 Tagen enden. Er berücksichtigt nur aktuelle Zeiträume und sortiert nach Serviceende. Unter **Kunden → Weitere Filter → Abgelaufen** lassen sich die abgelaufenen Services einzeln anzeigen. Im Kundenblatt kann man verlängern oder als Administrator nach Bestätigung löschen.
 
 Der Import benötigt nur Name und MAC-Adresse. Fehlendes/leeres Serviceende erhält bei Bestandskunden das Datum und bleibt bei neuen Kunden leer. Im Aktualisierungsmodus funktionieren eindeutige Treffer über Name oder Kennung; Datum, Name und MAC benötigen getrennte Freigaben. Serviceende erstmals setzen wird ausdrücklich angezeigt. [Aktuelle Importanleitung](docs/SERVER.md#7-gemeinsamer-csv-xlsx-import).
 

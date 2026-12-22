@@ -22,7 +22,7 @@ async function login(account,{path='/kunden',headers={}}={}){const context=await
  account.initialized=true;save();return{context,page,challenged};}
 async function api(page,resource,method='GET',body){return page.evaluate(async({resource,method,body})=>{const me=await(await fetch('/api/v1/me')).json();const r=await fetch('/api/v1/'+resource,{method,headers:{'Content-Type':'application/json','X-CSRF-Token':me.user?.csrf||''},body:body===undefined?undefined:JSON.stringify(body)});return{status:r.status,data:await r.json()};},{resource,method,body});}
 try{
- const admin=await login(state.admin);const page=admin.page;await page.getByRole('heading',{name:'Deine Kunden.'}).waitFor();assert.equal((await api(page,'me')).data.user.role,'admin');assert.equal(admin.challenged,true);console.log('PASS: Echter Keycloak-Login als Administrator mit MFA.');
+ const admin=await login(state.admin);const page=admin.page;await page.getByRole('heading',{name:'Kunden'}).waitFor();assert.equal((await api(page,'me')).data.user.role,'admin');assert.equal(admin.challenged,true);console.log('PASS: Echter Keycloak-Login als Administrator mit MFA.');
  if(process.argv.includes('--login-only')){process.exitCode=0;}else{
  for(const key of ['a','b'])if(!state[key].subject){state[key].initial=randomBytes(22).toString('base64url');const r=await api(page,'users','POST',{action:'create',username:state[key].username,role:'cashier',password:state[key].initial});assert.equal(r.status,200,JSON.stringify(r.data));state[key].subject=r.data.subject;save();}
  const stamp=Date.now();const customers=[];for(const[key,name]of [['a','Anna Beispiel'],['b','Berta Beispiel']]){const r=await api(page,'customers','POST',{name,mac_mode:'identifier',mac_address:'Acceptance.'+key+'.'+stamp,provider:'Art',assignee:'Marko',package_months:12,service_start:'2026-01-31',payment_status:'Unbezahlt',payment_method:key==='a'?'Bar':'Konto',payment_account:key==='b'?'Testkonto':'',cashier_subject:state[key].subject});assert.equal(r.status,201,JSON.stringify(r.data));assert.equal(r.data.due_date,'2026-02-28');customers.push(r.data);}state.customers=customers;save();
@@ -33,9 +33,17 @@ try{
  assert.equal((await api(ca.page,'customers/'+customers[0].id,'PATCH',{version:customers[0].version,data:{name:'fremd'}})).status,403);
  assert.equal((await api(ca.page,'customers/'+customers[0].id+'/renew','POST',{})).status,403);
  for(const path of ['/reports','/einstellungen','/import','/kunden/'+customers[1].id]){await ca.page.goto(origin+path);await ca.page.getByRole('heading',{name:'Meine offenen Kunden'}).waitFor();assert.equal(new URL(ca.page.url()).pathname,'/meine-offenen-kunden');}
- const row=ca.page.locator('article.cashier-customer').filter({hasText:customers[0].customer_number});await row.getByRole('button',{name:'Als bezahlt markieren'}).click();await row.waitFor({state:'hidden'});assert.equal((await api(ca.page,'customers/'+customers[0].id+'/payment','PATCH',{version:customers[0].version,period_id:customers[0].period_id,payment_status:'Bezahlt'})).status,200);assert.equal(sql("SELECT count(*) FROM audit_log WHERE action='cashier.payment' AND entity='"+customers[0].id+"'"),'1');console.log('PASS: Zwei Kassierer ohne 2FA, getrennte Listen, direkte URLs/API gesperrt, Zahlungsaktion und idempotenter Replay.');
+ const row=ca.page.locator('tr[data-customer-id]').filter({hasText:customers[0].customer_number});
+ await row.click();
+ await ca.page.getByRole('button',{name:'Als bezahlt markieren'}).click();
+ await ca.page.getByRole('button',{name:'Zahlung buchen'}).click();
+ await row.waitFor({state:'hidden'});assert.equal((await api(ca.page,'customers/'+customers[0].id+'/payment','PATCH',{version:customers[0].version,period_id:customers[0].period_id,payment_status:'Bezahlt'})).status,200);assert.equal(sql("SELECT count(*) FROM audit_log WHERE action='cashier.payment' AND entity='"+customers[0].id+"'"),'1');console.log('PASS: Zwei Kassierer ohne 2FA, getrennte Listen, direkte URLs/API gesperrt, Zahlungsaktion und idempotenter Replay.');
+ await page.reload();
  // Both editor modes use the same close state machine.
- for(const mode of ['new','edit']){async function open(){if(mode==='new')await page.getByRole('button',{name:'Kunde anlegen',exact:true}).click();else {await page.getByRole('textbox',{name:'Kunden suchen'}).fill(customers[1].customer_number);const r=page.locator('.customer-table tbody tr').filter({hasText:customers[1].customer_number});await r.getByRole('button',{name:/bearbeiten/}).click();}return page.getByRole('dialog',{name:mode==='new'?'Neues Kundenkonto':'Kundenkonto bearbeiten',exact:true});}
+ for(const mode of ['new','edit']){async function open(){if(mode==='new')await page.getByRole('button',{name:'Kunde anlegen',exact:true}).click();else {await page.getByRole('textbox',{name:'Kunden suchen'}).fill(customers[1].customer_number);
+   const r=page.locator('tr[data-customer-id]').filter({hasText:customers[1].customer_number});
+   if(await r.getAttribute('aria-selected')!=='true')await r.click();
+   await page.getByRole('complementary',{name:'Kundenblatt'}).getByRole('button',{name:/bearbeiten/}).click();}return page.getByRole('dialog',{name:mode==='new'?'Neues Kundenkonto':'Kundenkonto bearbeiten',exact:true});}
  let dialog=await open();await page.locator('.modal-backdrop').click({position:{x:3,y:3}});await dialog.waitFor({state:'hidden'});
  dialog=await open();await dialog.getByRole('button',{name:'Schließen',exact:true}).click();await dialog.waitFor({state:'hidden'});
  dialog=await open();await page.keyboard.press('Escape');await dialog.waitFor({state:'hidden'});

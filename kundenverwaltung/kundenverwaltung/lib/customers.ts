@@ -1,3 +1,4 @@
+import {customerFilter} from './customer-filter';
 import {randomInt} from 'node:crypto';
 import {all,audit,get,run,businessTransaction as transaction} from './db';
 import {queueCashierAssignment} from './cashier-telegram';
@@ -59,14 +60,9 @@ export async function setPayment(id:number,periodId:number,status:Payment,versio
  checkVersion(await customer(id),version);const p=await get('SELECT * FROM periods WHERE id=? AND customer_id=?',periodId,id);if(!p)fail('Zeitraum nicht gefunden.',404);
  if(p.payment_status!==status){await run('UPDATE periods SET payment_status=?, paid_on=? WHERE id=?',status,status==='Bezahlt'?today():null,periodId);await run('UPDATE customers SET version=version+1 WHERE id=?',id);await audit(actor,'payment.update',String(id),{period_id:periodId,before:p.payment_status,after:status});}return customer(id);
 }
-export async function filteredCustomers(params:URLSearchParams){const query=(params.get('q')||'').trim().toLocaleLowerCase('de-DE');return (await everyCustomer()).filter(c=>{
- if(query&&![c.customer_number,c.name,c.phone,c.mac_address,c.mac_mode==='mac'?c.mac_address.replace(/:/g,''):''].some(v=>v.toLocaleLowerCase('de-DE').includes(query)))return false;
- for(const key of ['provider','assignee','payment_status','package_months'] as const)if(params.get(key)&&String(c[key])!==params.get(key))return false;
- if(params.get('year')&&c.service_end?.slice(0,4)!==params.get('year'))return false;
- if(params.get('month')&&Number(c.service_end?.slice(5,7))!==Number(params.get('month')))return false;
- if(params.get('service_status')==='expired'&&(!c.service_end||c.service_end>=today()))return false;
- if(params.get('service_status')==='active'&&(!c.service_end||c.service_end<today()))return false;return true;
- });}
+export async function filteredCustomers(params:URLSearchParams){
+ return (await everyCustomer()).filter(customerFilter(params,today()));
+}
 export async function reports(params:URLSearchParams,now=today()){
  const customers=(await everyCustomer()).filter(c=>(!params.get('provider')||c.provider===params.get('provider'))&&(!params.get('assignee')||c.assignee===params.get('assignee')));
  const byId=new Map(customers.map(c=>[c.id,c]));

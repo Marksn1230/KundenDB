@@ -100,7 +100,7 @@ async function login(initial = false) {
         else
             break;
     }
-    await page.getByRole('heading', { name: 'Deine Kunden.', exact: true }).waitFor({ timeout: 20000 });
+    await page.getByRole('heading', { name: 'Kunden', exact: true }).waitFor({ timeout: 20000 });
     assert.equal(otp, true);
     save();
     return page;

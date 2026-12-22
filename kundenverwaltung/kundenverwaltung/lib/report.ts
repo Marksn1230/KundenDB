@@ -4,6 +4,7 @@ export type ReportPeriod = {
   id: number;
   customer_id: number;
   service_start: string | null;
+  package_months?: number | null;
   service_end: string | null;
   due_date: string | null;
   payment_status: Payment;

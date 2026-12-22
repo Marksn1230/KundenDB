@@ -21,7 +21,7 @@ type Admin = {
   onRenew:(c:Customer)=>void;
   onDetails:(c:Customer)=>void;
 };
-type Cashier = {
+export type Cashier = {
   drafts:Record<number,string>;
   onDraft:(c:Customer,value:string)=>void;
   onSave:(c:Customer)=>void;

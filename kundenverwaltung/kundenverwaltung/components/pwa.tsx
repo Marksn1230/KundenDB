@@ -17,7 +17,7 @@ function device(query:string) {
   };
   return () => useSyncExternalStore(subscribe,()=>matchMedia(query).matches,()=>false);
 }
-const compactQuery='(max-width: 1180px), (pointer: coarse) and (max-width: 1440px), (display-mode: standalone)';
+const compactQuery='(max-width: 1180px), (pointer: coarse) and (max-width: 1440px)';
 export const useCompact = device(compactQuery);
 export const useSplit = device('(min-width: 760px)');
 

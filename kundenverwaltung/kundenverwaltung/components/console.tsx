@@ -4,12 +4,15 @@ import CashierTelegramSettings from './cashier-telegram-settings';
 import TelegramControl from './telegram-control';
 import ComponentVersions from './component-versions';
 import {MobileOverview} from './mobile-customers';
-import {MobileNavigation, registerPasskey, type View} from './mobile-navigation';
+import {MobileNavigation, type View} from './mobile-navigation';
 import {useCompact} from './pwa';
 import mobile from './pwa.module.css';
 import CashierView from './cashier-view';
 import {addMonths} from '@/lib/domain';
-import DueOverview from './due-overview';
+import {currentAccounts, DesktopHeading, DesktopNavigation, filterAccounts, groupAccounts,
+  MonthRail, pageOf, TodayStats, type Quick} from './desktop-overview';
+import {DesktopList} from './desktop-list';
+import desktop from './desktop.module.css';
 import ReportsView from './reports-view';
 import DatabaseBackupPanel from './database-backup';
 import ServerUpdate from './server-update';
@@ -18,28 +21,31 @@ import CustomersPanel from './customers-panel';
 import AccountsView from './accounts-view';
 import UnifiedImport from './unified-import';
 import {Badge,PaymentBadge,ServiceBadge,Empty,Field,Modal,fmt} from './ui';
-import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { ArrowDownToLine, ArrowRight, ArrowUpRight, Bell, CalendarDays, Check, CheckCircle2, ChevronLeft, ChevronRight, Clock3, CreditCard, FileSpreadsheet, LayoutDashboard, Loader2, LogOut, Menu, MoreHorizontal, Plus, RefreshCw, Search, Settings2, ShieldCheck, UploadCloud, Users, X, Zap, ChartNoAxesCombined, AlertCircle, Send, Trash2 } from 'lucide-react';
-import type { Customer, Payment } from '@/lib/domain';
+import { useCallback, useMemo, useEffect, useRef, useState, type FormEvent } from 'react';
+import { ArrowRight, ArrowUpRight, CalendarDays, Check, CheckCircle2, ChevronLeft, Clock3, Loader2, Plus, RefreshCw, ShieldCheck, Users, X, Zap, AlertCircle, Send, Trash2 } from 'lucide-react';
+import type { Customer } from '@/lib/domain';
 import type { Actor, PasskeyResult } from '@/lib/auth';
-import type { Preview, RawRow, ImportField, PreviewRow } from '@/lib/imports';
 import type { Settings } from '@/lib/messages';
 import type { reports } from '@/lib/customers';
 type Report=Awaited<ReturnType<typeof reports>>;
 type Api=(path:string,method?:string,body?:unknown)=>Promise<any>; // The wire models are validated by the server.
 const viewPaths:Record<View,string>={Übersicht:'/',Kunden:'/kunden',Import:'/import',Reports:'/reports',Einstellungen:'/einstellungen'};
 const pathView=(path:string):View=>path.startsWith('/kunden')?'Kunden':path==='/import'?'Import':path==='/reports'?'Reports':path==='/einstellungen'?'Einstellungen':'Übersicht';
-const icons={Übersicht:LayoutDashboard,Kunden:Users,Import:ArrowDownToLine,Reports:ChartNoAxesCombined,Einstellungen:Settings2};
-const months=['Januar','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'];
 
-const monthLabel=(month:string)=>new Date(month+'-15T12:00:00Z').toLocaleDateString('de-DE',{month:'short',year:'2-digit',timeZone:'Europe/Vienna'});
-const fieldLabels:Record<ImportField,string>={name:'Name / Benutzername',mac_address:'MAC-Adresse',mac_mode:'MAC-Format',service_end:'Serviceende',phone:'Telefon',postal_code:'PLZ',address:'Adresse',provider:'Anbieter',assignee:'Benutzerzuordnung',points:'Punkte',package_months:'Paket (Monate)',service_start:'Servicebeginn',due_date:'Zahlungsfälligkeit',payment_status:'Zahlungsstatus',comment:'Kommentar'};
-const categories={existing:'Bereits vorhanden',changed:'Geändert',new:'Neu',review:'Prüfung erforderlich'};
 export default function Console({initialConfigured=false,authIssue}:{initialConfigured?:boolean;authIssue?:string}={}){
-  const [user,setUser]=useState<Actor|null>(null),[configured,setConfigured]=useState(initialConfigured),[loading,setLoading]=useState(true),[view,setView]=useState<View>(()=>typeof window==='undefined'?'Übersicht':pathView(window.location.pathname)),[nav,setNav]=useState(false),[now,setNow]=useState('');
+  const [user,setUser]=useState<Actor|null>(null),[configured,setConfigured]=useState(initialConfigured),[loading,setLoading]=useState(true),[view,setView]=useState<View>(()=>typeof window==='undefined'?'Übersicht':pathView(window.location.pathname)),[now,setNow]=useState('');
   const [notice,setNotice]=useState<{text:string;error?:boolean}|null>(authIssue?{text:authIssue,error:true}:null),[tick,setTick]=useState(0),[report,setReport]=useState<Report|null>(null),[customers,setCustomers]=useState<Customer[]>([]),[total,setTotal]=useState(0),[page,setPage]=useState(1),[search,setSearch]=useState(()=>typeof window==='undefined'?'':new URLSearchParams(window.location.search).get('q')||'');
   const [filters,setFilters]=useState<Record<string,string>>(()=>typeof window==='undefined'?{}:Object.fromEntries([...new URLSearchParams(window.location.search)].filter(([key])=>['provider','assignee','month','year','package_months','payment_status','service_status'].includes(key)))),[editor,setEditor]=useState<Customer|'new'|null>(null),[renew,setRenew]=useState<Customer|null>(null),[details,setDetails]=useState<Customer|null>(null),[deleting,setDeleting]=useState<Customer|null>(null),[busy,setBusy]=useState(false);
   const compact=useCompact();
+  const [reportFailed,setReportFailed]=useState(false);
+  const [chosen,setQuick]=useState<Quick>('all');
+  const quick=filters.payment_status==='Bezahlt'?'paid':filters.payment_status==='Unbezahlt'?'unpaid':
+    filters.payment_status==='Unbekannt'?'unknown':chosen;
+  const desktopFilters=useMemo(()=>({...filters,payment_status:''}),[filters]);
+  const accounts=useMemo(()=>currentAccounts(compact?null:report),[compact,report]);
+  const groups=useMemo(()=>groupAccounts(accounts,now),[accounts,now]);
+  const filtered=useMemo(()=>compact||(!search&&!Object.values(desktopFilters).some(Boolean))
+    ?groups:filterAccounts(accounts,now,search,desktopFilters),[accounts,groups,now,compact,search,desktopFilters]);
   const [passkeyResult,setPasskeyResult]=useState<PasskeyResult>();
   const [tools,setTools]=useState(()=>typeof window!=='undefined'&&new URLSearchParams(location.search).has('google'));
   const [listLoading,setListLoading]=useState(true);
@@ -54,19 +60,29 @@ export default function Console({initialConfigured=false,authIssue}:{initialConf
     if(!response.ok){if(response.status===401)setUser(null);throw new Error(data.error?.message+(data.error?.details?.length?' '+data.error.details.map((d:{field:string;message:string})=>`${d.field}: ${d.message}`).join(' '):''));}return data;
   },[]);
   useEffect(()=>{api('me').then(d=>{setUser(d.user);csrf.current=d.user?.csrf||'';setConfigured(d.configured);setNow(d.today);setPasskeyResult(d.passkeyResult);}).catch(e=>flash(e.message,true)).finally(()=>setLoading(false));},[api,flash]);
-  const viewingReports=view==='Reports';
-  useEffect(()=>{if(!user||user.role==='cashier')return;let live=true;api('reports').then(d=>{if(live)setReport(d);}).catch(e=>flash(e.message,true));return()=>{live=false;};},[api,user,tick,flash,viewingReports]);
-  useEffect(()=>{if(!user||user.role==='cashier')return;let live=true;setListLoading(true);const timeout=setTimeout(()=>{
+  const reportView=compact&&view!=='Reports'?'mobile':view;
+  useEffect(()=>{
+    if(!user||user.role==='cashier')return;
+    let live=true;
+    const load=()=>api('reports').then((d:Report)=>{
+      if(live){setReport(d);setNow(d.as_of);setReportFailed(false)}
+    }).catch(e=>{if(live){setReportFailed(true);flash(e.message,true)}});
+    const resume=()=>{if(!document.hidden)void load()};
+    void load();
+    document.addEventListener('visibilitychange',resume);
+    return()=>{live=false;document.removeEventListener('visibilitychange',resume)};
+  },[api,user,tick,flash,reportView]);
+  useEffect(()=>{if(!compact||!user||user.role==='cashier')return;let live=true;setListLoading(true);const timeout=setTimeout(()=>{
     const p=new URLSearchParams(Object.fromEntries(Object.entries({...filters,q:search,page:String(page),per_page:'15'}).filter(([,v])=>v)));
     api('customers?'+p).then(d=>{if(live){setCustomers(d.data);setTotal(d.total);}}).catch(e=>{if(live)flash(e.message,true)}).finally(()=>{if(live)setListLoading(false)});
-  },200);return()=>{live=false;clearTimeout(timeout);};},[api,user,filters,search,page,tick,flash]);
+  },200);return()=>{live=false;clearTimeout(timeout);};},[api,user,filters,search,page,tick,flash,compact]);
   useEffect(()=>{if(!user)return;let last=0,tail:ReturnType<typeof setTimeout>|undefined;const send=()=>{last=Date.now();tail=undefined;void api('activity','POST',{}).catch(()=>{});};const activity=(event:Event)=>{if(!event.isTrusted)return;if(Date.now()-last>=15000){if(tail)clearTimeout(tail);send();}else if(!tail)tail=setTimeout(send,15000-(Date.now()-last));};const events=['pointerdown','pointermove','keydown','scroll','touchstart'];for(const name of events)window.addEventListener(name,activity,{passive:true});const check=setInterval(()=>{void api('me').then(d=>{if(!d.user)setUser(null);}).catch(()=>{});},30000);return()=>{if(tail)clearTimeout(tail);clearInterval(check);for(const name of events)window.removeEventListener(name,activity);};},[user,api]);
   useEffect(()=>{if(notice){const timeout=setTimeout(()=>setNotice(null),9000);return()=>clearTimeout(timeout);}},[notice]);
   const refresh=(message?:string)=>{setTick(t=>t+1);if(message)flash(message);};
   const openCustomer=async(id:number)=>{try{const data=await api('customers/'+id);setDetails(data.data);}catch(e){flash((e as Error).message,true);}};
   const changeFilter=(key:string,value:string)=>{setFilters(f=>({...f,[key]:value}));setPage(1);};
   const navigate=(next:View,query='')=>{setView(next);if(typeof window!=='undefined'&&window.location.pathname!==viewPaths[next])window.history.pushState(null,'',viewPaths[next]+query);};
-  useEffect(()=>{const listener=()=>{setView(pathView(window.location.pathname));setDetails(null);setTools(false);};window.addEventListener('popstate',listener);return()=>window.removeEventListener('popstate',listener);},[]);
+  useEffect(()=>{const listener=()=>{setView(pathView(window.location.pathname));setQuick('all');setPage(1);setDetails(null);setTools(false);};window.addEventListener('popstate',listener);return()=>window.removeEventListener('popstate',listener);},[]);
   useEffect(()=>{if(!user||user.role==='cashier')return;const match=window.location.pathname.match(/^\/kunden\/([1-9]\d*)$/);if(match)api('customers/'+match[1]).then(result=>setDetails(result.data)).catch(e=>flash(e.message,true));},[user,api,flash]);
   if(loading)return <div className="boot"><div className="brand-icon"><Zap/></div><Loader2 className="spin"/><span>Kundenraum wird geladen …</span></div>;
   if(!user)return <div className="login"><div className="login-story"><a className="brand" href="/"><span className="brand-icon"><Zap size={23}/></span>Kundenraum<span className="brand-period">.</span></a><div className="login-copy"><span className="eyebrow">WENIGER VERWALTEN. MEHR ÜBERBLICK.</span><h1>Alle Konten.<br/>Ein guter Überblick.</h1><p>Kunden, Servicepakete und Zahlungen –<br/>alles an einem sicheren Ort.</p><div className="login-illustration"><div className="illustration-heading"><span className="mini-icon"><ShieldCheck size={20}/></span><span>Service im Blick<small>Gut organisiert. Jeden Tag.</small></span><CheckCircle2 className="green"/></div><div className="illustration-row"><span className="avatar">MK</span><div><b>Deine Kundenkonten</b><small>Laufzeiten und Zahlungen im Überblick</small></div><Badge tone="success">Aktiv</Badge></div><div className="illustration-progress"><span/></div><div className="illustration-foot"><CalendarDays size={17}/> Rechtzeitig erinnert. Nichts vergessen.</div></div></div><span className="login-footer">Für ein Servicegeschäft, das einfach läuft.</span></div><main className="login-form"><div className="login-panel"><span className="mini-icon"><ShieldCheck size={25}/></span><h2>Willkommen zurück</h2><p>Melde dich mit deinem persönlichen Verwaltungskonto an.</p>{typeof window!=='undefined'&&new URLSearchParams(window.location.search).has('auth_error')&&<div className="alert danger">{new URLSearchParams(window.location.search).get('auth_error')==='provider_unavailable'?'Der Anmeldedienst ist noch nicht erreichbar. Starte die vollständige Entwicklungsumgebung mit npm run dev:full und versuche es danach erneut.':new URLSearchParams(window.location.search).get('auth_error')==='rate_limit'?'Zu viele Anmeldeversuche. Bitte später erneut versuchen.':'Die Anmeldung ist fehlgeschlagen. Bitte Konto und MFA prüfen und erneut versuchen.'}</div>}{notice&&<div className="alert danger">{notice.text}</div>}
@@ -76,7 +92,7 @@ export default function Console({initialConfigured=false,authIssue}:{initialConf
   const registration=passkeyResult&&<RegistrationNotice result={passkeyResult} onClose={()=>setPasskeyResult(undefined)}/>;
   if(user.role==='cashier')return <>{registration}<CashierView api={api} name={user.name} now={now} onLogout={logout} logoutError={notice?.error?notice.text:undefined}/></>;
   const mobileNavigate=(next:View)=>{
-    setTools(false);
+    setTools(false);setQuick('all');
     if(next==='Übersicht'){setFilters({});setPage(1);setSearch('');if(location.pathname==='/')history.replaceState(null,'','/')}
     navigate(next);
   };
@@ -90,12 +106,39 @@ export default function Console({initialConfigured=false,authIssue}:{initialConf
     finally{setBusy(false)}
   };
   const heading:Record<Exclude<View,'Reports'>,[string,string]>={Übersicht:['Alles im Blick.','Dein Servicegeschäft auf einen Blick.'],Kunden:['Deine Kunden.','Konten verwalten, Laufzeiten im Blick behalten.'],Import:['Daten zusammenbringen.','Sicher einlesen. In Ruhe prüfen. Gezielt übernehmen.'],Einstellungen:['Gut eingerichtet.','Zugänge und Benachrichtigungen an einem Ort.']};
-  return <div className={compact?mobile.shell:'app-shell'}>
+  const home=view==='Übersicht', isList=home||view==='Kunden';
+  const listing=compact?{customers,total,page}:pageOf(filtered,quick,page);
+  const choose=(key:Quick)=>{
+    if(filters.payment_status)setFilters(desktopFilters);
+    setQuick(key);setPage(1);
+  };
+  const go=(next:View)=>{
+    setSearch('');setFilters({});setQuick('all');setPage(1);window.scrollTo(0,0);
+    if(location.pathname===viewPaths[next]&&next!=='Reports')history.replaceState(null,'',viewPaths[next]);
+    navigate(next);
+  };
+  const shortcut=(key:Quick)=>{
+    go(isList?view:'Kunden');setQuick(key);
+  };
+  const desktopList={
+    filters:{groups:filtered,quick,choose},loading:!report,busy,onPay:book,
+    actions:{onEdit:setEditor,onDetails:setDetails,onRenew:setRenew,onDelete:user.role==='admin'?setDeleting:undefined},
+  };
+  return <div className={compact?mobile.shell:desktop.shell}>
     {registration}
     {compact&&<MobileNavigation user={user} view={view} onNavigate={mobileNavigate} onLogout={logout}/>}
-    <aside className={'sidebar '+(nav?'open':'')}><a href="/" className="brand"><span className="brand-icon"><Zap size={22}/></span>Kundenraum<span className="brand-period">.</span></a><div className="workspace-label">DEIN ARBEITSPLATZ</div><nav aria-label="Hauptnavigation">{(Object.keys(icons) as View[]).map(item=>{const Icon=icons[item];return <button key={item} className={'nav-link '+(view===item?'active':'')} onClick={()=>{navigate(item);setNav(false);}}><Icon size={19}/>{item}{item==='Kunden'&&<span className="nav-count">{report?.customers||0}</span>}{item==='Import'&&<span className="nav-new">CSV / XLSX</span>}</button>;})}</nav><div className="sidebar-bottom"><a className="nav-link" href={registerPasskey}><ShieldCheck size={18}/>Passkey einrichten</a><div className="sidebar-card"><span className="sidebar-card-icon"><ShieldCheck size={21}/></span><b>Alles an einem Ort.</b><p>Mehr Zeit für deine Kunden.<br/>Wir halten den Überblick.</p><span className="online-dot"/> Geschützter Arbeitsbereich</div><div className="user-card"><span className="avatar lime">{user.name.slice(0,2).toUpperCase()}</span><div><b>{user.name}</b><small>{user.role==='admin'?'Administrator':'Mitarbeiter'}</small></div><button className="icon-button" aria-label="Abmelden" onClick={()=>api('logout','POST',{}).then(()=>setUser(null)).catch(e=>flash(e.message,true))}><LogOut size={18}/></button></div></div></aside>{nav&&<button className="nav-scrim" aria-label="Navigation schließen" onClick={()=>setNav(false)}/>}
-    <div className="workspace"><header className="topbar"><div className="breadcrumb"><button className="icon-button mobile-menu" aria-label="Menü öffnen" onClick={()=>setNav(true)}><Menu size={22}/></button><span>Arbeitsplatz</span><ChevronRight size={14}/><b>{view}</b></div><div className="topbar-right"><span className="today"><CalendarDays size={15}/>{now&&new Date(now+'T12:00:00Z').toLocaleDateString('de-DE',{day:'numeric',month:'long',year:'numeric',timeZone:'Europe/Vienna'})}</span><button className="icon-button bell" aria-label="Ablaufende Konten anzeigen" onClick={()=>{navigate('Kunden');setFilters({month:now.slice(5,7),year:now.slice(0,4)});setPage(1);}}><Bell size={20}/>{!!report?.upcoming&&<i/>}</button><span className="avatar small-avatar">{user.name.slice(0,2).toUpperCase()}</span></div></header>
-    <main className="main">
+    {!compact&&<DesktopNavigation user={user} groups={groups} view={view} now={now}
+      quick={isList?quick:'all'} choose={shortcut} onNavigate={go} onLogout={logout}
+      search={isList?search:''} onSearch={value=>{
+        if(!isList)go('Kunden');
+        setPage(1);setSearch(value);
+      }}/>}
+
+    <main className={compact?"main":desktop.main}>
+    {reportFailed&&(!compact||view==='Reports')&&<div className="alert danger" role="alert">
+      Die Kundendaten konnten nicht aktualisiert werden.
+      <button className="text-button" onClick={()=>refresh()}>Erneut versuchen</button>
+    </div>}
     {cards&&<MobileOverview home={view==='Übersicht'} now={now} report={report} rows={customers} total={total}
       loading={listLoading} busy={busy} onPay={book} page={page} search={search} filters={filters}
       onSearch={value=>{setSearch(value);setPage(1)}} onPage={setPage}
@@ -103,21 +146,17 @@ export default function Console({initialConfigured=false,authIssue}:{initialConf
       onTools={()=>{navigate('Kunden');setTools(true)}} onNew={()=>setEditor('new')} onReport={()=>navigate('Reports')}
       actions={{admin:user.role==='admin',onEdit:setEditor,onRenew:setRenew,onDetails:setDetails}}/>}
     {compact&&view==='Kunden'&&tools&&<button className={mobile.tools} onClick={()=>setTools(false)}><ChevronLeft size={17}/>Zur Kartenansicht</button>}
-    {!cards&&view!=='Reports'&&<div className="page-heading"><div><div className="eyebrow">{view==='Übersicht'?'DEIN TÄGLICHER ÜBERBLICK':'KUNDENRAUM / '+view.toUpperCase()}</div><h1>{heading[view][0]}</h1><p>{heading[view][1]}</p></div>{['Übersicht','Kunden'].includes(view)&&<button className="button primary" onClick={()=>setEditor('new')}><Plus size={18}/> Kunde anlegen</button>}{view==='Import'&&<span className="pill"><ShieldCheck size={15}/> Daten bleiben bis zur Freigabe unverändert</span>}</div>}
-    {!cards&&view==='Übersicht'&&<><div className="stats-grid">{[
-      {label:'Kunden gesamt',value:report?.customers,icon:Users,foot:'Alle Servicekonten',tone:'purple'},
-      {label:'Aktive Services',value:report?.active,icon:CheckCircle2,foot:'Laufzeit noch nicht abgelaufen',tone:'green'},
-      {label:'Laufen bald ab',value:report?.upcoming,icon:Clock3,foot:'Heute und in den nächsten 15 Tagen',tone:'orange'},
-      {label:'Offene Zahlungen',value:report?.unpaid.length,icon:CreditCard,foot:'Unbezahlte Servicezeiträume',tone:'red'},
-    ].map(s=><button className="stat-card" key={s.label} onClick={()=>{if(s.tone==='red'){navigate('Reports','?list=all-open');}else{navigate('Kunden');setFilters(s.tone==='green'?{service_status:'active'}:{});setPage(1);}}}><div className="stat-top"><span>{s.label}</span><span className={'stat-icon '+s.tone}><s.icon size={20}/></span></div><strong>{s.value??'—'}</strong><span className="stat-foot">{s.foot}<ArrowUpRight size={15}/></span></button>)}</div>
-      <div className="dashboard-grid"><section className="panel"><div className="panel-heading"><div><h2>Serviceabläufe</h2><p>So verteilen sich deine Laufzeiten</p></div><span className="chart-legend"><i className="green-dot"/> Konten pro Monat</span></div><TrendChart report={report} onSelect={month=>navigate('Reports','?list=expiry&period='+month)}/></section><section className="panel payment-panel"><div className="panel-heading"><div><h2>Zahlungsübersicht</h2><p>Alle Servicezeiträume</p></div><CreditCard size={19} className="muted"/></div><PaymentRing report={report}/><button className="text-button" onClick={()=>navigate('Reports')}>Reports ansehen <ArrowRight size={16}/></button></section></div>
-      <DueOverview api={api} tick={tick} now={now} admin={user.role==='admin'} onOpen={setDetails} onRenew={setRenew} onDelete={setDeleting} flash={flash}/><div className="dashboard-note"><ShieldCheck size={17}/><span>Gut zu wissen: Servicestatus und Zahlungsstatus werden unabhängig voneinander geführt.</span></div>
-    </>}
-    {!cards&&view==='Kunden'&&<CustomersPanel api={api} customers={customers} total={total} page={page} search={search} filters={filters} now={now} admin={user.role==='admin'} onPage={setPage} onSearch={value=>{setSearch(value);setPage(1);}} onFilter={changeFilter} onReset={()=>{setFilters({});setPage(1);}} onOpen={c=>{navigate('Kunden');setDetails(c);window.history.replaceState(null,'','/kunden/'+c.id);}} onEdit={setEditor} onRenew={setRenew} onUpdate={updated=>{setCustomers(list=>list.map(c=>c.id===updated.id?updated:c));refresh();}} refresh={()=>refresh()} flash={flash}/>}
+    {!cards&&view!=='Reports'&&(compact||!isList)&&<div className="page-heading"><div><div className="eyebrow">{view==='Übersicht'?'DEIN TÄGLICHER ÜBERBLICK':'KUNDENRAUM / '+view.toUpperCase()}</div><h1>{heading[view][0]}</h1><p>{heading[view][1]}</p></div>{['Übersicht','Kunden'].includes(view)&&<button className="button primary" onClick={()=>setEditor('new')}><Plus size={18}/> Kunde anlegen</button>}{view==='Import'&&<span className="pill"><ShieldCheck size={15}/> Daten bleiben bis zur Freigabe unverändert</span>}</div>}
+    {!compact&&isList&&<DesktopHeading user={user} groups={groups} home={home} now={now} onNew={()=>setEditor('new')}/>}
+    {!compact&&home&&report&&<TodayStats report={report} groups={groups} choose={shortcut} onReport={()=>navigate('Reports','?list=collected')}/>}
+    {!compact&&home&&<DesktopList {...listing} {...desktopList} now={now} onPage={setPage}
+      onCustomers={()=>go('Kunden')} rail={report&&<MonthRail report={report} onReport={()=>navigate('Reports')} onOpen={setDetails}/>}/>}
+
+    {!cards&&view==='Kunden'&&<CustomersPanel api={api} {...listing} desktop={compact?undefined:desktopList} search={search} filters={compact?filters:desktopFilters} now={now} admin={user.role==='admin'} onPage={setPage} onSearch={value=>{setSearch(value);setPage(1);}} onFilter={changeFilter} onReset={()=>{setFilters({});setPage(1);setQuick("all");}} onOpen={c=>{navigate('Kunden');setDetails(c);window.history.replaceState(null,'','/kunden/'+c.id);}} onEdit={setEditor} onRenew={setRenew} onUpdate={updated=>{setCustomers(list=>list.map(c=>c.id===updated.id?updated:c));refresh();}} refresh={()=>refresh()} flash={flash}/>}
     {view==='Import'&&<UnifiedImport api={api} flash={flash} onDone={()=>refresh()} />}
     {view==='Reports'&&<ReportsView api={api} data={report} onOpen={openCustomer} onChanged={()=>refresh()} flash={flash}/>}
     {view==='Einstellungen'&&(user.role==='admin'?<SettingsView api={api} flash={flash}/>:<section className="panel"><Empty title="Dein persönlicher Zugang" text="Du bist als Mitarbeiter angemeldet. Login-Konten und Integrationen werden von einem Administrator verwaltet."/><div className="permission-note"><ShieldCheck size={18}/> Die Zuordnung Marko, Mirko oder Satem bezeichnet Servicekonten und verleiht keine Zugriffsrechte.</div></section>)}
-    <footer className="main-footer"><span>Kundenraum <b>·</b> Dein Service. Organisiert.</span><a href="/api/v1/openapi.json" target="_blank" rel="noreferrer">API-Dokumentation <ArrowUpRight size={13}/></a></footer></main></div>
+    <footer className="main-footer"><span>Kundenraum <b>·</b> Dein Service. Organisiert.</span><a href="/api/v1/openapi.json" target="_blank" rel="noreferrer">API-Dokumentation <ArrowUpRight size={13}/></a></footer></main>
     {notice&&<div role="status" className={'toast '+(notice.error?'error':'')}><span>{notice.error?<AlertCircle size={19}/>:<CheckCircle2 size={19}/>}</span>{notice.text}<button className="icon-button" aria-label="Meldung schließen" onClick={()=>setNotice(null)}><X size={17}/></button></div>}
     {editor&&<CustomerEditor api={api} value={editor} onClose={()=>setEditor(null)} onSaved={()=>{setEditor(null);refresh('Kundenkonto gespeichert.');}} flash={flash}/>}
     {renew&&<RenewModal api={api} value={renew} now={now} onClose={()=>setRenew(null)} onSaved={()=>{setRenew(null);refresh('Service verlängert. Der bisherige Zeitraum bleibt in der Historie.');}} flash={flash}/>}
@@ -137,15 +176,7 @@ function RegistrationNotice({result,onClose}:{result:PasskeyResult;onClose:()=>v
     <div className="modal-actions"><button className="button primary" onClick={onClose}>Verstanden</button></div>
   </Modal>;
 }
-function CustomerTable({customers,now,onOpen,onEdit,onRenew}:{customers:Customer[];now:string;onOpen:(c:Customer)=>void;onEdit:(c:Customer)=>void;onRenew:(c:Customer)=>void}){return <><div className="table-scroll customer-table-scroll"><table className="customer-table"><thead><tr><th>Kunde / Konto</th><th>MAC-Adresse</th><th>Anbieter / Paket</th><th>Zuordnung</th><th>Serviceende</th><th>Zahlung</th><th><span className="sr-only">Aktionen</span></th></tr></thead><tbody>{customers.map(c=><tr key={c.id}><td><button className="customer-name" onClick={()=>onOpen(c)}><span className={'avatar avatar-'+(c.id%4)}>{c.name.slice(0,2).toUpperCase()}</span><span><b>{c.name}</b><small className="mono">{c.customer_number}{c.needs_completion&&<span className="completion"> · zu ergänzen</span>}</small></span></button></td><td className="mono mac">{c.mac_address||'Zu ergänzen'}</td><td><b className="provider">{c.provider||'—'}</b><small>{c.package_months?`${c.package_months} Monate`:'Paket ergänzen'}</small></td><td><span className="assignee"><i/>{c.assignee||'Zu ergänzen'}</span></td><td><b className="date-value">{fmt(c.service_end)}</b><small><ServiceBadge date={c.service_end} now={now}/></small></td><td><PaymentBadge value={c.payment_status}/></td><td><div className="row-actions"><button className="icon-button" title="Verlängern" aria-label={`${c.name} verlängern`} onClick={()=>onRenew(c)}><RefreshCw size={16}/></button><button className="icon-button" title="Bearbeiten" aria-label={`${c.name} bearbeiten`} onClick={()=>onEdit(c)}><MoreHorizontal size={19}/></button></div></td></tr>)}</tbody></table></div><div className="mobile-customer-list">{customers.map(c=><article className="mobile-customer" key={c.id}><div className="mobile-customer-heading"><button className="customer-name" onClick={()=>onOpen(c)}><span className={'avatar avatar-'+(c.id%4)}>{c.name.slice(0,2).toUpperCase()}</span><span><b>{c.name}</b><small className="mono">{c.customer_number}{c.needs_completion?' · zu ergänzen':''}</small></span></button><button className="icon-button" aria-label={`${c.name} bearbeiten`} onClick={()=>onEdit(c)}><MoreHorizontal size={20}/></button></div><div className="mobile-customer-meta"><span>{c.provider||'Anbieter ergänzen'} · {c.package_months?`${c.package_months} Monate`:'Paket ergänzen'}</span><span className="mono">{c.mac_address||'MAC ergänzen'}</span></div><div className="mobile-customer-status"><div><small>Serviceende</small><b>{fmt(c.service_end)}</b><ServiceBadge date={c.service_end} now={now}/></div><div><small>Zahlung</small><PaymentBadge value={c.payment_status}/></div></div><div className="mobile-customer-actions"><span className="assignee"><i/>{c.assignee||'Zuordnung ergänzen'}</span><button className="button secondary" onClick={()=>onRenew(c)}><RefreshCw size={14}/> Verlängern</button></div></article>)}</div></>;}
-function TrendChart({report,onSelect}:{report:Report|null;onSelect:(month:string)=>void}){
-  const data=(report?.months||[]).slice(-12),max=Math.max(1,...data.map(d=>d.expiries));
-  return <div className="trend-chart">{!data.length?<div className="chart-empty"><ChartNoAxesCombined size={30}/><span>Deine Laufzeiten werden hier sichtbar.</span></div>:<><svg viewBox="0 0 640 200" role="img" aria-label="Serviceabläufe pro Monat">{[0,1,2,3].map(n=><g key={n}><text x="0" y={174-n*50} className="axis-text">{Math.round(max*n/3)}</text><line x1="30" y1={170-n*50} x2="625" y2={170-n*50} stroke="#edf0ec" strokeDasharray="4 4"/></g>)}<defs><linearGradient id="area" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#bedc9d" stopOpacity=".5"/><stop offset="100%" stopColor="#bedc9d" stopOpacity="0"/></linearGradient></defs><path d={`M 40 170 L ${data.map((d,i)=>`${40+i*570/Math.max(1,data.length-1)} ${170-d.expiries/max*145}`).join(' L ')} L ${40+(data.length-1)*570/Math.max(1,data.length-1)} 170 Z`} fill="url(#area)"/><polyline fill="none" stroke="#548b47" strokeWidth="2.5" points={data.map((d,i)=>`${40+i*570/Math.max(1,data.length-1)},${170-d.expiries/max*145}`).join(' ')}/>{data.map((d,i)=><circle key={d.month} cx={40+i*570/Math.max(1,data.length-1)} cy={170-d.expiries/max*145} r="4" fill="#548b47"><title>{monthLabel(d.month)}: {d.expiries} Abläufe</title></circle>)}</svg><div className="chart-labels">{data.map(d=><button className="text-button" key={d.month} onClick={()=>onSelect(d.month)}>{monthLabel(d.month)}</button>)}</div></>}</div>;
-}
-function PaymentRing({report}:{report:Report|null}){
-  const paid=report?.periods.filter(p=>p.payment_status==='Bezahlt').length||0,unpaid=report?.unpaid.length||0,unknown=(report?.periods.length||0)-paid-unpaid,total=paid+unpaid+unknown;
-  return <div className="payment-summary"><div className="donut" style={{background:total?`conic-gradient(#9fbd77 0 ${paid/total*360}deg,#edac88 ${paid/total*360}deg ${(paid+unpaid)/total*360}deg,#e8eae4 ${(paid+unpaid)/total*360}deg 360deg)`:'#e8eae4'}}><div><strong>{total}</strong><span>Zeiträume</span></div></div><div className="donut-legend">{[['Bezahlt',paid,'green-dot'],['Unbezahlt',unpaid,'orange-dot'],['Unbekannt',unknown,'gray-dot']].map(([label,n,tone])=><div key={label}><span><i className={String(tone)}/>{label}</span><b>{n}</b></div>)}</div></div>;
-}
+
 function CustomerEditor({api,value,onClose,onSaved,flash}:{api:Api;value:Customer|'new';onClose:()=>void;onSaved:()=>void;flash:(s:string,e?:boolean)=>void}){
   const initial={payment_method:'',payment_account:'',cashier_subject:'',name:'',phone:'',postal_code:'',address:'',mac_address:'',mac_mode:'mac',provider:'',assignee:'',points:'',package_months:'12',service_start:new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Vienna'}).format(new Date()),service_end:'',due_date:'',payment_status:'Unbezahlt',comment:'',consent:false,consent_note:''};
   if(value!=='new')for(const k of Object.keys(initial)){(initial as Record<string,unknown>)[k]=['points','package_months'].includes(k)?value[k as keyof Customer]==null?'':String(value[k as keyof Customer]):value[k as keyof Customer]??'';}
