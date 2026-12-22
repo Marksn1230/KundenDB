@@ -19,7 +19,7 @@ test('REST, OIDC/PKCE, Rollen, CSRF, widerrufbare Sitzungen und responsive Brows
   if(!existsSync(path.join(process.env.NEXT_DIST_DIR||'.next','BUILD_ID')))throw new Error('Vor dem HTTP-Test npm run build ausführen.');
   const {privateKey,publicKey}=await generateKeyPair('RS256'),jwk=await exportJWK(publicKey);Object.assign(jwk,{kid:'fixture-key',alg:'RS256',use:'sig'});
   let issuer='',origin='',tokenDiagnostic='';const codes=new Map<string,{nonce:string;challenge:string;redirect:string}>();
-  let discoveryUnavailable=true;
+  let discoveryUnavailable=true,browserSubject='fixture-admin';
   const identityUsers=new Map<string,any>();const identityOperations:any[]=[];
   const iat=Math.floor(Date.now()/1000);
   const fixture=createServer(async(req,res)=>{
@@ -57,11 +57,13 @@ test('REST, OIDC/PKCE, Rollen, CSRF, widerrufbare Sitzungen und responsive Brows
     if(url.pathname.endsWith('/token')){
       const code=codes.get(body.get('code')||'');codes.delete(body.get('code')||'');
       if(!code||body.get('client_secret')!=='fixture-client-secret'||createHash('sha256').update(body.get('code_verifier')||'').digest('base64url')!==code.challenge||body.get('redirect_uri')!==code.redirect){tokenDiagnostic=JSON.stringify({code_found:!!code,secret_match:body.get('client_secret')==='fixture-client-secret',pkce_match:!!code&&createHash('sha256').update(body.get('code_verifier')||'').digest('base64url')===code.challenge,redirect_match:body.get('redirect_uri')===code?.redirect});return send({error:'invalid_grant'},400);}
-      const idToken=await new SignJWT({nonce:code.nonce,acr:'2'}).setProtectedHeader({alg:'RS256',kid:'fixture-key'}).setIssuer(issuer).setSubject('fixture-admin').setAudience('fixture-client').setIssuedAt().setExpirationTime('15m').sign(privateKey);
-      return send({access_token:'fixture-admin',token_type:'Bearer',expires_in:900,id_token:idToken});
+      const idToken=await new SignJWT({nonce:code.nonce,acr:'2'}).setProtectedHeader({alg:'RS256',kid:'fixture-key'}).setIssuer(issuer).setSubject(browserSubject).setAudience('fixture-client').setIssuedAt().setExpirationTime('15m').sign(privateKey);
+      return send({access_token:browserSubject,token_type:'Bearer',expires_in:900,id_token:idToken});
     }
     if(url.pathname.endsWith('/introspect')){
-      const token=body.get('token')||'';if(!['fixture-admin','fixture-employee','fixture-no-mfa','fixture-wrong-aud'].includes(token))return send({active:false});
+      const token=body.get('token')||'';
+      if(token==='fixture-cashier')return send({active:true,sub:token,preferred_username:'kasse@example.invalid',name:'Demo Kasse',iat,exp:iat+3600,iss:issuer,aud:'kundenraum-api',acr:'1',realm_access:{roles:['kassierer']}});
+      if(!['fixture-admin','fixture-employee','fixture-no-mfa','fixture-wrong-aud'].includes(token))return send({active:false});
       return send({active:true,sub:token==='fixture-employee'?'fixture-employee':'fixture-admin',preferred_username:token==='fixture-employee'?'mitarbeiter@example.invalid':'admin@example.invalid',name:token==='fixture-employee'?'Demo Mitarbeiter':'Demo Administrator',iat,exp:iat+3600,iss:issuer,aud:token==='fixture-wrong-aud'?'other-api':'kundenraum-api',acr:token==='fixture-no-mfa'?'1':'2',realm_access:{roles:[token==='fixture-employee'?'mitarbeiter':'administrator']}});
     }
     return send({error:'not_found'},404);
@@ -177,9 +179,63 @@ test('REST, OIDC/PKCE, Rollen, CSRF, widerrufbare Sitzungen und responsive Brows
     await page.getByRole('checkbox',{name:'Nur bestehende Kunden aktualisieren',exact:true}).uncheck();await page.locator('input[type=file]').setInputFiles({name:'ohne-ende.csv',mimeType:'text/csv',buffer:Buffer.from('Name;MAC-Adresse\nBrowser ohne Ende;Browser.NoEnd')});await page.getByRole('button',{name:'Vorschau erstellen'}).click();await page.getByRole('checkbox',{name:'Zeile 2 freigeben',exact:true}).check();await page.getByRole('button',{name:'Auswahl importieren'}).click();await page.getByRole('button',{name:'Jetzt importieren'}).click();await page.getByText('Import abgeschlossen',{exact:true}).waitFor();const undated=await(await call('customers?q=Browser%20ohne%20Ende','fixture-admin')).json();assert.equal(undated.data[0].service_end,null);
     await page.locator('.nav-link').filter({hasText:'Reports'}).click();await page.getByRole('heading',{name:'Monatsreport'}).waitFor();await page.screenshot({path:'test-results/reports-desktop.png',fullPage:true,animations:'disabled'});
     await page.locator('.nav-link').filter({hasText:'Einstellungen'}).click();await page.getByRole('button',{name:'Datenbank-Backup',exact:true}).click();assert.equal(await page.getByRole('button',{name:'Backup erstellen und herunterladen',exact:true}).isDisabled(),true);
-    await page.setViewportSize({width:390,height:844});await page.getByRole('button',{name:'Menü öffnen'}).click();await page.locator('.nav-link').filter({hasText:'Übersicht'}).click();await page.getByRole('heading',{name:'Alles im Blick.'}).waitFor();await page.screenshot({path:'test-results/dashboard-mobile.png',fullPage:true,animations:'disabled'});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true,JSON.stringify(await page.evaluate(()=>Array.from(document.querySelectorAll('body *')).map(e=>({tag:e.tagName,cls:e.className,right:Math.round(e.getBoundingClientRect().right)})).filter(e=>e.right>window.innerWidth+2).slice(0,20))));
-    await page.getByRole('button',{name:'Menü öffnen'}).click();await page.locator('.nav-link').filter({hasText:'Kunden'}).click();assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);await page.screenshot({path:'test-results/customers-mobile.png',fullPage:true,animations:'disabled'});
+    await page.setViewportSize({width:390,height:844});
+    const navigation=page.getByRole('navigation',{name:'Hauptnavigation'});
+    await navigation.getByRole('button',{name:'Übersicht'}).click();
+    await page.getByRole('heading',{name:/Übersicht/}).waitFor();
+    const card=page.locator('[data-customer="1"]');
+    await card.waitFor();
+    const customer=(await(await call('customers/1','fixture-admin')).json()).data;
+    assert.equal(await page.getByRole('button',{name:'Alle',exact:true}).getAttribute('aria-pressed'),'true');
+    for(const value of [customer.name,customer.customer_number,customer.mac_address,customer.phone||'Nicht angegeben','31.12.2029',customer.payment_status]){
+      assert.ok(await card.getByText(value,{exact:true}).isVisible(),value+' fehlt in der Übersicht');
+    }
+    await card.click();
+    await page.getByRole('dialog',{name:customer.name}).getByRole('button',{name:'Verlängern'}).waitFor();
+    await page.getByRole('button',{name:'Schließen',exact:true}).click();
+    await page.getByRole('button',{name:'Bezahlt',exact:true}).click();
+    await page.locator('[data-customer]').filter({hasText:'Bezahlt'}).first().waitFor();
+    await page.waitForFunction(()=>![...document.querySelectorAll('[data-customer]')].some(c=>c.textContent?.includes('Unbezahlt')));
+    await page.getByRole('button',{name:'Alle',exact:true}).click();
+    await card.waitFor();
+    await page.evaluate(()=>window.scrollTo(0,0));
+    await page.screenshot({path:'test-results/dashboard-mobile.png',fullPage:true,animations:'disabled'});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true,JSON.stringify(await page.evaluate(()=>Array.from(document.querySelectorAll('body *')).map(e=>({tag:e.tagName,cls:e.className,right:Math.round(e.getBoundingClientRect().right)})).filter(e=>e.right>window.innerWidth+2).slice(0,20))));
+    await navigation.getByRole('button',{name:'Kunden'}).click();
+    await card.waitFor();
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);await page.screenshot({path:'test-results/customers-mobile.png',fullPage:true,animations:'disabled'});
     assert.deepEqual(pageErrors,[]);
+  });
+  await t.test('PWA auf dem Tablet, Passkey-Registrierung und Offline-Hinweis ohne Kundendaten',async()=>{
+    await page.setViewportSize({width:1024,height:820});
+    await page.locator('[data-customer="1"]').click();
+    await page.getByRole('complementary',{name:'Kundendetails'}).getByRole('button',{name:'Bearbeiten'}).waitFor();
+    await page.getByRole('button',{name:'Mehr',exact:true}).click();
+    const menu=page.getByRole('dialog');
+    await menu.getByRole('button',{name:'App installieren'}).waitFor();
+    const href=await menu.getByRole('link',{name:'Passkey einrichten'}).getAttribute('href');
+    const location=(await fetch(origin+href,{redirect:'manual'})).headers.get('location')!;
+    const params=new URL(location).searchParams;
+    assert.equal(params.get('kc_action'),'webauthn-register-passwordless');
+    assert.equal(params.get('acr_values'),'2');
+    assert.equal(params.get('prompt'),'login');
+    assert.equal(params.get('code_challenge_method'),'S256');
+    await menu.getByRole('button',{name:'Schließen'}).click();
+    const manifest=await (await fetch(origin+'/manifest.webmanifest')).json();
+    assert.equal(manifest.display,'standalone');
+    for(const icon of manifest.icons)assert.equal((await fetch(origin+icon.src)).status,200);
+    await page.evaluate(async()=>{await navigator.serviceWorker.ready});
+    await page.waitForFunction(()=>!!navigator.serviceWorker.controller);
+    assert.deepEqual(await page.evaluate(()=>caches.keys()),[]);
+    const offline=await context.newPage();
+    try{
+      await context.setOffline(true);
+      await offline.goto(origin+'/kunden');
+      await offline.getByText('Du bist offline.').waitFor({timeout:4000});
+      assert.doesNotMatch(await offline.locator('body').innerText(),/Fiktives API-Konto/);
+    }finally{
+      await context.setOffline(false);
+      await offline.close();
+    }
   });
   await t.test('Reports: Bezahl-Button bucht den angezeigten historischen oder aktuellen Zeitraum und offene Posten ohne Datum',async()=>{
     const created=await call('customers','fixture-admin','POST',{name:'Report Zahlungsaktion',mac_mode:'identifier',mac_address:'Report.Payment.Test',provider:'Art',assignee:'Marko',package_months:12,service_start:'2025-01-31',payment_status:'Unbezahlt'});assert.equal(created.status,201);const c=await created.json();
@@ -567,6 +623,49 @@ test('REST, OIDC/PKCE, Rollen, CSRF, widerrufbare Sitzungen und responsive Brows
       await page.screenshot({path:'test-results/google-fehler.png',animations:'disabled'});
       throw error;
     } finally {page.setDefaultTimeout(30000);}
+  });
+  await t.test('PWA für Kassierer zeigt nur die eigenen offenen Kunden und bestätigt Zahlungen erst nach dem Speichern',async()=>{
+    const cash=await browser.newContext({viewport:{width:412,height:915},hasTouch:true});
+    try{
+      const p=await cash.newPage();
+      p.setDefaultTimeout(6000);
+      browserSubject='fixture-cashier';
+      await p.goto(origin+'/');
+      await p.getByRole('heading',{name:'Meine Liste'}).waitFor();
+      assert.equal(await p.locator('[data-customer]').count(),0);
+      assert.equal(await p.getByRole('button',{name:'Reports'}).count(),0);
+      const created=await call('customers','fixture-admin','POST',{
+        name:'Kassenkunde',mac_address:'02:16:35:12:34:93',phone:'+436641234593',provider:'Art',
+        assignee:'Marko',package_months:12,service_start:'2026-03-10',payment_status:'Unbezahlt',cashier_subject:browserSubject,
+      });
+      assert.equal(created.status,201);
+      const customer=await created.json();
+      await p.reload();
+      const card=p.locator('[data-customer]');
+      await card.waitFor();
+      assert.equal(await card.count(),1);
+      for(const value of [customer.name,customer.customer_number,customer.mac_address,customer.phone,'10.03.2027','Unbezahlt']){
+        assert.ok(await card.getByText(value,{exact:true}).isVisible());
+      }
+      await card.click();
+      const pay=p.getByRole('button',{name:'Als bezahlt markieren'});
+      await p.getByRole('textbox',{name:'Kommentar'}).fill('Beim Kunden kassiert');
+      assert.ok(await pay.isDisabled());
+      await p.getByRole('button',{name:'Kommentar speichern'}).click();
+      await p.getByText('Kommentar gespeichert.').waitFor();
+      await pay.click();
+      await p.getByRole('button',{name:'Abbrechen'}).click();
+      assert.equal((await(await call('customers/'+customer.id,'fixture-admin')).json()).data.payment_status,'Unbezahlt');
+      await pay.click();
+      await p.getByRole('button',{name:'Zahlung bestätigen'}).click();
+      await p.getByText('Keine offenen Kunden.').waitFor();
+      const saved=(await(await call('customers/'+customer.id,'fixture-admin')).json()).data;
+      assert.equal(saved.comment,'Beim Kunden kassiert');
+      assert.equal(saved.payment_status,'Bezahlt');
+    }finally{
+      browserSubject='fixture-admin';
+      await cash.close();
+    }
   });
   await t.test('Sitzungscookies sind HttpOnly/Strict, CSRF ist verpflichtend, Logout widerruft serverseitig',async()=>{
     const cookies=await context.cookies(),session=cookies.find(c=>c.name==='kr_session')!;assert.equal(session.httpOnly,true);assert.equal(session.sameSite,'Strict');

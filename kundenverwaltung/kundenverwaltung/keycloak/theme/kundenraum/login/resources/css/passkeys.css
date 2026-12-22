@@ -1,0 +1,32 @@
+.login-symbol {display:none}
+#authenticateWebAuthnButton, #kc-content #cancelWebAuthnAIA {
+  display:flex;align-items:center;justify-content:center;min-height:48px;width:100%;margin-top:12px;
+  background:#edf6e9;border:1px solid #cfe0ce;border-radius:12px;color:#123d31;text-decoration:none;
+  font:600 15px system-ui,sans-serif;box-shadow:none;
+}
+#authenticateWebAuthnButton:hover {background:#d7f8b4}
+@media (max-width:1180px), (pointer:coarse) and (max-width:1440px), (display-mode:standalone) {
+  body.login-pf {background:#f5f8f5;font-family:system-ui,sans-serif}
+  body>.login {display:block;min-height:100dvh;background:#f5f8f5}
+  .login .login-story {
+    display:flex;align-items:center;justify-content:center;gap:14px;min-height:0;
+    padding:calc(26px + env(safe-area-inset-top)) 16px 21px;border-radius:0 0 32px 32px;
+    background:radial-gradient(ellipse at 86% 0,#265a42,transparent 65%),#123d31
+  }
+  .login .login-story::after,.login .login-copy,.login .login-footer {display:none}
+  .login .brand {color:white;text-decoration:none;font-size:21px}
+  .login .brand-icon {background:#c9f398;color:#123d31;font-size:25px;border-radius:10px}
+  .login .login-symbol {display:block;color:#ceefc2;width:126px}
+  .login .login-form {background:transparent;padding:32px max(22px,env(safe-area-inset-right)) 32px max(22px,env(safe-area-inset-left));min-height:0;display:block}
+  .login .login-pf-page {margin:auto;padding:0;width:100%}
+  #kc-page-title {font-family:inherit;font-weight:690;font-size:25px;color:#123d31;margin-bottom:16px;line-height:1.25}
+  #kc-content input:not([type=hidden],[type=checkbox]) {font:500 16px system-ui,sans-serif;height:49px;border:1px solid #d5e0d9;border-radius:12px}
+  #kc-content input[type=submit] {background:#123d31;color:white;font-weight:640}
+  #kc-content .form-group {margin-bottom:10px}
+  #kc-content label {font:520 14px system-ui,sans-serif;color:#465f54}
+  #kc-content .pf-c-input-group button {height:46px;min-width:42px;border-radius:10px}
+  #kc-form-buttons {margin:0}
+  #kc-content a,#kc-content p {overflow-wrap:anywhere}
+  #kc-totp-secret-qr-code {max-width:100%;height:auto}
+}
+@media (max-height:680px) { .login .login-symbol {display:none} }

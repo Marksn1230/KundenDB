@@ -1,5 +1,30 @@
 import {readFileSync} from 'node:fs';
+
+// Keep existing RP IDs and credentials. Registration is always an explicit user action.
+export async function syncPasskeys(admin){
+ const realm=JSON.parse(readFileSync(new URL('../keycloak/kundenraum-realm.json',import.meta.url),'utf8'));
+ const action=realm.requiredActions.find(a=>a.alias==='webauthn-register-passwordless');
+ const findAction=async()=> (await (await admin('/authentication/required-actions')).json()).find(a=>a.alias===action.alias);
+ let existing=await findAction();
+ if(!existing){
+   await admin('/authentication/register-required-action','POST',{providerId:action.providerId,name:action.name});
+   existing=await findAction();
+ }
+ if(!existing)throw new Error('Passkey-Registrierung fehlt in Keycloak.');
+ if(!existing.enabled||existing.defaultAction){
+   await admin('/authentication/required-actions/'+action.alias,'PUT',{...existing,enabled:true,defaultAction:false});
+ }
+ // Keycloak replaces the whole passwordless policy on an update, including the RP ID.
+ const current=await (await admin('')).json();
+ const passwordless=source=>Object.fromEntries(Object.entries(source).filter(([key])=>key.startsWith('webAuthnPolicyPasswordless')));
+ const desired=passwordless(realm);
+ if(Object.entries(desired).some(([key,value])=>current[key]!==value)){
+   await admin('','PUT',{...passwordless(current),...desired});
+ }
+}
+
 export async function syncWorkflows(admin){
+ await syncPasskeys(admin);
  const config=JSON.parse(readFileSync(new URL('../keycloak/kundenraum-realm.json',import.meta.url),'utf8'));
  await admin('','PUT',{ssoSessionIdleTimeout:3600,clientSessionIdleTimeout:3600,ssoSessionMaxLifespan:28800,clientSessionMaxLifespan:28800});
  const roles=await(await admin('/roles')).json();if(!roles.some(r=>r.name==='kassierer'))await admin('/roles','POST',{name:'kassierer',description:'Eigene offene Kunden kassieren'});

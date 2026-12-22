@@ -1,3 +1,4 @@
+import {syncPasskeys} from './identity-workflows.mjs';
 import {existsSync,readFileSync,writeFileSync,mkdirSync,mkdtempSync,renameSync,readdirSync,openSync,closeSync,createReadStream,createWriteStream,cpSync} from 'node:fs';
 import path from 'node:path';
 import {spawn} from 'node:child_process';
@@ -120,6 +121,7 @@ if(!managementScope)throw new Error('Keycloak kc-admin-api-Clientscope fehlt. Ke
 const optionalScopes=await(await admin('/clients/'+webClient.id+'/optional-client-scopes')).json();
 if(!optionalScopes.some(scope=>scope.id===managementScope.id))await admin('/clients/'+webClient.id+'/optional-client-scopes/'+managementScope.id,'PUT');
 await admin('','PUT',{loginTheme:'kundenraum',verifyEmail:false});
+await syncPasskeys(admin);
 const userProfile=await(await admin('/users/profile')).json();
 for(const attribute of userProfile.attributes)if(['email','firstName','lastName'].includes(attribute.name))delete attribute.required;
 await admin('/users/profile','PUT',userProfile);

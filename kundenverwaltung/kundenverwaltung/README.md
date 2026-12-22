@@ -8,6 +8,22 @@ Deutschsprachige Kundenverwaltung mit Next.js 16.5.3, TypeScript, OIDC/Keycloak,
 
 [Sicherheitsupdate und Scanergebnisse vom 21. Dezember 2026](docs/SECURITY-UPDATES.md)
 
+## Als App auf Handy und Tablet
+
+Kundenraum unter der gewohnten HTTPS-Adresse öffnen und anmelden. In der mobilen Ansicht unter **Mehr → App installieren** dem Dialog folgen. Kassierer finden den Eintrag unter **Konto**.
+
+- Auf dem iPhone oder iPad in Safari **Teilen → Zum Home-Bildschirm** wählen. Falls angeboten, **Als Web-App öffnen** einschalten.
+- Auf Samsung und anderen Android-Geräten in Chrome **⋮ → Zum Startbildschirm hinzufügen → Installieren** wählen, falls der Browser keinen Installationsdialog zeigt.
+- Unter **Mehr** bzw. **Konto → Passkey einrichten** erneut anmelden und dem Gerätedialog folgen. Bei der nächsten Anmeldung **Anmelden mit Passkey** wählen. Die bestehende OTP-Regel gilt weiterhin. Die Anmeldung mit Passwort bleibt möglich.
+
+**Übersicht** startet mit **Alle**. Jede Karte zeigt Name und Kundennummer, MAC-Adresse oder Kennung, Telefon, Serviceende und Zahlungsstatus. Bei fehlenden Angaben wird das Feld gekennzeichnet. **Unbekannt** bleibt ein eigener Zahlungsstatus. Beim Antippen öffnen sich die weiteren Angaben und Aktionen, auf Tablets neben der Liste. Die Monatsleiste zeigt die im Monat erfassten Eingänge und die noch unbezahlten, in diesem Monat fälligen Zeiträume. Antippen öffnet den Report.
+
+Unter **Kunden → Filter, Export & Sammelaktionen** bleiben die erweiterten Werkzeuge und der manuelle Kontaktabgleich erreichbar. Kassierer sehen ausschließlich ihre eigenen offenen Kunden. Änderungen am Kommentar zuerst speichern, dann den angezeigten Servicezeitraum prüfen und die Zahlung bestätigen.
+
+Die App benötigt eine Verbindung. Der Service Worker zeigt bei einem fehlgeschlagenen Seitenaufruf einen allgemeinen Offline-Hinweis. Er speichert keine Kundendaten und stellt keine Zahlungen in eine Warteschlange. Nach einem Verbindungsabbruch den Zahlungsstatus neu laden und prüfen.
+
+Das reguläre Serverupdate gleicht die optionale Passkey-Registrierung mit Keycloak ab. Beim Serverumzug die bisherige öffentliche Anmeldedomain beibehalten, damit eingerichtete Passkeys für sie gültig bleiben.
+
 ## Lokal unter Windows starten
 
 Node.js ab 26.15.1 aus der 26er-Reihe und npm verwenden. Die Befehle im **inneren Projekt** ausführen.

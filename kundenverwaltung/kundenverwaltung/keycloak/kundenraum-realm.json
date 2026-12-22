@@ -28,6 +28,10 @@
   "accessCodeLifespanUserAction": 900,
   "actionTokenGeneratedByAdminLifespan": 1800,
   "passwordPolicy": "length(15) and hashAlgorithm(argon2) and notUsername(undefined) and notEmail(undefined) and passwordHistory(5)",
+  "webAuthnPolicyPasswordlessRpEntityName": "Kundenraum",
+  "webAuthnPolicyPasswordlessResidentKey": "required",
+  "webAuthnPolicyPasswordlessUserVerificationRequirement": "required",
+  "webAuthnPolicyPasswordlessPasskeysEnabled": true,
   "otpPolicyType": "totp",
   "otpPolicyAlgorithm": "HmacSHA256",
   "otpPolicyDigits": 6,
@@ -104,6 +108,15 @@
       "enabled": true,
       "defaultAction": false,
       "priority": 30
+    },
+    {
+      "alias": "webauthn-register-passwordless",
+      "name": "Passkey registrieren",
+      "providerId": "webauthn-register-passwordless",
+      "enabled": true,
+      "defaultAction": false,
+      "priority": 80,
+      "config": {}
     }
   ],
   "clients": [

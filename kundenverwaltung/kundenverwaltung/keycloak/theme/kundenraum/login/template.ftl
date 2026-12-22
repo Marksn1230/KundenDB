@@ -98,7 +98,8 @@
     </#if>
 </head>
 
-<body class="${properties.kcBodyClass!}" data-page-id="login-${pageId}"><div class="login"><aside class="login-story"><a class="brand" href="/"><span class="brand-icon">ϟ</span>Kundenraum.</a><div class="login-copy"><span class="eyebrow">WENIGER VERWALTEN. MEHR ÜBERBLICK.</span><h1>Alle Konten.<br>Ein guter Überblick.</h1><p>Kunden, Servicepakete und Zahlungen –<br>alles an einem sicheren Ort.</p><div class="login-illustration"><div class="illustration-heading"><b>Service im Blick</b></div><p>Deine Kunden. Deine Laufzeiten. Deine Zahlungen.</p><div class="illustration-progress"><span></span></div><div class="illustration-foot">Rechtzeitig erinnert. Nichts vergessen.</div></div></div><span class="login-footer">Für ein Servicegeschäft, das einfach läuft.</span></aside><main class="login-form">
+<body class="${properties.kcBodyClass!}" data-page-id="login-${pageId}">
+<#include "brand.ftl">
 <div class="${properties.kcLoginClass!}">
     <div id="kc-header" class="${properties.kcHeaderClass!}">
         <div id="kc-header-wrapper"

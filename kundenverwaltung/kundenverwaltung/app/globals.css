@@ -61,3 +61,5 @@
   .contacts-result{gap:9px;padding:14px 12px}
   .contacts-result>svg{display:none}
 }
+
+.app-shell .sidebar{overflow-y:auto}.app-shell .sidebar-bottom{padding-top:24px}

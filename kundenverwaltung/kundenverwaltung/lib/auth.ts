@@ -66,13 +66,14 @@ export async function rateLimit(key: string, max = 20, interval = 900000) {
         await run('INSERT INTO rate_limits(key,attempts,reset_at) VALUES(?,1,?) ON CONFLICT(key) DO UPDATE SET attempts=rate_limits.attempts+1', key, Date.now() + interval);
     });
 }
-export async function login(returnTo='/') {
+export async function login(returnTo='/', registerPasskey=false) {
     await rateLimit('login', 100);
     const config = await provider(), state = oidc.randomState(), verifier = oidc.randomPKCECodeVerifier(), nonce = oidc.randomNonce();
     await run('DELETE FROM oauth_attempts WHERE expires_at<?', Date.now());
     await run('INSERT INTO oauth_attempts(state,verifier,nonce,expires_at,return_to) VALUES(?,?,?,?,?)', state, verifier, nonce, Date.now() + 300000, safeReturnTo(returnTo));
     (await cookies()).set('kr_oauth', state, { httpOnly: true, secure: secure(), sameSite: 'lax', path: '/', maxAge: 300 });
     return oidc.buildAuthorizationUrl(config, { redirect_uri: appUrl() + '/api/auth/callback', scope: 'openid profile', state, nonce,
+        ...(registerPasskey ? {kc_action:'webauthn-register-passwordless', prompt:'login'} : {}),
         code_challenge: await oidc.calculatePKCECodeChallenge(verifier), code_challenge_method: 'S256', acr_values: '2' });
 }
 async function authenticateToken(token: string): Promise<Actor> {
