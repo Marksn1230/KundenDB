@@ -57,7 +57,7 @@ export function MobileNavigation({user,view,onNavigate,onLogout}:Props) {
         <InstallApp/>
         {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- OIDC requires a document navigation and must not be prefetched. */}
         <a className={styles.menuItem} href={registerPasskey}><Fingerprint size={21}/>Passkey einrichten</a>
-        <p className={styles.help}>Melde dich erneut an und bestätige den Passkey auf deinem Gerät. Danach kannst du je nach Gerät Face ID, Fingerabdruck oder die Geräte-PIN verwenden. Eine zusätzliche Code-Abfrage bleibt möglich.</p>
+        <p className={styles.help}>Melde dich erneut an. Wähle beim Erstellen 1Password oder deinen bevorzugten Anbieter. Warte anschließend auf die Bestätigung von Kundenraum. Eine zusätzliche Code-Abfrage bleibt möglich.</p>
         <button className={styles.menuItem} onClick={()=>{setMenu(false);onLogout()}}><LogOut size={20}/>Abmelden</button>
       </div>
     </Modal>}

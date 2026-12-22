@@ -13,7 +13,7 @@ import {previewBulk,commitBulk} from '@/lib/bulk';
 import {countries} from '@/lib/phone';
 import {exportContacts, type ContactRow} from '@/lib/contact-export';
 import { z } from 'zod';
-import { authorize, configured, rateLimit, loginAccounts, logout, manageIdentity, recordActivity,requireFreshAdmin } from '@/lib/auth';
+import { authorize, configured, takePasskeyResult, rateLimit, loginAccounts, logout, manageIdentity, recordActivity,requireFreshAdmin } from '@/lib/auth';
 import { all, audit, get, run,withBusinessLease, businessTransaction as transaction } from '@/lib/db';
 import { createCustomer, customer, filteredCustomers, renewCustomer, reports, setPayment, updateCustomer, checkVersion } from '@/lib/customers';
 import { AppError, customerSchema, customerPatchSchema, dateSchema, fail, payments, renewalPreview, today } from '@/lib/domain';
@@ -47,7 +47,8 @@ async function dispatch(request: Request, context: Context) {
         if (endpoint === 'me' && method === 'GET') {
             try {
                 const actor = await authorize(request);
-                return json({ user: actor, configured: configured(), today: today() });
+                const passkeyResult = actor.csrf ? await takePasskeyResult() : undefined;
+                return json({ user: actor, configured: configured(), today: today(), passkeyResult });
             }
             catch (e) {
                 if (e instanceof AppError && e.status === 401)

@@ -66,14 +66,22 @@ export async function rateLimit(key: string, max = 20, interval = 900000) {
         await run('INSERT INTO rate_limits(key,attempts,reset_at) VALUES(?,1,?) ON CONFLICT(key) DO UPDATE SET attempts=rate_limits.attempts+1', key, Date.now() + interval);
     });
 }
+const oauthLifetime = 300;
+const passkeyAction = 'webauthn-register-passwordless';
+const noticeName = 'kr_passkey_result';
+const noticePath = '/api/v1/me';
+export type PasskeyResult = 'registered' | 'cancelled' | 'unconfirmed';
+
 export async function login(returnTo='/', registerPasskey=false) {
     await rateLimit('login', 100);
     const config = await provider(), state = oidc.randomState(), verifier = oidc.randomPKCECodeVerifier(), nonce = oidc.randomNonce();
     await run('DELETE FROM oauth_attempts WHERE expires_at<?', Date.now());
-    await run('INSERT INTO oauth_attempts(state,verifier,nonce,expires_at,return_to) VALUES(?,?,?,?,?)', state, verifier, nonce, Date.now() + 300000, safeReturnTo(returnTo));
-    (await cookies()).set('kr_oauth', state, { httpOnly: true, secure: secure(), sameSite: 'lax', path: '/', maxAge: 300 });
+    await run('INSERT INTO oauth_attempts(state,verifier,nonce,expires_at,return_to) VALUES(?,?,?,?,?)', state, verifier, nonce, Date.now() + oauthLifetime * 1000,
+        // A normal return destination always begins with "/" and cannot set this marker.
+        registerPasskey ? passkeyAction : safeReturnTo(returnTo));
+    (await cookies()).set('kr_oauth', state, { httpOnly: true, secure: secure(), sameSite: 'lax', path: '/', maxAge: oauthLifetime });
     return oidc.buildAuthorizationUrl(config, { redirect_uri: appUrl() + '/api/auth/callback', scope: 'openid profile', state, nonce,
-        ...(registerPasskey ? {kc_action:'webauthn-register-passwordless', prompt:'login'} : {}),
+        ...(registerPasskey ? {kc_action:passkeyAction, prompt:'login'} : {}),
         code_challenge: await oidc.calculatePKCECodeChallenge(verifier), code_challenge_method: 'S256', acr_values: '2' });
 }
 async function authenticateToken(token: string): Promise<Actor> {
@@ -104,6 +112,38 @@ async function authenticateToken(token: string): Promise<Actor> {
     await run('INSERT INTO principals(subject,username,name,role) VALUES(?,?,?,?) ON CONFLICT(subject) DO UPDATE SET username=excluded.username,name=excluded.name,role=excluded.role', actor.subject, actor.username, actor.name, role);
     return actor;
 }
+// A successful OIDC login can also follow a cancelled action. A callback
+// parameter alone does not establish that Keycloak accepted a new passkey.
+async function registrationResult(url: URL, actor: Actor, started: number): Promise<PasskeyResult> {
+    if (url.searchParams.get('kc_action') !== passkeyAction) return 'unconfirmed';
+    const status = url.searchParams.get('kc_action_status');
+    if (status === 'cancelled') return 'cancelled';
+    if (status !== 'success') return 'unconfirmed';
+    try {
+        const response = await adminRequest('/users/' + encodeURIComponent(actor.subject) + '/credentials', 'GET');
+        const entries: {type?:string; createdDate?:number}[] = await response.json();
+        if (entries.some(c => c.type === 'webauthn-passwordless' && typeof c.createdDate === 'number' && c.createdDate >= started)) {
+            return 'registered';
+        }
+    } catch {
+        // Keep the authenticated session even if the management endpoint is unavailable.
+        console.warn('Passkey-Registrierung konnte nicht mit Keycloak abgeglichen werden.');
+    }
+    return 'unconfirmed';
+}
+
+// Deliver only the outcome to the new browser session, never credential records.
+export async function takePasskeyResult(): Promise<PasskeyResult | undefined> {
+    const jar = await cookies();
+    const notice = jar.get(noticeName)?.value;
+    const token = jar.get('kr_session')?.value;
+    if (!notice || !token) return;
+    jar.delete({name:noticeName, path:noticePath});
+    const [session,result] = notice.split('.');
+    if (session !== digest(token)) return;
+    if (result === 'registered' || result === 'cancelled' || result === 'unconfirmed') return result;
+}
+
 export async function callback(url: URL) {
     const jar = await cookies(), state = url.searchParams.get('state');
     if (!state || jar.get('kr_oauth')?.value !== state)
@@ -131,6 +171,12 @@ export async function callback(url: URL) {
     await run('DELETE FROM web_sessions WHERE expires_at<?', Date.now());
     await run('INSERT INTO web_sessions(token_hash,subject,access_token,expires_at,csrf,refresh_token,token_expires_at,last_activity_at,authenticated_at) VALUES(?,?,?,?,?,?,?,?,?)', digest(token), actor.subject, encrypt(tokens.access_token), Date.now() + seconds * 1000, csrf,tokens.refresh_token?encrypt(tokens.refresh_token):null,Date.now()+Number(tokens.expires_in||300)*1000,Date.now(),Date.now());
     jar.set('kr_session', token, { httpOnly: true, secure: secure(), sameSite: 'strict', path: '/', maxAge: seconds });
+    if (attempt.return_to === passkeyAction) {
+        const result = await registrationResult(url, actor, attempt.expires_at - oauthLifetime * 1000);
+        jar.set(noticeName, digest(token) + '.' + result, {
+            httpOnly:true, secure:secure(), sameSite:'strict', path:noticePath, maxAge:90,
+        });
+    }
     await audit(actor.subject, 'auth.login', actor.subject, {});
     return actor.role==='cashier'?'/meine-offenen-kunden':safeReturnTo(attempt.return_to);
 }

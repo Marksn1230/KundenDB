@@ -1713,6 +1713,15 @@
                         "null"
                       ],
                       "format": "date"
+                    },
+                    "passkeyResult": {
+                      "type": "string",
+                      "enum": [
+                        "registered",
+                        "cancelled",
+                        "unconfirmed"
+                      ],
+                      "description": "Einmaliger Hinweis nach dem Einrichten eines Passkeys in der aktuellen Browsersitzung."
                     }
                   },
                   "required": [

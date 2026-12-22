@@ -16,6 +16,12 @@ Kundenraum unter der gewohnten HTTPS-Adresse öffnen und anmelden. In der mobile
 - Auf Samsung und anderen Android-Geräten in Chrome **⋮ → Zum Startbildschirm hinzufügen → Installieren** wählen, falls der Browser keinen Installationsdialog zeigt.
 - Unter **Mehr** bzw. **Konto → Passkey einrichten** erneut anmelden und dem Gerätedialog folgen. Bei der nächsten Anmeldung **Anmelden mit Passkey** wählen. Die bestehende OTP-Regel gilt weiterhin. Die Anmeldung mit Passwort bleibt möglich.
 
+**1Password in Safari auf iPhone und iPad**
+
+Unter **Einstellungen → Allgemein → Automatisch ausfüllen & Passwörter** die Passkey-Funktion und 1Password aktivieren. Dann in Kundenraum **Passkey einrichten → Passkey erstellen** wählen. In 1Password den passenden Login aktualisieren oder einen neuen Login anlegen und speichern. [Anleitung von 1Password](https://support.1password.com/ios-autofill/)
+
+Kundenraum bestätigt die Registrierung erst, wenn der Anmeldedienst im aktuellen Vorgang einen neuen Passkey für das Konto ausweist. Welcher Tresor ihn gespeichert hat, sieht nur der Passwortmanager. Falls die Bestätigung fehlt, zuerst den Login in 1Password prüfen und die Anmeldung in einem privaten Safari-Tab testen. Den bisherigen Zugang bis zum erfolgreichen Test behalten.
+
 **Übersicht** startet mit **Alle**. Jede Karte zeigt Name und Kundennummer, MAC-Adresse oder Kennung, Telefon, Serviceende und Zahlungsstatus. Bei fehlenden Angaben wird das Feld gekennzeichnet. **Unbekannt** bleibt ein eigener Zahlungsstatus. Beim Antippen öffnen sich die weiteren Angaben und Aktionen, auf Tablets neben der Liste. Die Monatsleiste zeigt die im Monat erfassten Eingänge und die noch unbezahlten, in diesem Monat fälligen Zeiträume. Antippen öffnet den Report.
 
 Unter **Kunden → Filter, Export & Sammelaktionen** bleiben die erweiterten Werkzeuge und der manuelle Kontaktabgleich erreichbar. Kassierer sehen ausschließlich ihre eigenen offenen Kunden. Änderungen am Kommentar zuerst speichern, dann den angezeigten Servicezeitraum prüfen und die Zahlung bestätigen.

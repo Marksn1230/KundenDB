@@ -20,6 +20,7 @@ test('REST, OIDC/PKCE, Rollen, CSRF, widerrufbare Sitzungen und responsive Brows
   const {privateKey,publicKey}=await generateKeyPair('RS256'),jwk=await exportJWK(publicKey);Object.assign(jwk,{kid:'fixture-key',alg:'RS256',use:'sig'});
   let issuer='',origin='',tokenDiagnostic='';const codes=new Map<string,{nonce:string;challenge:string;redirect:string}>();
   let discoveryUnavailable=true,browserSubject='fixture-admin';
+  let registration:'cancelled'|'fresh'|'old'|'unavailable'='cancelled';
   const identityUsers=new Map<string,any>();const identityOperations:any[]=[];
   const iat=Math.floor(Date.now()/1000);
   const fixture=createServer(async(req,res)=>{
@@ -31,12 +32,22 @@ test('REST, OIDC/PKCE, Rollen, CSRF, widerrufbare Sitzungen und responsive Brows
     if(url.pathname.endsWith('/authorize')){
       assert.equal(url.searchParams.get('code_challenge_method'),'S256');
       const code=randomBytes(16).toString('hex');codes.set(code,{nonce:url.searchParams.get('nonce')!,challenge:url.searchParams.get('code_challenge')!,redirect:url.searchParams.get('redirect_uri')!});
-      const redirect=new URL(url.searchParams.get('redirect_uri')!);redirect.searchParams.set('state',url.searchParams.get('state')!);redirect.searchParams.set('code',code);redirect.searchParams.set('iss',issuer);res.writeHead(302,{Location:redirect.toString()});res.end();return;
+      const redirect=new URL(url.searchParams.get('redirect_uri')!);redirect.searchParams.set('state',url.searchParams.get('state')!);redirect.searchParams.set('code',code);redirect.searchParams.set('iss',issuer);
+      if(url.searchParams.get('kc_action')==='webauthn-register-passwordless'){
+        redirect.searchParams.set('kc_action','webauthn-register-passwordless');
+        redirect.searchParams.set('kc_action_status',registration==='cancelled'?'cancelled':'success');
+      }
+      res.writeHead(302,{Location:redirect.toString()});res.end();return;
     }
     const chunks:Buffer[]=[];for await(const chunk of req)chunks.push(chunk);const rawBody=Buffer.concat(chunks).toString();const body=new URLSearchParams(rawBody);
     if(url.pathname.startsWith('/admin/realms/kundenraum')){
       if(req.headers.authorization!=='Bearer fixture-management')return send({error:'unauthorized'},401);
       const resource=url.pathname.slice('/admin/realms/kundenraum'.length),data=rawBody?JSON.parse(rawBody):undefined;
+      if(resource==='/users/fixture-admin/credentials'&&req.method==='GET'){
+        if(registration==='unavailable')return send({},503);
+        return send([{type:'webauthn-passwordless',createdDate:registration==='fresh'?Date.now():1,
+          credentialData:'fixture-credential-private'}, {type:'otp',createdDate:Date.now()}]);
+      }
       if(resource.startsWith('/roles/')&&req.method==='GET')return send({id:resource.split('/').pop(),name:resource.split('/').pop()});
       if(resource==='/users'&&req.method==='POST'){
         if([...identityUsers.values()].some(u=>u.username===data.username))return send({error:'conflict'},409);
@@ -156,6 +167,83 @@ test('REST, OIDC/PKCE, Rollen, CSRF, widerrufbare Sitzungen und responsive Brows
   });
   await t.test('OpenAPI-Dokument ist strukturell gültig',async()=>{const spec=await(await call('openapi.json')).json();await SwaggerParser.validate(spec);});
   const browser=await chromium.launch({headless:true,executablePath:existsSync('C:/Program Files/Google/Chrome/Application/chrome.exe')?'C:/Program Files/Google/Chrome/Application/chrome.exe':undefined});t.after(()=>browser.close());
+  await t.test('Passkey-Dialog behält die Anbieterauswahl, reagiert auf Abbruch und benötigt keine Namensabfrage',async()=>{
+    const ctx=await browser.newContext({viewport:{width:390,height:844},hasTouch:true});
+    try{
+      const p=await ctx.newPage();
+      p.setDefaultTimeout(4000);
+      const base='http://localhost:'+port;
+      const script=readFileSync('keycloak/theme/kundenraum/login/resources/js/passkey-registration.js','utf8');
+      await p.route(base+'/register.js',route=>route.fulfill({contentType:'text/javascript',body:script}));
+      // Only the Keycloak import map and the provider response are simulated.
+      await p.route(base+'/codec.js',route=>route.fulfill({contentType:'text/javascript',body:`
+        export const base64url={
+          parse:s=>Uint8Array.fromBase64(s,{alphabet:"base64url"}),
+          stringify:b=>b.toBase64({alphabet:"base64url",omitPadding:true})
+        };
+      `}));
+      await p.route(base+'/register',route=>route.fulfill({contentType:'text/html',body:`
+        <meta name="viewport" content="width=device-width,initial-scale=1">
+        <script type="importmap">{"imports":{"rfc4648":"/codec.js"}}</script>
+        <form id="register">
+          ${['authenticatorLabel','publicKeyCredentialId','clientDataJSON','attestationObject','authenticatorAttachment','transports'].map(k=>'<input type="hidden" name="'+k+'">').join('')}
+          <button type="button" disabled id="registerWebAuthn">Passkey erstellen</button>
+        </form>
+        <p id="kr-passkey-status" role="status"></p>
+        <script type="module">
+          import {setupRegistration} from '/register.js';
+          let attempts=0;
+          Object.defineProperty(navigator.credentials,'create',{value:async({publicKey})=>{
+            document.body.dataset.active=String(navigator.userActivation.isActive);
+            document.body.dataset.options=JSON.stringify(publicKey.authenticatorSelection);
+            if(!attempts++)throw new DOMException('Cancel','NotAllowedError');
+            return {rawId:new Uint8Array([0]),response:{clientDataJSON:new Uint8Array([1]),attestationObject:new Uint8Array([2])}};
+          }});
+          document.querySelector('form').onsubmit=e=>{e.preventDefault();document.body.dataset.saved='yes'};
+          setupRegistration({challenge:'YQ',userId:'Yg',username:'demo',rpName:'Kundenraum',rpId:'localhost',algorithms:[-7],
+            attachment:'not specified',residentKey:'required',userVerification:'required'});
+        </script>
+      `}));
+      let prompts=0;
+      p.on('dialog',async dialog=>{prompts++;await dialog.dismiss()});
+      const labels=new Set<string>();
+      for(let n=0;n<2;n++){
+        await p.goto(base+'/register');
+        await p.getByRole('button',{name:'Passkey erstellen'}).tap();
+        await p.getByText(/Dialog wurde geschlossen/).waitFor();
+        assert.equal(await p.locator('body').getAttribute('data-active'),'true');
+        assert.deepEqual(JSON.parse((await p.locator('body').getAttribute('data-options'))!),{
+          userVerification:'required',residentKey:'required',requireResidentKey:true,
+        });
+        await p.getByRole('button',{name:'Erneut versuchen'}).tap();
+        await p.locator('body[data-saved=yes]').waitFor();
+        labels.add(await p.locator('[name=authenticatorLabel]').inputValue());
+      }
+      assert.equal(labels.size,2);
+      assert.equal(prompts,0);
+    }finally{await ctx.close()}
+  });
+  await t.test('Passkey-Rückkehr bestätigt nur eine neue Registrierung, einmalig und ohne Anmeldedaten im Browser',async()=>{
+    const ctx=await browser.newContext({viewport:{width:390,height:844},hasTouch:true});
+    try{
+      const p=await ctx.newPage();
+      p.setDefaultTimeout(5000);
+      for(const [scenario,title] of [
+        ['cancelled','Einrichtung abgebrochen'],['fresh','Passkey registriert'],
+        ['old','Passkey nicht bestätigt'],['unavailable','Passkey nicht bestätigt'],
+      ] as const){
+        registration=scenario;
+        const response=p.waitForResponse(r=>r.url()===origin+'/api/v1/me');
+        await p.goto(origin+'/api/auth/login?action=passkey');
+        await p.getByRole('dialog',{name:title,exact:true}).waitFor();
+        assert.doesNotMatch(await(await response).text(),/fixture-credential-private|credentialData/);
+        await p.getByRole('button',{name:'Verstanden'}).click();
+        const me=await(await ctx.request.get(origin+'/api/v1/me')).json();
+        assert.equal(me.user.role,'admin');
+        assert.equal(me.passkeyResult,undefined);
+      }
+    }finally{await ctx.close()}
+  });
   await t.test('Geschützter interner Link kehrt nach Login zurück und lädt vorher keine Kunden',async()=>{
     const redirect=await fetch(origin+'/kunden?provider=Art&q=Fiktives',{redirect:'manual'});assert.equal(redirect.status,307);assert.ok(redirect.headers.get('location')?.includes('returnTo='));
     const isolated=await browser.newContext(),protectedPage=await isolated.newPage();let premature=false;

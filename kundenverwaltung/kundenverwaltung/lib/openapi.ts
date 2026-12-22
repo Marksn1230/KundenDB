@@ -28,7 +28,10 @@ export const openapi={openapi:'3.1.0',info:{title:'Kundenraum API',version:'1.0.
     UnpaidItem:object({id:integer,customer_id:integer,service_end:date,due_date:date,payment_status:status,customer:ref('Customer'),due_month:{type:['string','null']},full_months_overdue:{type:['integer','null']},overdue_label:str}),
     Settings:object({version,whatsapp_enabled:{type:'boolean',default:false},telegram_enabled:{type:'boolean',default:false},offsets:{type:'array',items:{type:'integer',minimum:-365,maximum:365},example:[-7,0,3]},upcoming_days:{type:'integer',minimum:1,maximum:90},telegram_hour:{type:'integer',minimum:0,maximum:23}}),
   }},paths:{
-    '/me':{get:{...op('Aktueller Benutzer, CSRF-Token und Konfigurationsstatus',object({user:{type:['object','null']},configured:{type:'boolean'},today:date})),security:[]}},
+    '/me':{get:{...op('Aktueller Benutzer, CSRF-Token und Konfigurationsstatus',object({
+      user:{type:['object','null']},configured:{type:'boolean'},today:date,
+      passkeyResult:{type:'string',enum:['registered','cancelled','unconfirmed'],description:'Einmaliger Hinweis nach dem Einrichten eines Passkeys in der aktuellen Browsersitzung.'},
+    },['user','configured','today'])),security:[]}},
     '/logout':{post:op('Websitzung beenden',object({ok:{type:'boolean'}}),object({}))},
     '/customers':{get:{...op('Kunden suchen und filtern',object({data:array(ref('Customer')),total:integer,page:integer,per_page:integer})),parameters:filterParams},post:{...op('Konto anlegen',ref('Customer'),ref('CustomerInput')),responses:{201:response(ref('Customer')),...errors}}},
     '/customers/{id}':{parameters:[idParam],get:op('Kundendetails und gesamte Servicehistorie',object({data:ref('Customer'),periods:array(ref('Period'))})),patch:op('Konto ändern; importiertes Serviceende bleibt ohne ausdrückliche Änderung erhalten',ref('Customer'),object({version,data:object(customerProperties,[])})),delete:op('Konto nach Bestätigung löschen',object({ok:{type:'boolean'}}),object({version,confirm:{const:true}}),true)},

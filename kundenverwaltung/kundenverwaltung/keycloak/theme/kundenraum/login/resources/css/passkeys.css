@@ -30,3 +30,17 @@
   #kc-totp-secret-qr-code {max-width:100%;height:auto}
 }
 @media (max-height:680px) { .login .login-symbol {display:none} }
+
+.kr-registration {font:14px/1.5 system-ui,sans-serif;overflow-wrap:anywhere;color:#1c3e32}
+.kr-registration p {margin:0 0 12px}
+.kr-provider {background:#e8f3e7;padding:15px 16px;border:1px solid #d5e7d6;border-radius:14px;margin-bottom:16px}
+.kr-provider strong {font-size:16px}
+.kr-provider p {margin:6px 0}
+.kr-provider summary {cursor:pointer;font-weight:600;padding:7px 0 3px}
+#registerWebAuthn {display:block;width:100%;margin-top:15px;min-height:50px;border-radius:12px;background:#123d31;color:white;font:600 16px system-ui,sans-serif}
+#kr-passkey-status:not(:empty) {background:#fff4d9;color:#704513;padding:12px;border-radius:12px;margin:12px 0}
+#kc-content .kr-registration #cancelWebAuthnAIA {background:#fff}
+@media (max-width:1180px), (pointer:coarse), (display-mode:standalone) {
+  body:has(.kr-registration) .login-symbol {display:none}
+  body:has(.kr-registration) .login-form {padding-top:20px}
+}
