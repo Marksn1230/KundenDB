@@ -1,13 +1,14 @@
 'use client';
 import {useEffect, useRef, useState, type ComponentProps, type ReactNode} from 'react';
 import {ArrowRight, CalendarClock, ChevronLeft, ChevronRight, Copy, FileClock, HandCoins,
-  PencilLine, RefreshCw, Trash2, X} from 'lucide-react';
+  PencilLine, Phone, RefreshCw, Trash2, X} from 'lucide-react';
 import type {Customer} from '@/lib/domain';
 import type {Cashier} from './mobile-customers';
 import {DesktopHeading, DesktopNavigation, filterAccounts, groupAccounts, pageOf,
   pageSize, QuickFilters, type Quick} from './desktop-overview';
 import {Avatar, DesktopTable, dueLabel, packageLabel, PaymentLabel} from './desktop-table';
 import {Empty, fmt, Modal, ServiceBadge} from './ui';
+import CopyPhone from './copy-phone';
 import s from './desktop.module.css';
 
 type Actions = {
@@ -77,7 +78,10 @@ function Sheet({c,now,busy,actions,cashier,onPay,previous,next,close}:Common & {
         {c.mac_address&&<button onClick={copyMac}><Copy size={14}/>{copy||identifier+' kopieren'}</button>}</div>
       <Facts values={[
         [identifier==='MAC'?'MAC-Adresse':identifier,<span key="mac" className={s.mac}>{c.mac_address}</span>],
-        ['Telefon',c.phone?<a key="phone" href={'tel:'+c.phone}>{c.phone}</a>:null],
+        ['Telefon',c.phone?<span key="phone" className={s.contactPhone}>
+          <CopyPhone phone={c.phone}/>
+          <a href={'tel:'+c.phone} title="Anrufen" aria-label="Anrufen"><Phone size={15}/></a>
+        </span>:null],
         ['Adresse',[c.address,c.postal_code].filter(Boolean).join(' · ')],
       ]}/>
       <div className={s.between}><h3>Service</h3><ServiceBadge date={c.service_end} now={now}/></div>

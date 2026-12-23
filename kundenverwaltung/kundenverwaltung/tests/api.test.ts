@@ -844,6 +844,7 @@ test('REST, OIDC/PKCE, Rollen, CSRF, widerrufbare Sitzungen und responsive Brows
         for(const value of [c.name,c.customer_number,c.mac_address,c.phone,c.provider,'6 Monate','11.03.2027','Unbekannt',c.cashier_name]){
           assert.ok(await row.getByText(value,{exact:true}).isVisible(),value+' fehlt in der Zeile');
         }
+        assert.ok(await row.getByRole('button',{name:'Telefonnummer kopieren'}).isVisible());
         assert.ok(await desk.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));
       };
       await checkValues();
@@ -869,6 +870,58 @@ test('REST, OIDC/PKCE, Rollen, CSRF, widerrufbare Sitzungen und responsive Brows
       await checkValues();
       assert.equal(await desk.locator('tbody tr[data-customer-id]').count(),1);
     }finally{await desk.close()}
+  });
+  await t.test('Telefonnummer kopieren öffnet weder Kundendetails noch Anruf und markiert die Nummer bei verweigertem Zugriff',async()=>{
+    const p=await browser.newPage({viewport:{width:1540,height:910},hasTouch:true});
+    try{
+      p.setDefaultTimeout(6000);
+      const phone='+12025550110';
+      const copy={name:'Telefonnummer kopieren',exact:true};
+      await p.addInitScript(()=>{
+        Object.defineProperty(navigator,'clipboard',{configurable:true,value:{
+          async writeText(value:string){document.documentElement.dataset.copied=value},
+        }});
+      });
+      await p.goto(origin+'/kunden?q=Nora');
+      const row=p.locator('tr[data-customer-id]').filter({hasText:'Nora Muster'});
+      const sheet=p.getByRole('complementary',{name:'Kundenblatt'});
+      assert.ok(await p.evaluate(()=>Object.hasOwn(navigator,'clipboard')));
+      await row.getByText(phone,{exact:true}).click();
+      await row.getByText('Telefonnummer kopiert',{exact:true}).waitFor();
+      assert.equal(await p.locator('html').getAttribute('data-copied'),phone);
+      assert.equal(await sheet.count(),0);
+      await p.screenshot({path:'test-results/telefon-desktop.png',animations:'disabled'});
+      await row.getByRole('button',{name:/Nora Muster/}).click();
+      assert.equal(await sheet.getByRole('link',{name:'Anrufen'}).getAttribute('href'),'tel:'+phone);
+      await p.evaluate(()=>{Object.defineProperty(navigator,'clipboard',{value:{
+        async writeText(){throw new DOMException('Denied','NotAllowedError')},
+      }})});
+      await sheet.getByRole('button',copy).press('Enter');
+      await sheet.getByText('Bitte manuell kopieren').waitFor();
+      assert.equal(await p.evaluate(()=>window.getSelection()?.toString()),phone);
+      await p.setViewportSize({width:390,height:844});
+      await p.goto(origin+'/kunden?q=Nora');
+      const card=p.locator('[data-customer]').filter({hasText:'Nora Muster'});
+      await card.getByRole('button',copy).tap();
+      await card.getByText('Telefonnummer kopiert',{exact:true}).waitFor();
+      assert.equal(await p.locator('html').getAttribute('data-copied'),phone);
+      assert.equal(await p.getByRole('dialog').count(),0);
+      await p.screenshot({path:'test-results/telefon-mobil.png',animations:'disabled'});
+      await card.getByRole('button',{name:/Nora Muster/}).tap();
+      const details=p.getByRole('dialog',{name:'Nora Muster'});
+      assert.equal(await details.getByRole('link',{name:'Anrufen'}).getAttribute('href'),'tel:'+phone);
+      await details.getByRole('button',copy).tap();
+      await details.getByText('Telefonnummer kopiert',{exact:true}).waitFor();
+      await details.getByRole('button',{name:'Schließen',exact:true}).tap();
+      await p.setViewportSize({width:1024,height:820});
+      const side=p.getByRole('complementary',{name:'Kundendetails'});
+      await side.waitFor();
+      await card.getByText(phone,{exact:true}).tap();
+      assert.equal(await side.getByRole('link',{name:'Anrufen'}).count(),0);
+      await card.getByRole('button',{name:/Nora Muster/}).tap();
+      await side.getByRole('button',copy).tap();
+      await side.getByText('Telefonnummer kopiert',{exact:true}).waitFor();
+    }finally{await p.close()}
   });
   await t.test('Admin konfiguriert den monatlichen CSV-Report und lädt die Datei ohne Telegram-Versand herunter',async()=>{
     const endpoint='messages/telegram-monthly.csv';

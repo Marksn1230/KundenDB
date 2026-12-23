@@ -5,6 +5,7 @@ import type {Customer, Payment} from '@/lib/domain';
 import type {Report} from './desktop-overview';
 import {initials} from './mobile-navigation';
 import {fmt} from './ui';
+import CopyPhone from './copy-phone';
 import s from './desktop.module.css';
 
 export const packageLabel = (n?:number|null) => n ? n + (n===1?' Monat':' Monate') : '—';
@@ -72,6 +73,7 @@ export function DesktopTable({entries,now,selected,onOpen,selection,action}:Tabl
         const late = row.payment_status==='Unbezahlt' && !!due && due<now;
         const cashier = c.cashier_name||'—';
         const pack = packageLabel(row.package_months);
+        const phone = <CopyPhone phone={c.phone}/>;
         return <tr key={period?.id??c.id} data-customer-id={c.id} data-period-id={period?.id??c.period_id}
           aria-selected={selected===c.id} onClick={e=>{
             if (!(e.target as Element).closest('button,input,label,a')) onOpen(c);
@@ -84,9 +86,9 @@ export function DesktopTable({entries,now,selected,onOpen,selection,action}:Tabl
           </button></td>
           <td><span className={s.mac}>{c.mac_address||'—'}</span>
             {c.mac_mode==='identifier'&&<small>Kennung</small>}
-            {paired&&<small className={s.phone}>{c.phone||'—'}</small>}
+            {paired&&<small className={s.phone}>{phone}</small>}
           </td>
-          {!paired&&<td className={s.phone}>{c.phone||'—'}</td>}
+          {!paired&&<td className={s.phone}>{phone}</td>}
           <td><span>{c.provider||'—'}</span>{paired&&<small>{pack}</small>}</td>
           {!paired&&<td>{pack}</td>}
           <td><b className={end&&end<now?s.late:undefined}>{fmt(end)}</b>

@@ -58,8 +58,9 @@
 .count {padding:13px 0}
 .list {display:grid;gap:10px;align-content:start;min-width:0}
 .customer {position:relative;width:100%;border:1px solid var(--faint);border-radius:18px;background:white;padding:13px 14px 14px;text-align:left;box-shadow:0 2px 4px #123d3104;min-width:0;line-height:1.35}
-.customer[aria-expanded=true] {border-color:#40816a;box-shadow:0 0 0 1px #40816a;background:#fcfffb}
-.identity {display:flex;align-items:center;gap:10px}
+.customer[data-active=true] {border-color:#40816a;box-shadow:0 0 0 1px #40816a;background:#fcfffb}
+.identity {display:flex;align-items:center;gap:10px;width:100%;padding:0;text-align:left}
+.identity::after {content:"";position:absolute;inset:0;border-radius:18px}
 .who {display:grid;flex:1;min-width:0;gap:2px;overflow-wrap:anywhere}
 .who b {font-size:16px;letter-spacing:-.35px;font-weight:705}
 .who>span {font-size:12px;font-weight:570;color:var(--subtle);letter-spacing:.4px}
@@ -76,7 +77,7 @@
 .facts b {font-size:14px;font-weight:540;color:#19352b;overflow-wrap:anywhere}
 .facts .mac {font:600 13.5px/1.35 ui-monospace,"SFMono-Regular",Consolas,monospace}
 .facts svg {color:#587769}
-.chevron {position:absolute;right:11px;bottom:40px;color:#688376}
+.chevron {position:absolute;pointer-events:none;right:11px;bottom:40px;color:#688376}
 .groups {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-bottom:12px}
 .groups button {display:grid;text-align:left;gap:1px;padding:10px 13px;border-radius:15px;background:white;border:1px solid var(--faint);font-size:12px;font-weight:600}
 .groups button:nth-child(2)[aria-pressed=false] {background:#fff0eb;color:#a53824;border-color:#ffdacf}

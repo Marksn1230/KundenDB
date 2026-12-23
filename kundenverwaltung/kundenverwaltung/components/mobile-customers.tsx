@@ -5,6 +5,7 @@ import {ArrowUpRight, CalendarDays, CheckCircle2, ChevronLeft, ChevronRight, Cir
 import type {Customer,Payment} from '@/lib/domain';
 import type {reports} from '@/lib/customers';
 import {fmt, Modal, ServiceBadge} from './ui';
+import CopyPhone from './copy-phone';
 import {useSplit} from './pwa';
 import {initials} from './mobile-navigation';
 import s from './pwa.module.css';
@@ -44,19 +45,19 @@ function SearchBox({value,change}:{value:string;change:(v:string)=>void}) {
 }
 
 function CustomerCard({c,active,open}:{c:Customer;active:boolean;open:()=>void}){
-  return <button className={s.customer} aria-expanded={active} onClick={open} data-customer={c.id}>
-    <span className={s.identity}>
+  return <article className={s.customer} data-active={active} data-customer={c.id}>
+    <button type="button" className={s.identity} aria-expanded={active} onClick={open}>
       <span className={s.avatar} data-tone={c.id%5} aria-hidden>{initials(c.name)}</span>
       <span className={s.who}><b>{c.name}</b><span>{c.customer_number}</span></span>
       <Status value={c.payment_status}/>
-    </span>
+    </button>
     <span className={s.facts}>
       <span><Network size={15}/><span>{c.mac_mode==='identifier'?'Kennung':'MAC'}</span><b className={s.mac}>{c.mac_address||'Fehlt'}</b></span>
-      <span><Phone size={15}/><span>Telefon</span><b>{c.phone||'Nicht angegeben'}</b></span>
+      <span><Phone size={15}/><span>Telefon</span><b><CopyPhone phone={c.phone} empty="Nicht angegeben"/></b></span>
       <span><CalendarDays size={15}/><span>Serviceende</span><b>{c.service_end?fmt(c.service_end):'Fehlt'}</b></span>
     </span>
     <ChevronRight className={s.chevron} size={17} aria-hidden/>
-  </button>;
+  </article>;
 }
 
 function Facts({items}:{items:[string,ReactNode][]}){
@@ -75,7 +76,7 @@ function CustomerList({rows,now,busy,empty,cashier,actions,onPay}:ListProps) {
     <div className={s.line}><ServiceBadge date={c.service_end} now={now}/><Status value={c.payment_status}/></div>
     <Facts items={[
       [c.mac_mode==='identifier'?'Kennung':'MAC-Adresse',c.mac_address],
-      ['Telefon',c.phone?<a href={'tel:'+c.phone}>{c.phone}</a>:null],
+      ['Telefon',<CopyPhone key="phone" phone={c.phone}/>],
       ['Servicebeginn',fmt(c.service_start)],['Serviceende',fmt(c.service_end)],
       ['Zahlung fällig',fmt(c.due_date)],['Zahlungsart',[c.payment_method,c.payment_method==='Konto'&&c.payment_account].filter(Boolean).join(' · ')],
     ]}/>

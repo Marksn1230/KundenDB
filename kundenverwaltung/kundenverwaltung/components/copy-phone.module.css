@@ -1,0 +1,55 @@
+.wrap {
+  display:inline-flex;
+  position:relative;
+  max-width:100%;
+  vertical-align:middle;
+}
+.button {
+  display:inline-flex;
+  align-items:center;
+  gap:4px;
+  max-width:100%;
+  padding:0;
+  border-radius:5px;
+  color:inherit;
+  font:inherit;
+  letter-spacing:inherit;
+  text-align:inherit;
+}
+.button span {
+  position:relative;
+  min-width:0;
+  overflow-wrap:anywhere;
+  -webkit-user-select:text;
+  user-select:text;
+}
+.button svg {flex:none;color:#39745b}
+.button:is(:hover,:focus-visible,[data-copied=true]) {
+  color:#15563c;
+  background:#e2f2e7;
+  box-shadow:0 0 0 3px #e2f2e7;
+}
+.button::before {content:"";position:absolute;inset:-4px -2px}
+.notice:not(:empty) {
+  position:fixed;
+  bottom:calc(24px + env(safe-area-inset-bottom));
+  left:50%;
+  transform:translateX(-50%);
+  z-index:100;
+  padding:9px 14px;
+  background:#123d31;
+  color:white;
+  border-radius:12px;
+  box-shadow:0 3px 14px #123d3126;
+  font:550 13px/1.35 system-ui,sans-serif;
+  white-space:nowrap;
+  pointer-events:none;
+}
+@media (max-width:759px) {
+  .notice:not(:empty) {bottom:calc(85px + env(safe-area-inset-bottom))}
+}
+@media (pointer:coarse) {
+  .button {gap:6px}
+  .button::before {inset:-7px -3px}
+  .button svg {width:15px;height:15px}
+}

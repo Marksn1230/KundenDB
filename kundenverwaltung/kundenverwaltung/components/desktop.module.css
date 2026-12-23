@@ -234,6 +234,9 @@
 .facts>div {display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:3px 0}
 .facts dt {color:var(--subtle);font-size:12px;flex-shrink:0}
 .facts dd {margin:0;text-align:right;font-size:12.5px;font-weight:540}
+.contactPhone {display:inline-flex;align-items:center;gap:12px;max-width:100%}
+.contactPhone a {display:grid;place-items:center;flex:none;width:26px;height:26px;border-radius:8px;background:#eff6ed}
+.contactPhone a:hover {background:#dcefd7}
 .facts a {color:#26563a;text-decoration:underline;text-underline-offset:2px}
 .comment,.sheetBody textarea {font-size:13px;border:1px solid var(--line);border-radius:11px;background:#f8faf8;width:100%;margin-top:9px;white-space:pre-wrap;padding:11px}
 .sheetBody textarea {resize:vertical;min-height:70px}
