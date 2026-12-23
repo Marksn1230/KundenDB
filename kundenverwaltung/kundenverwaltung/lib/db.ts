@@ -62,7 +62,7 @@ export async function backfillPaymentDates(){
   }
 }
 export async function migrate(){
-  if(backend()==='sqlite'){sqlite();return {driver:'sqlite',version:11};}
+  if(backend()==='sqlite'){sqlite();return {driver:'sqlite',version:12};}
   const sql=readFileSync(new URL('../migrations/postgres/001_initial.sql',import.meta.url),'utf8');
   return transaction(async()=>{await query('CREATE TABLE IF NOT EXISTS schema_migrations(version INTEGER PRIMARY KEY)');
     if(!await get('SELECT version FROM schema_migrations WHERE version=1')){await query(sql);await run('INSERT INTO schema_migrations(version) VALUES(1)');}
@@ -83,7 +83,11 @@ export async function migrate(){
       await query(readFileSync(new URL('../migrations/postgres/008_telegram_control.sql',import.meta.url),'utf8'));
       await run('INSERT INTO schema_migrations(version) VALUES(8)');
     }
-    return {driver:'postgres',version:8};
+    if(!await get('SELECT version FROM schema_migrations WHERE version=9')){
+      await query(readFileSync(new URL('../migrations/postgres/009_telegram_monthly.sql',import.meta.url),'utf8'));
+      await run('INSERT INTO schema_migrations(version) VALUES(9)');
+    }
+    return {driver:'postgres',version:9};
   });
 }
 /** Session-level lease keeps outbound claims committed before transport while restore waits for in-flight sends. */

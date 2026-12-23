@@ -443,7 +443,7 @@ test('REST, OIDC/PKCE, Rollen, CSRF, widerrufbare Sitzungen und responsive Brows
       db.prepare("INSERT INTO principals(subject,username,name,role) VALUES('ui-cashier','ui.cashier','UI Kassierer','cashier')").run();
     } finally { db.close(); }
     await page.setViewportSize({width:1440,height:1000});await page.goto(origin+'/einstellungen');
-    await page.getByText('Tagesberichte und Kassiererzahlungen',{exact:true}).waitFor();
+    await page.getByText('Tagesberichte, Monatsreport und Kassiererzahlungen',{exact:true}).waitFor();
     await page.getByRole('button',{name:'Kassierer-Telegram',exact:true}).click();await page.getByRole('heading',{name:'Telegram für Kassierer'}).waitFor();
     const secret='876543:ui_fixture_token_never_sent_12345';
     await page.getByLabel('Separater Telegram-Bot-Token',{exact:true}).fill(secret);await page.getByLabel('Tägliche Kassierer-Meldung',{exact:true}).fill('09:45');await page.getByLabel('Telegram-Chat-ID für UI Kassierer',{exact:true}).fill('314159');
@@ -869,6 +869,67 @@ test('REST, OIDC/PKCE, Rollen, CSRF, widerrufbare Sitzungen und responsive Brows
       await checkValues();
       assert.equal(await desk.locator('tbody tr[data-customer-id]').count(),1);
     }finally{await desk.close()}
+  });
+  await t.test('Admin konfiguriert den monatlichen CSV-Report und lädt die Datei ohne Telegram-Versand herunter',async()=>{
+    const endpoint='messages/telegram-monthly.csv';
+    assert.equal((await call(endpoint)).status,401);
+    for(const role of ['fixture-employee','fixture-cashier','fixture-no-mfa']){
+      assert.equal((await call(endpoint,role)).status,403);
+    }
+    const before=(await(await call('deliveries','fixture-admin')).json()).data;
+    const created=await call('customers','fixture-admin','POST',{
+      name:'CSV Musterkunde',mac_address:'02:10:23:36:44:55',provider:'Art',assignee:'Marko',
+      payment_status:'Unbezahlt',package_months:6,service_start:addMonths(today().slice(0,7)+'-01',-1),
+    });
+    assert.equal(created.status,201);
+    const customer=await created.json();
+    const browserPage=await context.newPage();
+    try{
+      browserPage.setDefaultTimeout(6500);
+      await browserPage.setViewportSize({width:1440,height:940});
+      await browserPage.goto(origin+'/einstellungen');
+      const section=browserPage.getByRole('region',{name:'Monatlicher CSV-Report'});
+      const day=section.getByRole('combobox',{name:'Versandtag des Monatsreports'});
+      assert.equal(await day.inputValue(),'');
+      assert.deepEqual(await day.locator('option').allTextContents(),['Aus','Am 1. des Monats','Am 15. des Monats','Am letzten Tag des Monats']);
+      await day.selectOption('last');
+      await browserPage.getByLabel('Telegram-Produktivversand').check({force:true});
+      const save=browserPage.getByRole('button',{name:'Einstellungen speichern',exact:true});
+      await save.click();
+      await browserPage.getByText('Integrationseinstellungen gespeichert.',{exact:true}).waitFor();
+      await browserPage.reload();
+      assert.equal(await day.inputValue(),'last');
+      await section.getByText(/Nächster Versand am/).waitFor();
+      const saved=await(await call('settings','fixture-admin')).json();
+      assert.equal(saved.settings.telegram_monthly_day,'last');
+      assert.equal(saved.next_monthly_telegram_run.date,addDays(addMonths(today().slice(0,7)+'-01',1),-1));
+      await section.screenshot({path:'test-results/telegram-monatsreport.png',animations:'disabled'});
+      // Chromium exposes an attachment as a download, without a page response event.
+      const response=await call(endpoint,'fixture-admin');
+      assert.equal(response.status,200);
+      const [download]=await Promise.all([
+        browserPage.waitForEvent('download'),
+        section.getByRole('link',{name:'Aktuelle CSV herunterladen'}).click(),
+      ]);
+      assert.equal(download.suggestedFilename(),'Kundenraum-Unbezahlt-'+today().slice(0,7)+'.csv');
+      assert.match(response.headers.get('content-type')||'',/^text\/csv/);
+      assert.match(response.headers.get('cache-control')||'',/no-store/);
+      const downloaded=readFileSync(await download.path());
+      assert.deepEqual(downloaded,Buffer.from(await response.arrayBuffer()));
+      const csv=downloaded.toString('utf8');
+      assert.ok(csv.includes(customer.customer_number));
+      assert.ok(csv.includes('CSV Musterkunde'));
+      assert.equal((await(await call('deliveries','fixture-admin')).json()).data.length,before.length);
+      await browserPage.setViewportSize({width:390,height:844});
+      await browserPage.getByRole('button',{name:'Mehr',exact:true}).waitFor();
+      assert.ok(await section.evaluate(el=>el.scrollWidth<=el.clientWidth));
+      await day.selectOption('');
+      await save.click();
+      await browserPage.getByText('Integrationseinstellungen gespeichert.',{exact:true}).waitFor();
+      const disabled=await(await call('settings','fixture-admin')).json();
+      assert.equal(disabled.settings.telegram_monthly_day,null);
+      assert.equal(disabled.next_monthly_telegram_run,null);
+    }finally{await browserPage.close()}
   });
   await t.test('Sitzungscookies sind HttpOnly/Strict, CSRF ist verpflichtend, Logout widerruft serverseitig',async()=>{
     const cookies=await context.cookies(),session=cookies.find(c=>c.name==='kr_session')!;assert.equal(session.httpOnly,true);assert.equal(session.sameSite,'Strict');

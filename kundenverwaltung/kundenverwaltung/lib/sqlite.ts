@@ -170,6 +170,14 @@ PRAGMA user_version=7; COMMIT;`);}catch(error){connection.exec('ROLLBACK');throw
       PRAGMA user_version=11; COMMIT;`);
     } catch (error) { connection.exec('ROLLBACK'); throw error; }
   }
+  if (version < 12) {
+    connection.exec('BEGIN IMMEDIATE');
+    try {
+      connection.exec(`ALTER TABLE integration_settings ADD COLUMN telegram_monthly_day TEXT
+        CHECK (telegram_monthly_day IN ('1','15','last'));
+        PRAGMA user_version=12; COMMIT;`);
+    } catch (error) { connection.exec('ROLLBACK'); throw error; }
+  }
   globalDb.kundenDb = connection;
   return connection;
 }

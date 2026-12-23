@@ -1,29 +1,41 @@
-import {dueTelegramSlots,localClock,nextTelegramRun} from './telegram-schedule';
+import {dueTelegramSlots,localClock,monthlySlot,nextTelegramRun,type MonthlyDay} from './telegram-schedule';
+import {monthlyUnpaidReport} from './monthly-unpaid';
 import {cashierTelegramTick} from './cashier-telegram';
 import {adminTelegramTarget,button,loadLink,ref,render,rights,usable,type Button} from './telegram-control';
 export {adminTelegramTarget} from './telegram-control';
 import {phoneForWhatsApp,countries} from './phone';
 import { randomUUID } from 'node:crypto';
+import {setTimeout as delay} from 'node:timers/promises';
 import { z } from 'zod';
 import { all, audit, get, run,withBusinessLease, businessTransaction as transaction } from './db';
 import { customer, everyCustomer } from './customers';
 import { addDays, Customer, fail, today } from './domain';
 export const settingsSchema = z.object({ version: z.number().int().positive(), default_country: z.string().refine(c=>countries.some(x=>x===c),'Ungültiges Standardland.').default('AT'), whatsapp_enabled: z.boolean(), telegram_enabled: z.boolean(),
+    telegram_monthly_day:z.enum(['1','15','last']).nullable().optional(),
     offsets: z.array(z.number().int().min(-365).max(365)).min(1).max(12).refine(v => new Set(v).size === v.length), upcoming_days: z.number().int().min(1).max(90), telegram_hour: z.number().int().min(0).max(23), telegram_minute:z.number().int().min(0).max(59).default(0),telegram_second_time:z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).nullable().default(null) }).strict();
 export type Settings = z.infer<typeof settingsSchema> & {
+    telegram_monthly_day: MonthlyDay | null;
     last_telegram_date: string | null;
 };
 export async function settings(): Promise<Settings> {
     const s = (await get<Record<string, unknown>>('SELECT * FROM integration_settings WHERE id=1'))!;
-    return { version: Number(s.version), default_country: String(s.default_country), whatsapp_enabled: Boolean(s.whatsapp_enabled), telegram_enabled: Boolean(s.telegram_enabled), offsets: JSON.parse(String(s.offsets)), upcoming_days: Number(s.upcoming_days), telegram_hour: Number(s.telegram_hour),telegram_minute:Number(s.telegram_minute),telegram_second_time:s.telegram_second_time as string|null, last_telegram_date: s.last_telegram_date as string | null };
+    return { version: Number(s.version), default_country: String(s.default_country), whatsapp_enabled: Boolean(s.whatsapp_enabled), telegram_enabled: Boolean(s.telegram_enabled), offsets: JSON.parse(String(s.offsets)), upcoming_days: Number(s.upcoming_days), telegram_hour: Number(s.telegram_hour),telegram_minute:Number(s.telegram_minute),telegram_second_time:s.telegram_second_time as string|null,
+        telegram_monthly_day:s.telegram_monthly_day as MonthlyDay|null, last_telegram_date: s.last_telegram_date as string | null };
 }
 export async function saveSettings(input: unknown, actor: string) {
     const data = settingsSchema.parse(input);
     if(data.telegram_second_time===String(data.telegram_hour).padStart(2,'0')+':'+String(data.telegram_minute).padStart(2,'0'))fail('Die beiden Versandzeiten müssen verschieden sein.');
     return await transaction(async () => {
-        if ((await settings()).version !== data.version)
+        const previous=await settings();
+        if (previous.version !== data.version)
             fail('Einstellungen wurden inzwischen geändert.', 409);
-        await run('UPDATE integration_settings SET whatsapp_enabled=?,telegram_enabled=?,offsets=?,upcoming_days=?,telegram_hour=?,telegram_minute=?,telegram_second_time=?,default_country=?,version=version+1 WHERE id=1', data.whatsapp_enabled ? 1 : 0, data.telegram_enabled ? 1 : 0, JSON.stringify(data.offsets), data.upcoming_days, data.telegram_hour,data.telegram_minute,data.telegram_second_time, data.default_country);
+        // Legacy settings clients omit the day. Only an explicit null switches it off.
+        const monthlyDay=data.telegram_monthly_day===undefined?previous.telegram_monthly_day:data.telegram_monthly_day;
+        await run(`UPDATE integration_settings SET whatsapp_enabled=?,telegram_enabled=?,offsets=?,upcoming_days=?,
+            telegram_hour=?,telegram_minute=?,telegram_second_time=?,telegram_monthly_day=?,default_country=?,
+            version=version+1 WHERE id=1`, data.whatsapp_enabled?1:0, data.telegram_enabled?1:0,
+            JSON.stringify(data.offsets), data.upcoming_days, data.telegram_hour, data.telegram_minute,
+            data.telegram_second_time, monthlyDay, data.default_country);
         if (!data.telegram_enabled)
             await run("UPDATE deliveries SET status='cancelled',payment_message=NULL WHERE channel='telegram' AND notification_kind='cashier_payment' AND status='pending'");
         await audit(actor, 'integrations.update', '1', data);
@@ -187,7 +199,7 @@ export async function sendTelegram(test = false, actor = 'scheduler', transport:
         }
         await run("UPDATE deliveries SET status='accepted' WHERE dedupe_key=?", key);
         if (!test)
-            await run('UPDATE integration_settings SET last_telegram_date=? WHERE id=1', today());
+            await run('UPDATE integration_settings SET last_telegram_date=? WHERE id=1', today(reference));
         await audit(actor, 'telegram.sent', key, { test });
         return { status: 'accepted' };
     }
@@ -242,6 +254,55 @@ export async function dispatchCashierPayments(transport: Transport = fetch) {
     });
 }
 
+export async function nextMonthlyTelegramExecution(s:Settings, now=new Date()) {
+    const current=monthlySlot(s,now);
+    if (!current) return null;
+    const passed=current.date<localClock(now).date;
+    const claimed=await get('SELECT id FROM deliveries WHERE dedupe_key=?',current.key);
+    const slot=passed||claimed?monthlySlot(s,now,1):current;
+    return slot?{date:slot.date,time:slot.time}:null;
+}
+
+export async function sendMonthlyTelegram(reference=new Date(), transport:Transport=fetch) {
+    return withBusinessLease(async()=>{
+        const target=adminTelegramTarget();
+        if (!target) return {status:'skipped'};
+        const job=await transaction(async()=>{
+            const slot=monthlySlot(await settings(),reference);
+            if (!slot?.due || await get('SELECT id FROM deliveries WHERE dedupe_key=?',slot.key)) return null;
+            const report=await monthlyUnpaidReport(reference);
+            // Commit the unique monthly claim before contacting Telegram. No CSV data is persisted.
+            const claim=await run(`INSERT INTO deliveries(channel,notification_kind,dedupe_key,mode,status)
+                VALUES('telegram','monthly_unpaid',?,'production','processing') ON CONFLICT(dedupe_key) DO NOTHING`,slot.key);
+            return claim.changes?{report,key:slot.key}:null;
+        });
+        if (!job) return {status:'skipped'};
+        const {report,key}=job;
+        let status='cancelled';
+        if (monthlySlot(await settings(),reference)?.due) {
+            const form=new FormData();
+            form.set('chat_id',target.chat);
+            form.set('caption',report.caption);
+            form.set('document',report.file,report.filename);
+            try {
+                const response=await transport('https://api.telegram.org/bot'+target.token+'/sendDocument',{
+                    method:'POST',body:form,signal:AbortSignal.timeout(30000),
+                });
+                const result=await response.json();
+                status=response.ok&&result.ok===true?'accepted':result.ok===false?'failed':'unknown';
+            } catch {
+                // A timeout may happen after delivery. Do not send customer data twice.
+                status='unknown';
+            }
+        }
+        await run('UPDATE deliveries SET status=? WHERE dedupe_key=?',status,key);
+        await audit('scheduler','telegram.monthly_unpaid',key,{
+            status,customers:report.customerCount,periods:report.periodCount,
+        });
+        return {status};
+    });
+}
+
 async function schedulerTickUnlocked() {
     // A crashed request is never automatically retried: the provider may already have accepted it.
     await run("UPDATE deliveries SET status='unknown' WHERE status='processing' AND at < ?",new Date(Date.now()-300000).toISOString());
@@ -262,10 +323,20 @@ async function schedulerTickUnlocked() {
                     }
                 }
         }
-    if(s.telegram_enabled)for(const slot of dueTelegramSlots(s))await sendTelegram(false,'scheduler',fetch,slot.id);
+    if (s.telegram_enabled) {
+        const reference=new Date();
+        if (monthlySlot(s,reference)?.due) {
+            try {
+                const monthly=await sendMonthlyTelegram(reference);
+                // The daily message and the monthly document share the same private chat.
+                if (monthly.status==='accepted') await delay(1100);
+            } catch { await audit('scheduler','telegram.monthly_error','worker',{}); }
+        }
+        for(const slot of dueTelegramSlots(s,reference)) await sendTelegram(false,'scheduler',fetch,slot.id,reference);
+    }
 }
 export const deliveryLog = async () => await all('SELECT id,channel,dedupe_key,customer_id,service_end,offset_days,mode,status,provider_id,at,recipient_subject,notification_kind FROM deliveries ORDER BY id DESC LIMIT 200');
 
-export async function nextTelegramExecution(){const s=await settings();if(!s.telegram_enabled)return null;const claims=await all<{dedupe_key:string}>("SELECT dedupe_key FROM deliveries WHERE channel='telegram' AND mode='production' AND notification_kind IS NULL");return nextTelegramRun(s,new Set(claims.map(c=>c.dedupe_key)));}
+export async function nextTelegramExecution(saved?:Settings){const s=saved??await settings();if(!s.telegram_enabled)return null;const claims=await all<{dedupe_key:string}>("SELECT dedupe_key FROM deliveries WHERE channel='telegram' AND mode='production' AND notification_kind IS NULL");return nextTelegramRun(s,new Set(claims.map(c=>c.dedupe_key)));}
 
 export async function schedulerTick(){return withBusinessLease(()=>schedulerTickUnlocked());}

@@ -59,6 +59,16 @@ Jeder Slot erhält einen Datenbankschlüssel `tg:JJJJ-MM-TT:1` bzw. `:2`. Ein UN
 
 Sommerzeit: Eine nicht existierende Uhrzeit wird beim ersten Tick nach der Zeitlücke ausgeführt; in der doppelten Herbststunde verhindert der Tagesschlüssel einen zweiten Versand. Der Worker prüft jede Minute. Telegram bietet keine transaktionale Zustellgarantie zusammen mit unserer Datenbank: Bei unklarem Netzwerkergebnis bleibt der Status `unknown`, ohne automatischen Wiederholungsversand. Vor einer manuellen Wiederholung beim Anbieter prüfen. Die Abnahme verwendet ausschließlich simulierte Transporte; keine produktiven Empfänger werden angeschrieben.
 
+## Monatlicher CSV-Report
+
+Unter **Einstellungen → Benachrichtigungen → Telegram → Unbezahlte Kunden** den Versandtag auswählen. Zur Wahl stehen **Aus**, **1.**, **15.** und **letzter Tag des Monats**. Der Telegram-Produktivversand muss eingeschaltet sein. Nach dem Speichern zeigt die App den nächsten Termin. Das Ziel ist der konfigurierte private Chat des Hauptbots.
+
+**Inhalt** entspricht **Monatsreport → Offen**. Pro unbezahltem Servicezeitraum mit Fälligkeit im aktuellen Kalendermonat gibt es eine Zeile. Auch später im Monat fällige Zahlungen und frühere Zeiträume nach einer Verlängerung sind enthalten. Bezahlte Zeiträume, unbekannte Zahlungsstatus und fehlende Fälligkeiten sind ausgeschlossen. Die Begleitnachricht nennt die Anzahl der Kunden und Zeiträume. Bei null Treffern enthält die Datei nur die Kopfzeile.
+
+Der Hauptbot sendet zur ersten täglichen Versandzeit in **Europe/Vienna**. Ein Neustart oder eine spätere Aktivierung am Versandtag holt den Versand bis Tagesende nach. Ist der Tag komplett verstrichen, gilt der nächste Monatszyklus. Pro Monat gibt es einen gemeinsamen Versandeintrag, auch nach einem Wechsel des Versandtags. Bei einer unklaren Antwort erfolgt kein automatischer zweiter Versuch. Prüfe den privaten Chat und das Versandprotokoll.
+
+**Aktuelle CSV herunterladen** liefert jederzeit eine frische Datei ohne Versand und ohne Änderung am Termin. Sie enthält Kundendaten einschließlich Telefonnummer und MAC-Adresse oder Kennung. Bewahre sie entsprechend vertraulich auf.
+
 ## Backup über die Oberfläche wiederherstellen
 
 Für einen [Serverwechsel mit allen Konten, Passwörtern und 2FA](SERVER-TRANSFER.md) das Umzugsbackup auf dem Server erstellen. Der hier beschriebene Upload verarbeitet ausschließlich `.dump`-Dateien der Kundendatenbank.

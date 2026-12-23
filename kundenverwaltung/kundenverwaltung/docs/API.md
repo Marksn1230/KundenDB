@@ -157,6 +157,12 @@ Import benötigt nur name und mac_address. service_end darf ohne Zuordnung fehle
 
 Vollständige Modelle siehe OpenAPI.
 
+## Monatlicher CSV-Report für den Hauptbot
+
+`GET /settings` liefert `settings.telegram_monthly_day` und `next_monthly_telegram_run`. Der nächste Termin enthält `date` und `time` in Europe/Vienna. Bei deaktiviertem Versand ist er `null`. Für `PATCH /settings` sind die Werte `"1"`, `"15"`, `"last"` und `null` (aus) zulässig. Ein ausgelassenes Feld lässt die gespeicherte Auswahl unverändert. Der Versand setzt `telegram_enabled` voraus und verwendet die erste tägliche Uhrzeit.
+
+`GET /messages/telegram-monthly.csv` liefert Administratoren die aktuell unbezahlten Zeiträume mit Fälligkeit im laufenden Monat als UTF-8-CSV mit BOM und Semikolon. Der Download löst keinen Telegram-Versand aus. Im Versandprotokoll hat die Monatsdatei den Kanal `telegram` und den Typ `monthly_unpaid`.
+
 ## Persönliche Telegram-Steuerung
 
 `GET /settings/telegram-control` liefert Verbindungszustand, Versionsnummer, maskiertes Chat-Ziel, Rechte und Fristen in Millisekunden. `POST /settings/telegram-control` erwartet JSON mit `version` und `action`. Beide benötigen eine persönliche Administratorsitzung. POST prüft zusätzlich Origin und CSRF-Token. Eine veraltete Version führt zu HTTP 409.

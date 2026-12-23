@@ -132,6 +132,8 @@ Alle Produktivschalter standardmäßig aus. Offizielle WhatsApp Business Platfor
 
 Der normale Telegram-Bot verwendet `TELEGRAM_BOT_TOKEN` und die private `TELEGRAM_CHAT_ID`. Zusätzlich zu den Tagesberichten erhält der Hauptbenutzer sofort eine [Zahlungsbestätigung](docs/CASHIER-TELEGRAM.md#zahlungsbestätigung-für-den-hauptbenutzer) mit Name, MAC-Adresse oder Kennung und Zeitpunkt, wenn ein Kassierer einen Kunden auf **Bezahlt** setzt. Beide Funktionen verwenden den bestehenden Telegram-Schalter und die Zeitzone Europe/Vienna. [Einrichtung](docs/SERVER.md#versand-einrichten).
 
+**Monatlicher CSV-Report** unter **Einstellungen → Benachrichtigungen → Telegram → Unbezahlte Kunden**. Den 1., 15. oder letzten Monatstag wählen, den Telegram-Produktivversand aktivieren und speichern. Der Hauptbot sendet zur ersten täglichen Versandzeit eine CSV mit allen unbezahlten Zeiträumen, die im laufenden Monat fällig sind. Mit **Aktuelle CSV herunterladen** kannst du die Datei vorab prüfen. Der Monatsversand ist anfangs ausgeschaltet. [Details zum Monatsreport](docs/WORKFLOWS.md#monatlicher-csv-report)
+
 Für Kassierer gibt es einen eigenen Bot unter **Einstellungen → Kassierer-Telegram**: Token, Aktivierung, tägliche Versandzeit und persönlicher Chat je Kassierer werden dort verwaltet. Jede neue Kundenzuweisung und die tägliche Anzahl noch nicht bezahlter Kunden werden mit dem Kassierernamen gemeldet. Der Ablauf-Bot bleibt getrennt. [Einrichtung und Versandverhalten](docs/CASHIER-TELEGRAM.md).
 
 **Einstellungen → Versionen** zeigt die gemessenen Laufzeiten und Datenbankversionen sowie npm-, Go-, Java- und Container-Versionen mit ihrer Quelle. Suche und Filter helfen beim Abgleich mit CVE-Meldungen; Build-Vorgaben sind ausdrücklich gekennzeichnet.

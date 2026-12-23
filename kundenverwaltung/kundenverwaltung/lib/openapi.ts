@@ -76,6 +76,16 @@ spec.paths['/google-contacts/preview']={post:googleOp('Google-Kontakte lesen und
   object({id:googleId,counts:googleCounts,changes:array(object({name:str,phone:str,action:{enum:['create','update']}}))}),object({}))};
 spec.paths['/google-contacts/sync']={post:googleOp('Bestätigte Vorschau einmalig zu Google übertragen',
   googleReceipt,object({id:googleId,confirm:{const:true}}))};
+spec.components.schemas.Settings.properties.telegram_monthly_day={
+  type:['string','null'],enum:['1','15','last',null],default:null,
+  description:'Versandtag des monatlichen CSV-Reports im privaten Hauptbot. null deaktiviert den Report. Bei fehlendem Feld bleibt die Einstellung bestehen.',
+};
+spec.paths['/messages/telegram-monthly.csv']={get:{
+  summary:'Unbezahlte Zeiträume des aktuellen Monats als CSV herunterladen',
+  description:'Nur Administrator. Fälligkeitsmonat nach Europe/Vienna, einschließlich früherer Zeiträume. Löst keinen Telegram-Versand aus.',
+  security:[{sessionCookie:[]},{oidc:['openid']}],
+  responses:{200:{description:'CSV mit UTF-8-BOM und Semikolon als Trennzeichen',content:{'text/csv':{schema:{type:'string'}}}},...errors},
+}};
 spec.paths['/customers/contacts.vcf']={get:{
   summary:'Alle Kundenkontakte für Samsung und Android herunterladen',
   description:'Nur Administrator. Alle Seiten und unabhängig von Filtern. Eine vCard 3.0 pro Handynummer mit Kundennummer und vorhandener MAC-Adresse.',

@@ -19,7 +19,8 @@ import { createCustomer, customer, filteredCustomers, renewCustomer, reports, se
 import { AppError, customerSchema, customerPatchSchema, dateSchema, fail, payments, renewalPreview, today } from '@/lib/domain';
 import { commitImport, makePreview, readImport } from '@/lib/imports';
 import { boundedBody, handle, input, json } from '@/lib/http';
-import { adminTelegramTarget, deliveryLog, dispatchCashierPayments, messagePreview, saveSettings, sendTelegram, sendWhatsApp, settings, telegramPreview,nextTelegramExecution } from '@/lib/messages';
+import { adminTelegramTarget, deliveryLog, dispatchCashierPayments, messagePreview, saveSettings, sendTelegram, sendWhatsApp, settings, telegramPreview,nextTelegramExecution,nextMonthlyTelegramExecution } from '@/lib/messages';
+import {monthlyUnpaidReport} from '@/lib/monthly-unpaid';
 import { openapi } from '@/lib/openapi';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -194,10 +195,23 @@ async function dispatch(request: Request, context: Context) {
             return json(await transaction(async()=>makePreview(await input(request), actor.subject)));
         if (endpoint === 'imports/commit' && method === 'POST')
             return json(await transaction(async()=>commitImport(await input(request), actor.subject)));
-        if (endpoint === 'settings' && method === 'GET')
-            return json({ settings: await settings(),next_telegram_run:await nextTelegramExecution(), countries, test_number: process.env.WHATSAPP_TEST_NUMBER || null, whatsapp_ready: Boolean(process.env.WHATSAPP_TOKEN && process.env.WHATSAPP_TEMPLATE && process.env.WHATSAPP_PHONE_ID && process.env.WHATSAPP_API_VERSION), telegram_ready: Boolean(adminTelegramTarget()), identity_admin_ready: Boolean(process.env.OIDC_ADMIN_URL) });
+        if (endpoint === 'settings' && method === 'GET') {
+            const saved=await settings();
+            return json({ settings:saved,next_telegram_run:await nextTelegramExecution(saved),
+                next_monthly_telegram_run:await nextMonthlyTelegramExecution(saved), countries, test_number: process.env.WHATSAPP_TEST_NUMBER || null, whatsapp_ready: Boolean(process.env.WHATSAPP_TOKEN && process.env.WHATSAPP_TEMPLATE && process.env.WHATSAPP_PHONE_ID && process.env.WHATSAPP_API_VERSION), telegram_ready: Boolean(adminTelegramTarget()), identity_admin_ready: Boolean(process.env.OIDC_ADMIN_URL) });
+        }
         if (endpoint === 'settings' && method === 'PATCH')
             return json(await saveSettings(await input(request), actor.subject));
+        if (endpoint === 'messages/telegram-monthly.csv' && method === 'GET') {
+            const report=await monthlyUnpaidReport();
+            await audit(actor.subject,'telegram.monthly_download',report.month,{periods:report.periodCount});
+            return new Response(report.file,{headers:{
+                'Content-Type':'text/csv; charset=utf-8',
+                'Content-Disposition':'attachment; filename="'+report.filename+'"',
+                'Cache-Control':'private, no-store',
+                'X-Content-Type-Options':'nosniff',
+            }});
+        }
         if (endpoint === 'messages/preview' && method === 'GET')
             return json({ whatsapp: messagePreview(), telegram: await telegramPreview() });
         if (endpoint === 'messages/whatsapp-test' && method === 'POST') {
