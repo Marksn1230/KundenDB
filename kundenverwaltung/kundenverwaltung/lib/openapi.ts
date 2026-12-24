@@ -216,3 +216,34 @@ spec.paths['/settings/cashier-telegram']={get:op('Separaten Kassierer-Bot und pe
 spec.paths['/messages/cashier-telegram-test']={post:op('Explizite Testnachricht mit Kassierername an dessen gespeicherten persönlichen Chat senden',object({status:{enum:['accepted','failed','unknown']}}),object({subject:str}),true)};
 spec.paths['/messages/cashier-telegram-chats']={post:op('Private Chats nach /start beim separaten Kassierer-Bot laden; keine Nachrichtentexte zurückgeben',object({chats:array(object({chat_id:str,name:str,username:str}))}),object({}),true)};
 spec.paths['/settings/versions']={get:op('Gemessene Laufzeitversionen und konfigurierte Container-, npm-, Go- und Java-Versionen lesen',object({generated_at:{type:'string',format:'date-time'},components:array(object({name:str,version:str,group:str,source:str,direct:{type:'boolean'},installed:{type:['boolean','null']}}))}),undefined,true)};
+
+const roundStop=object({id:version,period:version,address:str,from:str,until:str});
+const roundDraft=object({name:str,date:{type:'string',format:'date'},time:str,start:str,
+  mode:{type:'string',enum:['auto','return','custom']},end:str,deadline:str,minutes:{type:'integer',minimum:1,maximum:180},
+  stops:{...array(roundStop),minItems:1,maxItems:40}});
+const roundId={name:'roundId',in:'path',required:true,schema:{type:'string',format:'uuid'}};
+const roundResult={type:'object'};
+function ownRound(summary:string,request?:unknown){
+  return {...op(summary,roundResult,request),description:'Nur für Administratoren und Mitarbeiter. Jeder Benutzer verwaltet seine eigenen Runden.'};
+}
+spec.paths['/rounds']={
+  get:ownRound('Runden, Besuchsverlauf und verfügbare Kunden'),
+  post:{...ownRound('Runde anlegen',object({plan:roundDraft,start:{type:'boolean'}})),responses:{201:response(roundResult),...errors}},
+};
+spec.paths['/rounds/{roundId}']={parameters:[roundId],
+  patch:ownRound('Bearbeiten, starten, abschließen oder Besuch verbuchen',{oneOf:[
+    object({revision:version,action:{const:'edit'},draft:roundDraft}),
+    object({revision:version,action:{enum:['start','finish']}}),
+    object({revision:version,action:{const:'retry'},id:version}),
+    object({revision:version,action:{const:'visit'},id:version,result:{enum:['paid','missed']},version}),
+    object({revision:version,action:{const:'visit'},id:version,result:{const:'skipped'},version},['revision','action','id','result']),
+  ]}),
+  delete:ownRound('Nur die Runde löschen',object({revision:version,confirm:{const:true}})),
+};
+spec.paths['/rounds/plan']={post:ownRound('Reihenfolge und Besuchszeiten lokal optimieren',roundDraft)};
+spec.paths['/rounds/area']={post:ownRound('Gebietskarte lokal laden',object({ids:{...array(version),minItems:1,maxItems:25}}))};
+spec.paths['/rounds/{roundId}/map']={parameters:[roundId],post:ownRound('Karte einer Runde lokal laden',object({revision:version}))};
+spec.paths['/settings/rounds']={
+  get:{...op('Konfigurationsstatus der Routenplanung',roundResult,undefined,true),security:[{sessionCookie:[]}]},
+  post:{...op('Regionale Karten installieren oder aktualisieren',roundResult,object({action:{const:'update'}}),true),security:[{sessionCookie:[]}]},
+};

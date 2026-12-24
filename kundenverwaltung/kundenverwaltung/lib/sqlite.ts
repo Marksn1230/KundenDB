@@ -178,6 +178,24 @@ PRAGMA user_version=7; COMMIT;`);}catch(error){connection.exec('ROLLBACK');throw
         PRAGMA user_version=12; COMMIT;`);
     } catch (error) { connection.exec('ROLLBACK'); throw error; }
   }
+  if (version < 13) {
+    connection.exec('BEGIN IMMEDIATE');
+    try {
+      connection.exec(`CREATE TABLE IF NOT EXISTS customer_rounds (
+        id TEXT PRIMARY KEY,
+        owner TEXT NOT NULL REFERENCES principals(subject) ON DELETE CASCADE,
+        revision INTEGER NOT NULL,
+        updated_at TEXT NOT NULL,
+        data TEXT NOT NULL
+      );
+      CREATE TABLE IF NOT EXISTS round_maps (
+        id INTEGER PRIMARY KEY CHECK(id=1),
+        request_id TEXT NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS customer_rounds_owner ON customer_rounds(owner, updated_at);
+      PRAGMA user_version=13; COMMIT;`);
+    } catch (error) { connection.exec('ROLLBACK'); throw error; }
+  }
   globalDb.kundenDb = connection;
   return connection;
 }

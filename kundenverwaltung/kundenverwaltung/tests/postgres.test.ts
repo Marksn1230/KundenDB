@@ -2,6 +2,8 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {PGlite} from '@electric-sql/pglite';
 import {withPostgresClient,migrate,get,all,run,transaction,type SqlClient} from '../lib/db';
+import {changeRound,createRound,removeRound} from '../lib/rounds';
+import {stopFor} from '../lib/round';
 import {createCustomer,customer,updateCustomer} from '../lib/customers';
 import {monthlyUnpaidReport} from '../lib/monthly-unpaid';
 import {makePreview,commitImport} from '../lib/imports';
@@ -13,6 +15,16 @@ test('Frische PostgreSQL-Engine: Schema, Kalenderdaten, Import, Zahlungen und Fr
    assert.equal((await migrate()).driver,'postgres');
    const c=await transaction(()=>createCustomer({name:'Postgres Fiktiv',mac_address:'Account.Case',mac_mode:'identifier',phone:'0676 1234567',provider:'Art',assignee:'Marko',package_months:1,service_start:'2026-01-31',payment_status:'Unbezahlt'},'postgres-test'));
    assert.equal(c.service_end,'2026-02-28');assert.equal(c.phone,'+436761234567');assert.equal(c.mac_address,'Account.Case');
+   const user={name:'Test',subject:'round-pg',role:'employee' as const,username:'round-pg'};
+   await run("INSERT INTO principals(subject,username,name,role) VALUES('round-pg','round-pg','Test','employee')");
+   const plan={name:'Testrunde',date:'2026-03-10',time:'16:00',start:'Wien',mode:'auto',end:'',deadline:'',minutes:5,
+     stops:[{...stopFor(c),address:'Teststraße 15, 1010 Wien'}]};
+   const saved=await createRound(user,{plan,start:false});
+   await changeRound(user,saved.id,{action:'start',revision:1});
+   await changeRound(user,saved.id,{action:'visit',revision:2,id:c.id,version:c.version,result:'missed'});
+   await changeRound(user,saved.id,{action:'finish',revision:3});
+   assert.equal((await get('SELECT revision FROM customer_rounds WHERE id=?',saved.id))?.revision,4);
+   await removeRound(user,saved.id,{revision:4,confirm:true});
    const monthly=await monthlyUnpaidReport(new Date('2026-02-01T10:00:00Z'));
    assert.equal(monthly.periodCount,1);
    assert.match(await monthly.file.text(),/Postgres Fiktiv.*Account\.Case.*28\.02\.2026/);
@@ -65,7 +77,7 @@ test('PostgreSQL-Bestandsmigration erhält historische Fälligkeit, Rollen und V
 test('PostgreSQL: neuer Kassierer-Bot migriert ausgeschaltet und speichert Zuweisungen im selben Commit',{timeout:60000},async()=>{
  const engine=new PGlite();const client:SqlClient={query:async(sql,values)=>{if(!values?.length&&sql.split(';').filter(s=>s.trim()).length>1){const r=await engine.exec(sql);return{rows:(r.at(-1)?.rows||[]) as Record<string,unknown>[],rowCount:r.at(-1)?.affectedRows||0};}const r=await engine.query(sql,values);return{rows:r.rows as Record<string,unknown>[],rowCount:r.affectedRows||0};}};
  try{await withPostgresClient(client,async()=>{
-  assert.equal((await migrate()).version,9);const {cashierTelegramSettings,saveCashierTelegramSettings}=await import('../lib/cashier-telegram');assert.equal((await cashierTelegramSettings()).enabled,false);
+  assert.equal((await migrate()).version,10);const {cashierTelegramSettings,saveCashierTelegramSettings}=await import('../lib/cashier-telegram');assert.equal((await cashierTelegramSettings()).enabled,false);
   process.env.SESSION_ENCRYPTION_KEY='cd'.repeat(32);await run("INSERT INTO principals(subject,username,name,role) VALUES('pg-cashier','pgcashier','Postgres Kassierer','cashier')");
   await saveCashierTelegramSettings({version:1,enabled:true,daily_time:'08:00',bot_token:'765432:postgres_test_token_1234567890',recipients:[{subject:'pg-cashier',chat_id:'123456'}]},'admin');
   await assert.rejects(()=>transaction(async()=>{await createCustomer({name:'Rollback',mac_mode:'identifier',mac_address:'PG.Bot.Rollback',cashier_subject:'pg-cashier'},'admin',true);throw Error('rollback');}),/rollback/);

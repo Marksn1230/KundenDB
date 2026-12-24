@@ -86,8 +86,10 @@ test('REST, OIDC/PKCE, Rollen, CSRF, widerrufbare Sitzungen und responsive Brows
   t.after(()=>updater.server.close());
   let serverLog='';
   const googleLog=path.join(dir,'google.log');
+  const realMaps=process.env.KUNDENRAUM_TEST_MAPS;
+  const mapEnv=realMaps?{KUNDENRAUM_MAPS_DIR:realMaps}:{KUNDENRAUM_MAPS_DIR:path.join(dir,'maps'),KUNDENRAUM_ROUTER_HOME:dir};
   const botEnv={SESSION_ENCRYPTION_KEY:randomBytes(32).toString('hex'),TELEGRAM_BOT_TOKEN:'123:fixture',TELEGRAM_CHAT_ID:'987654',TELEGRAM_TEST_FILE:path.join(dir,'telegram.json')};
-  const child=spawn(process.execPath,['--import','./tests/fixtures/google-people.mjs','--import','./tests/fixtures/telegram.mjs','node_modules/next/dist/bin/next','start','--hostname','127.0.0.1','--port',String(port)],{env:{...process.env,GOOGLE_TEST_LOG:googleLog,UPDATE_SOCKET:updater.socket,APP_URL:origin,DATABASE_PATH:database,OIDC_ISSUER:issuer,OIDC_CLIENT_ID:'fixture-client',OIDC_CLIENT_SECRET:'fixture-client-secret',...botEnv,ALLOW_LOCAL_HTTP:'true',OIDC_INTERNAL_URL:'',DATABASE_URL:'',OIDC_PROXY_ENABLED:'false',OIDC_ADMIN_URL:issuer.split('/realms/')[0]+'/admin/realms/kundenraum'},stdio:['ignore','pipe','pipe'],windowsHide:true});
+  const child=spawn(process.execPath,['--import','./tests/fixtures/google-people.mjs','--import','./tests/fixtures/telegram.mjs',...realMaps?[]:['--import','./tests/fixtures/local-router.mjs'],'node_modules/next/dist/bin/next','start','--hostname','127.0.0.1','--port',String(port)],{env:{...process.env,...mapEnv,GOOGLE_TEST_LOG:googleLog,UPDATE_SOCKET:updater.socket,APP_URL:origin,DATABASE_PATH:database,OIDC_ISSUER:issuer,OIDC_CLIENT_ID:'fixture-client',OIDC_CLIENT_SECRET:'fixture-client-secret',...botEnv,ALLOW_LOCAL_HTTP:'true',OIDC_INTERNAL_URL:'',DATABASE_URL:'',OIDC_PROXY_ENABLED:'false',OIDC_ADMIN_URL:issuer.split('/realms/')[0]+'/admin/realms/kundenraum'},stdio:['ignore','pipe','pipe'],windowsHide:true});
   child.stdout.on('data',d=>serverLog+=d);child.stderr.on('data',d=>serverLog+=d);
   t.after(async()=>{child.kill();await new Promise<void>(resolve=>fixture.close(()=>resolve()));});
   for(let i=0;i<100;i++){try{if((await fetch(origin+'/api/v1/me')).ok)break;}catch{}if(i===99)throw new Error('Server nicht bereit: '+serverLog);await new Promise(r=>setTimeout(r,100));}
@@ -983,6 +985,214 @@ test('REST, OIDC/PKCE, Rollen, CSRF, widerrufbare Sitzungen und responsive Brows
       assert.equal(disabled.settings.telegram_monthly_day,null);
       assert.equal(disabled.next_monthly_telegram_run,null);
     }finally{await browserPage.close()}
+  });
+  await t.test('Runden vom Desktop auf das Handy, Kassieren, verpasste Besuche und unabhängiges Löschen',async()=>{
+    assert.equal((await call('rounds')).status,401);
+    const customers=[];
+    for(const [i,name] of ['Nora Beispiel','Elias Beispiel','Lena Beispiel','Paul Beispiel'].entries()){
+      const res=await call('customers','fixture-admin','POST',{
+        name,mac_address:'02:19:24:31:70:0'+i,phone:'+1202555016'+i,provider:'Art',assignee:'Marko',
+        package_months:6,service_start:'2026-09-10',payment_status:'Unbezahlt',
+        address:['Märzstraße 12','Hütteldorfer Str. 84','Linzer Straße 212','Keißlergasse 6'][i]+', Wien',
+        postal_code:i<2?'1150':'1140',
+      });
+      assert.equal(res.status,201);
+      customers.push(await res.json());
+    }
+    const p=await context.newPage();
+    p.setDefaultTimeout(5000);
+    const button=(name:string)=>p.getByRole('button',{name,exact:true});
+    const layout=async(name:string)=>{
+      await p.screenshot({path:'test-results/runden-'+name+'.png',animations:'disabled',fullPage:name!=='handy'&&name!=='verpasst'});
+      assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Überbreite bei '+name);
+    };
+    try{
+      await p.setViewportSize({width:1440,height:950});
+      await p.goto(origin+'/kunden?q=Beispiel');
+      await p.getByRole('checkbox',{name:'Nora Beispiel auswählen'}).check();
+      await button('Zur Runde').click();
+      await p.getByLabel('Name der Runde').fill('Wien West');
+      await p.getByLabel('Startadresse').fill('Westbahnhof, Wien');
+      await p.getByLabel('Abfahrt').fill('16:00');
+      await button('Kunden hinzufügen').click();
+      const search=p.getByRole('textbox',{name:'Kunden für Runde suchen'});
+      await search.fill('Beispiel');
+      for(const c of customers.slice(1))await button(c.name+' hinzufügen').click();
+      await button('Fertig').click();
+      await layout('planung');
+      await p.setViewportSize({width:320,height:740});
+      await layout('planung-klein');
+      await p.setViewportSize({width:1440,height:950});
+      await button('Speichern').click();
+      await button('Bearbeiten').waitFor();
+      const saved=(await (await call('rounds','fixture-admin')).json()).rounds[0];
+      assert.equal(saved.stops.length,4);
+      assert.equal((await call('rounds/'+saved.id,'fixture-employee','DELETE',{revision:1,confirm:true})).status,404);
+      assert.equal((await call('rounds/'+saved.id,'fixture-cashier','PATCH',{revision:1,action:'start'})).status,403);
+      await button('Runde starten').click();
+      const pay=button('Erledigt · als bezahlt buchen');
+      await pay.waitFor();
+      await layout('desktop');
+      await p.setViewportSize({width:390,height:844});
+      await p.waitForLoadState('networkidle');
+      await p.reload();
+      await pay.waitFor();
+      const nav=p.getByRole('link',{name:'Route',exact:true});
+      const href=new URL((await nav.getAttribute('href'))!);
+      assert.equal(href.origin,'https://www.google.com');
+      assert.equal(href.searchParams.get('origin'),'Westbahnhof, Wien');
+      assert.equal(href.searchParams.get('destination'),'Märzstraße 12, 1150 Wien');
+      assert.equal(href.searchParams.get('dir_action'),'navigate');
+      assert.ok(!href.href.includes('Nora'));
+      await layout('handy');
+      await pay.dblclick();
+      await p.getByRole('heading',{name:'Elias Beispiel',exact:true}).waitFor();
+      await button('Nicht angetroffen').click();
+      await p.getByRole('heading',{name:'Lena Beispiel',exact:true}).waitFor();
+      await button('Später einplanen').waitFor();
+      await button('Später einplanen').scrollIntoViewIfNeeded();
+      await layout('verpasst');
+      await pay.click();
+      await p.getByRole('heading',{name:'Paul Beispiel',exact:true}).waitFor();
+      await pay.click();
+      await button('Runde abschließen').click();
+      await button('Verpasste neu einplanen (1)').waitFor();
+      await p.setViewportSize({width:1024,height:820});
+      await p.getByText('Runde abgeschlossen.',{exact:true}).waitFor({state:'hidden',timeout:6500});
+      await layout('verlauf');
+      await button('Verpasste neu einplanen (1)').click();
+      await p.getByText('1 Stopp',{exact:true}).waitFor();
+      assert.equal(await p.getByLabel('Name der Runde').inputValue(),'Wien West · Nachrunde');
+      await p.locator('main').getByRole('button',{name:'Runden',exact:true}).click();
+      await button('Runde löschen').click();
+      await button('Endgültig löschen').click();
+      await p.getByText('Noch keine abgeschlossene Runde').waitFor();
+      await p.setViewportSize({width:375,height:812});
+      await button('Neue Runde').click();
+      await p.getByLabel('Kunden für Runde suchen').fill('Elias Beispiel');
+      await button('Elias Beispiel hinzufügen').click();
+      await button('Fertig').click();
+      await p.getByText('Hütteldorfer Str. 84, 1150 Wien',{exact:true}).first().click();
+      const address=p.getByLabel('Adresse für diese Runde');
+      await address.clear();
+      await address.pressSequentially('Hauptstraße 23, 1150 Wien');
+      assert.equal(await address.inputValue(),'Hauptstraße 23, 1150 Wien');
+      await p.getByLabel('Startadresse').fill('Bahnhof');
+      await layout('adresse');
+      await button('Runde starten').click();
+      await p.getByRole('heading',{name:'Elias Beispiel'}).waitFor();
+      assert.equal(new URL((await nav.getAttribute('href'))!).searchParams.get('destination'),'Hauptstraße 23, 1150 Wien');
+      assert.equal((await (await call('customers/'+customers[1].id,'fixture-admin')).json()).data.address,'Hütteldorfer Str. 84, Wien');
+      for(const [i,c] of customers.entries()){
+        assert.equal((await (await call('customers/'+c.id,'fixture-admin')).json()).data.payment_status,i===1?'Unbezahlt':'Bezahlt');
+      }
+    }catch(error){
+      await p.screenshot({path:'test-results/runden-fehler.png',fullPage:true,animations:'disabled'});throw error;
+    }finally{await p.close()}
+  });
+  await t.test('Routenplanung in den Einstellungen, Umwegprüfung und vollständiger Ausschluss von Kassierern',async()=>{
+    for(const role of ['fixture-employee','fixture-cashier','fixture-admin']){
+      assert.equal((await call('settings/rounds',role)).status,403);
+    }
+    const p=await context.newPage();
+    p.setDefaultTimeout(6000);
+    const button=(name:string)=>p.getByRole('button',{name,exact:true});
+    const names=['Amelie','Felix','Maja'];
+    const ids=[];
+    try{
+      for(const [i,name] of names.entries()){
+        const res=await call('customers','fixture-admin','POST',{
+          name:name+' Plan',mac_address:'02:19:24:31:71:0'+i,provider:'Art',assignee:'Marko',
+          package_months:6,service_start:'2026-09-10',payment_status:'Unbezahlt',
+          address:['Hütteldorfer Str. 84, Wien','Märzstraße 1, Wien','Keißlergasse 6, Wien'][i],postal_code:i===1?'1150':'1140',cashier_subject:i?'fixture-cashier':null,
+        });
+        assert.equal(res.status,201);ids.push(await res.json());
+      }
+      await p.goto(origin+'/einstellungen?tab=rounds');
+      await p.getByRole('heading',{name:'Regionale Karten'}).waitFor();
+      assert.equal(await p.getByLabel('Google Maps API-Schlüssel').count(),0);
+      await button('Karten installieren').click();
+      await p.getByText('Alle 7 Tage').waitFor();
+      p.setDefaultTimeout(15000);
+      await p.getByRole('navigation',{name:'Hauptnavigation'}).getByRole('button',{name:'Runden'}).click();
+      await button('Neue Runde').click();
+      await p.getByLabel('Startadresse').fill('Westbahnhof, Wien');
+      await p.getByLabel('Abfahrt').fill('16:00');
+      await p.getByLabel('Fertig bis').fill('16:30');
+      await p.getByLabel('Kunden für Runde suchen').fill('Plan');
+      await p.getByText('Gebiet auf der Karte markieren',{exact:true}).click();
+      await button('Gebiet auf Karte laden').click();
+      const area=button('Zwei Ecken auf der Karte markieren');
+      await area.waitFor();
+      await area.locator('img').evaluate((img:HTMLImageElement)=>img.decode());
+      const rect=await area.boundingBox();
+      assert.ok(rect);
+      await area.click({position:{x:1,y:1}});
+      await area.click({position:{x:rect.width-2,y:rect.height-2}});
+      await button('3 übernehmen').waitFor();
+      await p.getByText('Gebiet auf der Karte markieren',{exact:true}).click();
+      for(const name of names.slice(0,2))await button(name+' Plan hinzufügen').click();
+      await button('Route optimieren').click();
+      await p.getByAltText('Straßenkarte mit den Stopps der Runde').waitFor();
+      await button('Karte vergrößern').click();
+      await button('Karte verkleinern').click();
+      if(!realMaps)await p.getByText('16:16',{exact:true}).waitFor();
+      // The fixture reverses the order on each request. The detour starts from this optimized pair.
+      const sequence=()=>p.locator('main strong').filter({hasText:/ Plan$/}).allTextContents();
+      if(!realMaps)assert.deepEqual(await sequence(),['Felix Plan','Amelie Plan']);
+      await button('Passt noch jemand rein?').click();
+      await button('Umweg prüfen').click();
+      if(!realMaps){
+        await p.getByText('Maja Plan · +8 Min.').waitFor();
+        await p.getByText('6 Min. Puffer bis 16:30 Uhr').waitFor();
+      }
+      await button('Vorschlag übernehmen').click();
+      if(!realMaps)await p.getByText('16:24',{exact:true}).waitFor();
+      else {
+        await p.screenshot({path:'test-results/runden-lokal.png',fullPage:true,animations:'disabled'});
+        const viewport=p.viewportSize()!;
+        await p.setViewportSize({width:390,height:844});
+        assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+        await p.getByAltText('Straßenkarte mit den Stopps der Runde').evaluate(img=>img.scrollIntoView({block:'start',behavior:'instant'}));
+        await p.screenshot({path:'test-results/runden-lokal-mobil.png',animations:'disabled'});
+        await p.setViewportSize(viewport);
+      }
+      await button('Speichern').click();
+      await button('Bearbeiten').waitFor();
+      const saved=(await (await call('rounds','fixture-admin')).json()).rounds.find((r:{phase:string})=>r.phase==='planned');
+      const savedNames=saved.stops.map((s:{name:string})=>s.name);
+      if(!realMaps)assert.deepEqual(savedNames,['Maja Plan','Amelie Plan','Felix Plan']);
+      assert.deepEqual(savedNames.sort(),['Amelie Plan','Felix Plan','Maja Plan']);
+      assert.equal((await call('rounds','fixture-cashier')).status,403);
+      assert.equal((await call('rounds/'+saved.id,'fixture-cashier','DELETE',{revision:1,confirm:true})).status,403);
+      assert.equal((await call('rounds/'+saved.id+'/map','fixture-cashier','POST',{revision:1})).status,403);
+      assert.equal((await call('rounds/area','fixture-cashier','POST',{ids:[ids[1].id]})).status,403);
+      const plan={name:'Tour',date:'2026-12-10',start:'Wien',time:'15:00',minutes:4,deadline:'',mode:'auto',end:'',
+        stops:ids.map(c=>({id:c.id,period:c.period_id,address:c.address,from:'',until:''}))};
+      assert.equal((await call('rounds','fixture-cashier','POST',{plan,start:true})).status,403);
+      plan.stops.shift();
+      assert.equal((await call('rounds','fixture-cashier','POST',{plan,start:true})).status,403);
+      assert.equal((await call('rounds/plan','fixture-cashier','POST',plan)).status,403);
+      assert.equal((await call('rounds','fixture-employee','POST',{plan,start:true})).status,201);
+      assert.equal((await (await call('rounds','fixture-employee')).json()).rounds.length,1);
+      await p.goto(origin+'/einstellungen?tab=rounds');
+      await p.getByText('Alle 7 Tage').waitFor();
+      if(realMaps)await p.screenshot({path:'test-results/runden-karten.png',fullPage:true,animations:'disabled'});
+      browserSubject='fixture-cashier';
+      const cash=await browser.newPage({viewport:{width:375,height:810}});
+      try{
+        cash.setDefaultTimeout(6000);
+        await cash.goto(origin+'/runden');
+        await cash.getByRole('heading',{name:'Meine Liste'}).waitFor();
+        assert.equal(new URL(cash.url()).pathname,'/meine-offenen-kunden');
+        assert.equal(await cash.getByRole('button',{name:'Runden'}).count(),0);
+        await cash.setViewportSize({width:1440,height:940});
+        await cash.goto(origin+'/runden');
+        await cash.getByRole('heading',{name:'Meine offenen Kunden'}).waitFor();
+        assert.equal(new URL(cash.url()).pathname,'/meine-offenen-kunden');
+        assert.equal(await cash.getByRole('button',{name:'Runden'}).count(),0);
+      }finally{await cash.close()}
+    }finally{browserSubject='fixture-admin';await p.close()}
   });
   await t.test('Sitzungscookies sind HttpOnly/Strict, CSRF ist verpflichtend, Logout widerruft serverseitig',async()=>{
     const cookies=await context.cookies(),session=cookies.find(c=>c.name==='kr_session')!;assert.equal(session.httpOnly,true);assert.equal(session.sameSite,'Strict');

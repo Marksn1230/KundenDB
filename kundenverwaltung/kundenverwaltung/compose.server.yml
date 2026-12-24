@@ -167,10 +167,12 @@
       ],
       "volumes": [
         "restore-safety-backups:/app/backups",
+        "round-maps:/app/maps:ro",
         "./.runtime/gui-socket:/run/kundenraum-update:ro"
       ]
     },
     "worker": {
+      "volumes": ["round-maps:/app/maps"],
       "image": "kundenraum:${APP_VERSION:-0.4.0}",
       "command": [
         "node",
@@ -420,6 +422,7 @@
     "caddy-data": {},
     "caddy-config": {},
     "restore-db-data": {},
+    "round-maps": {},
     "restore-safety-backups": {},
     "mfa-policy": {}
   },

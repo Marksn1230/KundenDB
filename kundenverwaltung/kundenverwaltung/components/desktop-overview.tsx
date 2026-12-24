@@ -1,7 +1,7 @@
 'use client';
 import {useEffect, useRef, type ReactNode} from 'react';
 import {ArrowDownToLine, ArrowRight, ArrowUpRight, CalendarClock, CalendarDays, ChartNoAxesColumn, Check,
-  Clock3, Fingerprint, HandCoins, House, ListChecks, LogOut, Plus, Search, Settings2, Users, Wallet, X, Zap} from 'lucide-react';
+  Clock3, Fingerprint, HandCoins, House, ListChecks, LogOut, Plus, Route, Search, Settings2, Users, Wallet, X, Zap} from 'lucide-react';
 import type {Actor} from '@/lib/auth';
 import type {reports} from '@/lib/customers';
 import {customerFilter} from '@/lib/customer-filter';
@@ -97,6 +97,7 @@ export function DesktopNavigation({user,view,onNavigate,groups,quick,choose,sear
         </button>:<>
           {nav('Übersicht','Heute',<House size={17}/>)}
           {nav('Kunden','Kunden',<Users size={17}/>,groups.all.length)}
+          {nav('Runden','Runden',<Route size={17}/>)}
           {nav('Reports','Monatsreport',<ChartNoAxesColumn size={17}/>)}
         </>}
         <h2>Schnellzugriff</h2>

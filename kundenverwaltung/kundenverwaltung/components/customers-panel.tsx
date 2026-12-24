@@ -2,13 +2,13 @@
 import {DesktopList} from './desktop-list';
 import s from './desktop.module.css';
 import {useEffect,useRef,useState, type ComponentProps} from 'react';
-import {Banknote,Check,MoreHorizontal,ChevronLeft,ChevronRight,Filter,MessageCircle,RefreshCw,Search,X} from 'lucide-react';
+import {Route,Banknote,Check,MoreHorizontal,ChevronLeft,ChevronRight,Filter,MessageCircle,RefreshCw,Search,X} from 'lucide-react';
 import type {Customer} from '@/lib/domain';
 import ContactExport from './contact-export';
 import CopyPhone from './copy-phone';
 import {Badge,Modal,PaymentBadge,ServiceBadge,Empty,fmt} from './ui';
 type Api=(path:string,method?:string,body?:unknown)=>Promise<any>;
-type Props={desktop?:Pick<ComponentProps<typeof DesktopList>,'filters'|'loading'|'actions'>;api:Api;customers:Customer[];total:number;page:number;search:string;filters:Record<string,string>;now:string;admin:boolean;onPage:(p:number)=>void;onSearch:(s:string)=>void;onFilter:(key:string,value:string)=>void;onReset:()=>void;onOpen:(c:Customer)=>void;onEdit:(c:Customer)=>void;onRenew:(c:Customer)=>void;onUpdate:(c:Customer)=>void;refresh:()=>void;flash:(s:string,error?:boolean)=>void};
+type Props={onRound:(ids:number[])=>void;desktop?:Pick<ComponentProps<typeof DesktopList>,'filters'|'loading'|'actions'>;api:Api;customers:Customer[];total:number;page:number;search:string;filters:Record<string,string>;now:string;admin:boolean;onPage:(p:number)=>void;onSearch:(s:string)=>void;onFilter:(key:string,value:string)=>void;onReset:()=>void;onOpen:(c:Customer)=>void;onEdit:(c:Customer)=>void;onRenew:(c:Customer)=>void;onUpdate:(c:Customer)=>void;refresh:()=>void;flash:(s:string,error?:boolean)=>void};
 export default function CustomersPanel(p:Props){
  const[selected,setSelected]=useState<Record<number,{id:number;version:number}>>({}),[busy,setBusy]=useState(false),[preview,setPreview]=useState<any>(null),[result,setResult]=useState<any>(null);
  const selectionCount=Object.keys(selected).length,all=p.customers.length>0&&p.customers.every(c=>selected[c.id]),some=p.customers.some(c=>selected[c.id]),header=useRef<HTMLInputElement>(null);
@@ -32,7 +32,7 @@ export default function CustomersPanel(p:Props){
     <option value="">Alle Laufzeiten</option><option value="active">Aktiv</option><option value="expired">Abgelaufen</option>
   </select>
  {Object.values(p.filters).some(Boolean)&&<button className="text-button" onClick={p.onReset}>Zurücksetzen</button>}</div></>;
- const bulk= <div className="bulk-toolbar">{!p.desktop&&<label className="check-label">{selectPage} Alle auf dieser Seite auswählen</label>}<strong>{selectionCount} ausgewählt</strong>{selectionCount>0&&<><button className="button secondary" disabled={busy} onClick={()=>prepare('paid')}><Check size={16}/> Auf bezahlt setzen</button>{p.admin&&<button className="button primary" disabled={busy} onClick={()=>prepare('whatsapp')}><MessageCircle size={16}/> WhatsApp-Benachrichtigung senden</button>}<button className="text-button" onClick={()=>setSelected({})} disabled={busy}>Auswahl aufheben</button></>}</div>;
+ const bulk= <div className="bulk-toolbar">{!p.desktop&&<label className="check-label">{selectPage} Alle auf dieser Seite auswählen</label>}<strong>{selectionCount} ausgewählt</strong>{selectionCount>0&&<><button className="button secondary" disabled={busy} onClick={()=>p.onRound(Object.keys(selected).map(Number))}><Route size={16}/> Zur Runde</button><button className="button secondary" disabled={busy} onClick={()=>prepare('paid')}><Check size={16}/> Auf bezahlt setzen</button>{p.admin&&<button className="button primary" disabled={busy} onClick={()=>prepare('whatsapp')}><MessageCircle size={16}/> WhatsApp-Benachrichtigung senden</button>}<button className="text-button" onClick={()=>setSelected({})} disabled={busy}>Auswahl aufheben</button></>}</div>;
  return <><section className={p.desktop?s.customerPanel:'panel'}>
  <div className={p.desktop?s.management:'customer-toolbar'}>
    {p.desktop?<button className="button secondary" onClick={()=>setExpanded(!expanded)} aria-expanded={expanded}>

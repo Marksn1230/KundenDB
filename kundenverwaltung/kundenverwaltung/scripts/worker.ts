@@ -1,3 +1,4 @@
+import {mapTick} from './map-update';
 import {schedulerTick} from '../lib/messages';
 import {telegramLoop} from '../lib/telegram-poller';
 import {audit,closeDatabase} from '../lib/db';
@@ -10,6 +11,7 @@ process.on('SIGTERM',stop);process.on('SIGINT',stop);
 const telegram=process.argv.includes('--once')?undefined:telegramLoop(shutdown.signal);
 console.log('Benachrichtigungsdienst gestartet · Europe/Vienna · Versand gemäß Datenbankschaltern.');
 while(!shutdown.signal.aborted){
+ if(!process.argv.includes('--once'))void mapTick();
  try{await schedulerTick();await writeFile(path.join(tmpdir(),'kundenraum-worker-heartbeat'),new Date().toISOString());}
  catch{try{await audit('scheduler','scheduler.error','worker',{status:'configuration_or_transport_error'});}catch{console.error('Worker: Datenbank nicht bereit.');}}
  if(process.argv.includes('--once')||shutdown.signal.aborted)break;

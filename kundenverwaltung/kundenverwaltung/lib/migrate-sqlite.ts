@@ -11,7 +11,7 @@ export async function copySqliteToCurrent(filename:string){
    return await transaction(async()=>{
      for(const table of ['customers','periods','principals','deliveries','audit_log','import_receipts'])if(Number((await get<{count:number}>('SELECT COUNT(*) AS count FROM '+table))?.count||0)>0)throw new Error('Zieldatenbank ist nicht leer. Keine Bestandsdaten wurden überschrieben.');
      const counts:Record<string,number>={};
-     for(const table of ['principals','customers','periods','integration_settings','google_contacts','cashier_telegram_settings','cashier_telegram_recipients','deliveries','audit_log','import_receipts']){
+     for(const table of ['principals','customers','periods','customer_rounds','round_maps','integration_settings','google_contacts','cashier_telegram_settings','cashier_telegram_recipients','deliveries','audit_log','import_receipts']){
        if(!source.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name=?").get(table))continue;
        const rows=source.prepare('SELECT * FROM '+table).all();counts[table]=rows.length;
        if(table==='integration_settings'||table==='cashier_telegram_settings')await run('DELETE FROM '+table+' WHERE id=1');

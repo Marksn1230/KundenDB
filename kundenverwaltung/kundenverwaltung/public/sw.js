@@ -1,5 +1,5 @@
 // Customer data, login pages and API requests must never enter an offline cache.
-const pages = /^\/(?:kunden(?:\/[1-9]\d*)?|import|reports|einstellungen|meine-offenen-kunden)?$/;
+const pages = /^\/(?:kunden(?:\/[1-9]\d*)?|import|reports|runden|einstellungen|meine-offenen-kunden)?$/;
 self.addEventListener('activate', event => event.waitUntil(self.clients.claim()));
 self.addEventListener('fetch', event => {
   const request = event.request;

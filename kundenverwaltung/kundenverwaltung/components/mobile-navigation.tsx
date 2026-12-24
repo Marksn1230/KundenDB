@@ -1,6 +1,6 @@
 'use client';
 import {useState} from 'react';
-import {ArrowDownToLine, ChartNoAxesCombined, CircleUserRound, Fingerprint, House, ListChecks, LogOut, Settings2, SlidersHorizontal, Users, Zap} from 'lucide-react';
+import {ArrowDownToLine, ChartNoAxesCombined, CircleUserRound, Fingerprint, House, ListChecks, LogOut, Route, Settings2, SlidersHorizontal, Users, Zap} from 'lucide-react';
 import type {Actor} from '@/lib/auth';
 import {InstallApp} from './pwa';
 import {Modal} from './ui';
@@ -9,7 +9,7 @@ import styles from './pwa.module.css';
 // Full-page navigation is required for the Keycloak redirect. Never prefetch this action.
 export const registerPasskey='/api/auth/login?action=passkey';
 
-export type View = 'Übersicht'|'Kunden'|'Import'|'Reports'|'Einstellungen';
+export type View = 'Übersicht'|'Kunden'|'Runden'|'Import'|'Reports'|'Einstellungen';
 export function initials(name:string) {
   return name.trim().split(/\s+/).slice(0,2).map(s=>s[0]).join('').toLocaleUpperCase('de');
 }
@@ -40,7 +40,7 @@ export function MobileNavigation({user,view,onNavigate,onLogout}:Props) {
     <nav className={styles.nav} aria-label="Hauptnavigation">
       {cashier?<button aria-current="page" onClick={()=>{setMenu(false);window.scrollTo(0,0)}}>
         <span><ListChecks size={21}/></span>Meine Liste
-      </button>:([['Übersicht',House],['Kunden',Users],['Reports',ChartNoAxesCombined]] as const).map(([label,Icon])=>
+      </button>:([['Übersicht',House],['Kunden',Users],['Runden',Route],['Reports',ChartNoAxesCombined]] as const).map(([label,Icon])=>
         <button key={label} aria-current={view===label?'page':undefined} onClick={()=>go(label)}>
           <span><Icon size={20}/></span>{label}
         </button>)}

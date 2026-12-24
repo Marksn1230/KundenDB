@@ -1,3 +1,5 @@
+import {mapsSettings} from '@/lib/round-settings';
+import {roundsApi} from '@/lib/rounds';
 import {securitySettings,saveSecuritySettings} from '@/lib/security-settings';
 import {cashierTelegramSettings,saveCashierTelegramSettings,testCashierTelegram,dispatchCashierAssignments,cashierTelegramChats} from '@/lib/cashier-telegram';
 import {componentVersions} from '@/lib/component-versions';
@@ -58,7 +60,7 @@ async function dispatch(request: Request, context: Context) {
             }
         }
         const contactExport = endpoint === 'customers/contacts.vcf' && method === 'GET';
-        const admin = contactExport || ['settings', 'deliveries', 'audit', 'users', 'messages', 'backups', 'updates','google-contacts'].includes(path[0]) || method === 'DELETE';
+        const admin = contactExport || ['settings', 'deliveries', 'audit', 'users', 'messages', 'backups', 'updates','google-contacts'].includes(path[0]) || (method === 'DELETE' && path[0]!=='rounds');
         let actor;
         try {
             actor = await authorize(request, admin);
@@ -83,6 +85,8 @@ async function dispatch(request: Request, context: Context) {
           if(path.length===4&&path[0]==='cashier'&&path[1]==='customers'&&path[3]==='comment'&&method==='PATCH'){const id=z.coerce.number().int().positive().parse(path[2]);const b=z.object({version:z.number().int().positive(),period_id:z.number().int().positive(),comment:z.string().max(10000)}).strict().parse(await input(request));return json(await cashierComment(actor,id,b.period_id,b.version,b.comment));}
           fail('Diese Funktion ist für Kassierer gesperrt.',403);
         }
+        if(path[0]==='rounds')return roundsApi(request,path,actor);
+        if(endpoint==='settings/rounds')return mapsSettings(request,actor);
         if(endpoint==='settings/telegram-control')return telegramSettings(request,actor);
         if(endpoint==='settings/versions'&&method==='GET')return json(await componentVersions());
         if(endpoint==='settings/cashier-telegram'){
