@@ -9,6 +9,7 @@ import {availableBytes,currentMap,hour,mapFormat,mapRequest,mapRoot,regions,save
   type Progress,type Region,type Snapshot,type Sources} from '../lib/round-settings';
 import {javaArgs,renderRoute} from '../lib/round-routing';
 import {resolveAddresses} from '../lib/round-address';
+import {AppError} from '../lib/domain';
 
 const base='https://download.openstreetmap.fr/extracts/europe/austria/';
 const names={wien:'Wien',niederosterreich:'Niederösterreich',burgenland:'Burgenland'};
@@ -49,7 +50,7 @@ async function download(dir:string,key:Region,expected:string){
   await pipeline(chunks(),createWriteStream(path.join(dir,file),{flags:'wx'}));
   if(bytes<10000000||hash.digest('hex')!==expected)throw new UpdateError('Download für '+names[key]+' unvollständig. Prüfsumme stimmt nicht.');
 }
-async function run(step:string,command:string,args:string[]){
+async function run(step:string,command:string,args:string[],failure='Verarbeitung fehlgeschlagen. Bitte die Installation erneut versuchen.'){
   await new Promise<void>((resolve,reject)=>{
     const child=spawn(command,args,{windowsHide:true,stdio:['ignore','ignore','pipe'],timeout:45*60000});
     // Let the web and database processes go first on a shared server.
@@ -65,13 +66,17 @@ async function run(step:string,command:string,args:string[]){
     child.once('error',()=>reject(new UpdateError(step+' konnte nicht gestartet werden. Bitte den Hintergrunddienst prüfen.')));
     child.once('close',(code,signal)=>{
       if(code===0)return resolve();
-      let problem='Verarbeitung fehlgeschlagen. Bitte die Installation erneut versuchen.';
+      let problem=failure;
       if(outOfMemory)problem='Für die Verarbeitung war zu wenig Arbeitsspeicher verfügbar.';
       else if(signal==='SIGKILL'||code===137)problem='Der Server hat den Prozess beendet. Bitte den freien Arbeitsspeicher prüfen.';
       else if(child.killed)problem='Die Verarbeitung hat das Zeitlimit überschritten.';
       reject(new UpdateError(step+' · '+problem));
     });
   });
+}
+function checkRenderer(){
+  return run('Kartendarstellung prüfen','java',javaArgs('Router','--check-renderer'),
+    'Die Kartenbeschriftung oder PNG-Ausgabe funktioniert nicht. Bitte das Server-Image aktualisieren.');
 }
 async function diskUsage(dir:string):Promise<number>{
   let bytes=0;
@@ -97,9 +102,21 @@ async function build(dir:string,sources:Sources,report:Report){
   await report('Berechne das Straßennetz');
   await run('Straßennetz berechnen','java',javaArgs('Roads',dir));
   await unlink(path.join(dir,'east.osm.gz'));
-  await report('Prüfe Adressen und Teststrecken');
-  const points=resolveAddresses(dir,['Wien Westbahnhof','St. Pölten','Eisenstadt'].map(address=>({address,label:'Test'})));
-  const test=await renderRoute(dir,points,'map',['145943','145943']);
+  await report('Prüfe Testadressen');
+  let points;
+  try{
+    points=resolveAddresses(dir,['Wien Westbahnhof','St. Pölten','Eisenstadt'].map(address=>({address,label:'Test'})));
+  }catch(error){
+    if(error instanceof AppError&&error.status===422)
+      throw new UpdateError('Wien Westbahnhof, St. Pölten oder Eisenstadt ist im neuen Adressverzeichnis nicht eindeutig zu finden.');
+    throw new UpdateError('Das neue Adressverzeichnis konnte nicht gelesen werden.');
+  }
+  await report('Prüfe Teststrecke und Kartenbild');
+  const test=await renderRoute(dir,points,'map',['145943','145943']).catch((error:unknown)=>{
+    if(error instanceof AppError&&error.status===422)
+      throw new UpdateError('Die Teststrecke zwischen Wien, St. Pölten und Eisenstadt ist im neuen Straßennetz nicht befahrbar.');
+    throw new UpdateError('Die lokale Routenberechnung konnte keine Karte für die Teststrecke erstellen. Bitte das Kartenmodul im Server-Image prüfen.');
+  });
   if(test.meters<100000||test.meters>300000)throw new UpdateError('Die Proberoute durch alle drei Bundesländer ist unplausibel.');
   const counts=JSON.parse(await readFile(path.join(dir,'counts.json'),'utf8'));
   return regions.reduce((total,key)=>total+counts[key],0);
@@ -125,7 +142,9 @@ function due(request:string,prior:Progress|undefined,snapshot:Snapshot|undefined
   if(!prior||prior.request!==request||prior.step)return true;
   return prior.next<=Date.now()||(!snapshot&&!prior.error);
 }
-export async function updateMaps(request:string,deps={metadata,build}){
+const jobs={metadata,checkRenderer,build};
+export async function updateMaps(request:string,overrides:Partial<typeof jobs>={}){
+  const deps={...jobs,...overrides};
   const root=mapRoot(),lock=path.join(root,'.updating');
   await mkdir(root,{recursive:true});
   // Compose runs one worker. The lease also protects a rolling restart.
@@ -160,6 +179,8 @@ export async function updateMaps(request:string,deps={metadata,build}){
       if(Date.now()-dataAt>staleAfter||regions.some(k=>sources[k].timestamp<(active?.sources[k].timestamp??0)))
         throw new UpdateError('Kartenquelle ist veraltet. Es wurde kein älterer Stand übernommen.');
       if(!active||regions.some(k=>sources[k].checksum!==active.sources[k].checksum)){
+        await report('Prüfe Kartendarstellung und Schriftarten');
+        await deps.checkRenderer();
         temporary='set-'+randomUUID();
         const dir=path.join(root,temporary);
         await mkdir(dir);

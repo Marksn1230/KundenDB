@@ -16,6 +16,21 @@ final class StreetMap {
     static final int W=1440,H=900;
     double left=180,right=-180,north=-90,south=90,cx,cy,scale,sx;
     final List<Rectangle> labels=new ArrayList<>();
+    // Exercise the same native font and PNG paths as a real map, without any regional data.
+    static void checkRenderer() throws IOException {
+        var image=new BufferedImage(200,64,BufferedImage.TYPE_INT_RGB);
+        var g=image.createGraphics();
+        try {
+            var view=new StreetMap(List.of(new GHPoint(48.2,15.62)),List.of());
+            String name="St. Pölten";
+            view.label(g,name,100,40,18,Color.BLACK);
+            if (view.labels.isEmpty() || g.getFont().canDisplayUpTo(name)!=-1)
+                throw new IOException("Missing map font");
+        } finally { g.dispose(); }
+        if (!ImageIO.write(image,"png",OutputStream.nullOutputStream()))
+            throw new IOException("Missing PNG writer");
+    }
+
     StreetMap(List<GHPoint> points,List<PointList> paths) {
         for (var p:points) include(p.lat,p.lon);
         for (var line:paths) for (int i=0;i<line.size();i++) include(line.getLat(i),line.getLon(i));

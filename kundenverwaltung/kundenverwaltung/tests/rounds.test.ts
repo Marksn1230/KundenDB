@@ -145,12 +145,13 @@ test('Karten werden wöchentlich aktualisiert, fehlerhafte neue Daten ersetzen d
   const delayed=await (await mapsSettings(new Request('https://example.invalid'),admin)).json();
   assert.match(delayed.error,/überfällig/);
   assert.equal(delayed.step,'');
-  let downloads=0,checks=0,version='1';
+  let downloads=0,checks=0,renderChecks=0,version='1';
   const dependencies={
     metadata:async()=>{
       checks++;
       return Object.fromEntries(regions.map(key=>[key,{timestamp:Date.now(),checksum:version}])) as Sources;
     },
+    checkRenderer:async()=>{renderChecks++;},
     build:async(dir:string)=>{
       downloads++;
       await mkdir(path.join(dir,'roads'));
@@ -170,7 +171,15 @@ test('Karten werden wöchentlich aktualisiert, fehlerhafte neue Daten ersetzen d
   assert.equal(checks,1);
   await updateMaps('two',dependencies);
   assert.equal(downloads,1);
+  assert.equal(renderChecks,1);
   version='2';
+  await updateMaps('no-font',{...dependencies,checkRenderer:async()=>{throw Error('private font diagnostics')}});
+  const failed=await saved<Progress>('progress');
+  assert.match(failed!.error,/Kartendarstellung/);
+  assert.doesNotMatch(failed!.error,/private font diagnostics/);
+  assert.equal(downloads,1);
+  assert.equal((await currentMap())?.folder,first.folder);
+  assert.equal((await readdir(mapRoot())).filter(n=>n.startsWith('set-')).length,1);
   await updateMaps('three',dependencies);
   assert.equal(first.folder,(await currentMap())?.folder);
   assert.ok((await saved<Progress>('progress'))?.error);
@@ -208,11 +217,11 @@ test('Abgebrochene Kartendownloads behalten die letzte Version und werden späte
     if(url.pathname.endsWith('.md5'))return new Response('f'.repeat(32)+'  example');
     return new Response('incomplete');
   };
-  await updateMaps('broken');
+  await updateMaps('broken',{checkRenderer:async()=>{}});
   const progress=(await saved<Progress>('progress'))!;
   assert.match(progress.error,/Prüfsumme/);
   assert.ok(progress.next-progress.checked>=6*3600000);
   assert.equal((await currentMap())?.folder,before?.folder);
-  await updateMaps('broken');
+  await updateMaps('broken',{checkRenderer:async()=>{}});
   assert.equal(calls,7);
 });

@@ -60,6 +60,10 @@ public final class Router {
         send(Map.of("image",image,"meters",Math.round(meters),"markers",ordered.stream().map(view::position).toList()));
     }
     public static void main(String[] args) throws Exception {
+        if (args.length==1 && "--check-renderer".equals(args[0])) {
+            StreetMap.checkRenderer();
+            return;
+        }
         System.setOut(System.err);
         var folder=Path.of(args[0]);
         var graph=Roads.graph(folder).setAllowWrites(false);
