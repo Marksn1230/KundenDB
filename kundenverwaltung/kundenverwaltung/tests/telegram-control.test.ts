@@ -9,7 +9,7 @@ import {addMonths,today} from '../lib/domain';
 import {telegramSettings} from '../lib/telegram-settings';
 import {defaults,loadLink,type Transport} from '../lib/telegram-control';
 import {pollTelegram} from '../lib/telegram-poller';
-import {sendTelegram} from '../lib/messages';
+import {saveSettings,schedulerTick,sendTelegram,settings as notificationSettings,telegramPreview} from '../lib/messages';
 
 const admin={subject:'owner',role:'admin' as const,name:'Demo',username:'demo',csrf:'test',authenticated_at:Date.now()};
 const sender={id:12345,is_bot:false},chat={id:12345,type:'private'};
@@ -54,8 +54,8 @@ async function link(){
   await poll(callback(pair));
   assert.equal((await loadLink())!.state,'active');
 }
-const create=(name='Kunde')=>createCustomer({name,mac_address:'02:10:20:30:40:50',provider:'Art',assignee:'Marko',
-  package_months:1,service_start:today(),payment_status:'Bezahlt'},admin.subject);
+const create=(name='Kunde',start=today())=>createCustomer({name,mac_address:'02:10:20:30:40:50',provider:'Art',assignee:'Marko',
+  package_months:1,service_start:start,payment_status:'Bezahlt'},admin.subject);
 
 before(async()=>{
   delete process.env.DATABASE_URL;
@@ -180,19 +180,63 @@ test('Neuanlage mit Eingabeprüfung, Korrektur, Kassierer und geschütztem Entwu
   await tap('Folgemonat');assert.equal(last().text,month);
 });
 
-test('Interaktive Tagesberichte starten nur eine Vorschau und verlieren beim Trennen ihre Schaltflächen',async()=>{
+test('Tagesbericht bleibt auch bei aktiver Steuerung eine Textnachricht mit den drei Ablaufgruppen',async()=>{
   await link();await settings('grant');
-  const c=await create();
-  await run('UPDATE integration_settings SET telegram_enabled=1,upcoming_days=60');
-  assert.equal((await sendTelegram(false,'scheduler',transport,'1')).status,'accepted');
-  const shortcut=find('+12 M');
-  await poll(callback(shortcut));
-  assert.match(last().text,/Verlängerung prüfen/);
-  assert.equal((await customer(c.id)).version,c.version);
+  const upcoming=await create('Anna & Max','2028-01-17');
+  const current=await create('Mia','2028-01-10');
+  const expired=await create('Leo','2028-01-09');
+  await create('Später','2028-01-18');
+  await run('UPDATE integration_settings SET telegram_enabled=1,upcoming_days=7');
+  const now=new Date('2028-02-10T08:00:00Z');
+  const expected=[
+    'Kundenraum · 10.02.2028','',
+    '📅 Läuft demnächst ab (1)',upcoming.customer_number+' · Anna & Max · Art · 17.02.2028','',
+    '⏰ Läuft heute ab (1)',current.customer_number+' · Mia · Art · 10.02.2028','',
+    '🔴 Abgelaufen (1)',expired.customer_number+' · Leo · Art · 09.02.2028',
+  ].join('\n');
+  assert.equal(await telegramPreview('2028-02-10'),expected);
+  const before=sent.length;
+  const actions=await all('SELECT token FROM telegram_actions ORDER BY token');
+  assert.equal((await sendTelegram(false,'scheduler',transport,'1',now)).status,'accepted');
+  assert.equal(sent.length,before+1);
+  assert.deepEqual(last(),{chat_id:'12345',text:expected+'\n',disable_web_page_preview:true});
+  assert.deepEqual(await all('SELECT token FROM telegram_actions ORDER BY token'),actions);
   await settings('disconnect');
-  assert.equal((await sendTelegram(false,'scheduler',transport,'2')).status,'accepted');
-  assert.equal(last().reply_markup,undefined);
+  assert.equal((await sendTelegram(false,'scheduler',transport,'2',now)).status,'accepted');
+  assert.deepEqual(last(),sent[before]);
   assert.equal((await get<{n:number}>('SELECT COUNT(*) AS n FROM telegram_actions'))!.n,0);
+});
+
+test('Die Ablauflisten bleiben über das manuell geöffnete Menü erreichbar',async()=>{
+  await link();
+  await msg('/start');
+  assert.match((await tap('Demnächst')).text,/Nächste Abläufe/);
+  await tap('Menü');
+  assert.match((await tap('Heute')).text,/Heute ablaufend/);
+  await tap('Menü');
+  assert.match((await tap('Abgelaufen')).text,/Abgelaufen/);
+});
+
+test('Der Hauptbot beachtet die selbst gewählte Versandzeit und sendet ohne zweite Zeit nur einmal',async t=>{
+  const {last_telegram_date,...config}=await notificationSettings();
+  void last_telegram_date;
+  await saveSettings({...config,telegram_enabled:true,telegram_hour:10,telegram_minute:37,telegram_second_time:null},'owner');
+  await create('Tagesmeldung','2028-01-10');
+  // 09:00 in Vienna is still before the selected 10:37.
+  t.mock.timers.enable({apis:['Date'],now:Date.parse('2028-02-10T08:00:00Z')});
+  t.mock.method(globalThis,'fetch',transport);
+  await schedulerTick();
+  t.mock.timers.setTime(Date.parse('2028-02-10T09:36:59Z'));
+  await schedulerTick();
+  assert.equal(sent.length,0);
+  t.mock.timers.setTime(Date.parse('2028-02-10T09:37:00Z'));
+  await schedulerTick();
+  assert.equal(sent.length,1);
+  assert.match(last().text,/Tagesmeldung/);
+  assert.equal(last().reply_markup,undefined);
+  t.mock.timers.setTime(Date.parse('2028-02-10T20:00:00Z'));
+  await schedulerTick();
+  assert.equal(sent.length,1);
 });
 
 test('Verbindung erlischt bei Tokenwechsel, abgelaufener Anfrage und überholter Administratoranmeldung',async()=>{

@@ -21,6 +21,7 @@ function menu(flags:Rights):Screen {
   return {text:['🏠 Kundenraum','',...hints,...(flags.create?['/neu  ·  Kunde anlegen']:[]),
     ...(flags.report?['/report  ·  Monatsreport']:[]),'/abbrechen  ·  Vorgang verwerfen','/sperren  ·  Verbindung trennen'].join('\n'),
     rows:[flags.search?[button('⏰ Heute',{kind:'list',list:'today'}),button('🔴 Offen',{kind:'list',list:'open'})]:[],
+      flags.search?[button('📅 Demnächst',{kind:'list',list:'upcoming'}),button('🔴 Abgelaufen',{kind:'list',list:'expired'})]:[],
       flags.create?[button('➕ Neuer Kunde',{kind:'form',step:'name',data:{}})]:[],
       flags.report?[button('📊 Monatsreport',{kind:'report',month:today().slice(0,7)})]:[]]};
 }

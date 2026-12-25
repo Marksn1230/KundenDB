@@ -51,7 +51,7 @@ export type Action=
   | {kind:'pay';ref:Ref;status:'Bezahlt'|'Unbezahlt';confirm?:boolean;day?:string}
   | Form;
 export type Button={text:string;action:Action}|{text:string;url:string};
-export type Screen={text:string;rows?:Button[][];dialog?:Form;daily?:boolean};
+export type Screen={text:string;rows?:Button[][];dialog?:Form};
 export const button=(text:string,action:Action):Button=>({text,action});
 export const cancel=()=>[button('Abbrechen',{kind:'cancel'})];
 export const webLink=(link:Link,path:string,text:string):Button[]=>{
@@ -83,12 +83,12 @@ export async function render(link:Link,screen:Screen) {
     return {text:b.text,callback_data:`kr:${token}:${actions.push(b.action)-1}`};
   }));
   if (actions.length||screen.dialog) {
-    const data:Stored={actions,dialog:screen.dialog,daily:screen.daily};
+    const data:Stored={actions,dialog:screen.dialog};
     const bytes=new TextEncoder().encode(JSON.stringify({binding:binding(link,token),data}));
     const payload=await new CompactEncrypt(bytes).setProtectedHeader({alg:'dir',enc:'A256GCM',typ:'kr-telegram'}).encrypt(key());
     if (screen.dialog) await run('DELETE FROM telegram_actions WHERE dialog=1');
     await run('INSERT INTO telegram_actions(token,expires,dialog,payload) VALUES(?,?,?,?)',
-      token,Date.now()+(screen.daily?86400000:lifetime),screen.daily?2:screen.dialog?1:0,payload);
+      token,Date.now()+lifetime,screen.dialog?1:0,payload);
   }
   return {text:screen.text,...(inline_keyboard.length?{reply_markup:{inline_keyboard}}:{})};
 }
@@ -105,7 +105,7 @@ export async function actionFor(link:Link,callback?:string):Promise<Action|undef
   if (protectedHeader.typ!=='kr-telegram'||saved.binding!==binding(link,row.token)) return;
   const action=match?saved.data.actions[Number(match[2])]:saved.data.dialog;
   if (!action || (!match&&action.kind==='form'&&action.step==='save')) return;
-  // Daily navigation starts a new preview. Mutations never use reusable keys.
+  // Only previously delivered daily reports have reusable navigation until expiry.
   if (!saved.data.daily) await run('DELETE FROM telegram_actions WHERE token=?',row.token);
   return action;
 }

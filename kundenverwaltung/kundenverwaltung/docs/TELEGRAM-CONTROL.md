@@ -42,7 +42,11 @@ Auch freie Kennungen werden exakt gesucht. Groß- und Kleinschreibung bleiben be
 3. Wähle **Unbezahlt** oder **Status übernehmen** und bestätige die angezeigte Verlängerung. Der vorherige Zeitraum bleibt in der Historie.
 4. Wenn du jetzt Geld erhältst, kannst du den neuen Zeitraum zuerst als **Unbezahlt** anlegen und dann **Als bezahlt markieren** bestätigen. Ein übernommener Status „Bezahlt“ ist kein neuer Zahlungseingang. **Wieder öffnen** entfernt das Zahlungsdatum des aktuellen Zeitraums.
 
-Bei eingeschalteten Tagesberichten erhält die bestehende Ablaufmeldung zusätzlich Schnellzugriffe für bis zu drei Kunden und Schaltflächen für die vollständigen Listen. Die Navigation im Bericht bleibt bis zu 24 Stunden verfügbar. Änderungen erfordern immer eine separate aktuelle Bestätigung.
+### Tägliche Ablaufmeldung
+
+Der Hauptbot sendet die Übersicht als normale Textnachricht ohne Schaltflächen. Sie zeigt **Läuft demnächst ab**, **Läuft heute ab** und **Abgelaufen**. Leere Gruppen entfallen. Pro Kunde siehst du Kundennummer, Name, Anbieter und Serviceende.
+
+Unter **Einstellungen → Benachrichtigungen → Telegram** legst du die Versandzeit in Wiener Zeit und den Vorlauf für „Demnächst“ fest. Für eine Nachricht pro Tag lässt du die zweite Versandzeit ausgeschaltet. Bei aktiver Telegram-Steuerung öffnest du die einzelnen Listen über `/start`.
 
 ### Kunden anlegen
 

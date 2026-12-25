@@ -1,7 +1,7 @@
 import {dueTelegramSlots,localClock,monthlySlot,nextTelegramRun,type MonthlyDay} from './telegram-schedule';
 import {monthlyUnpaidReport} from './monthly-unpaid';
 import {cashierTelegramTick} from './cashier-telegram';
-import {adminTelegramTarget,button,loadLink,ref,render,rights,usable,type Button} from './telegram-control';
+import {adminTelegramTarget,type Target as TelegramTarget} from './telegram-control';
 export {adminTelegramTarget} from './telegram-control';
 import {phoneForWhatsApp,countries} from './phone';
 import { randomUUID } from 'node:crypto';
@@ -113,21 +113,19 @@ export async function sendWhatsApp(id: number | null, mode: 'test' | 'production
         return { status: 'unknown' };
     }
 }
-async function telegramContent(now:string) {
+export async function telegramPreview(now = today()) {
     const s = await settings(), customers = await everyCustomer();
-    const groups = [
-        ['📅 Läuft demnächst ab', customers.filter(c => c.service_end && c.service_end > now && c.service_end <= addDays(now, s.upcoming_days))],
+    const until = addDays(now, s.upcoming_days);
+    const groups: [string, Customer[]][] = [
+        ['📅 Läuft demnächst ab', customers.filter(c => c.service_end && c.service_end > now && c.service_end <= until)],
         ['⏰ Läuft heute ab', customers.filter(c => c.service_end === now)],
         ['🔴 Abgelaufen', customers.filter(c => c.service_end && c.service_end < now)],
-    ] as [
-        string,
-        Customer[]
-    ][];
-    const text=`Kundenraum · ${now.split('-').reverse().join('.')}\n\n` + groups.filter(([,rows])=>rows.length).map(([label, rows]) => label + ` (${rows.length})\n` + (rows.map(c => `${c.customer_number} · ${c.name} · ${c.provider || 'zu ergänzen'} · ${c.service_end!.split('-').reverse().join('.')}`).join('\n') || 'Keine Konten')).join('\n\n');
-    return {text,quick:[...groups[1][1],...groups[0][1],...groups[2][1]].slice(0,3)};
-}
-export async function telegramPreview(now = today()) {
-    return (await telegramContent(now)).text;
+    ];
+    const sections = groups.filter(([,rows]) => rows.length).map(([label, rows]) => [
+        `${label} (${rows.length})`,
+        ...rows.map(c => `${c.customer_number} · ${c.name} · ${c.provider || 'zu ergänzen'} · ${c.service_end!.split('-').reverse().join('.')}`),
+    ].join('\n'));
+    return `Kundenraum · ${now.split('-').reverse().join('.')}\n\n` + sections.join('\n\n');
 }
 function chunks(text: string, length = 3500) {
     const lines = text.split('\n'), result: string[] = [];
@@ -143,28 +141,10 @@ function chunks(text: string, length = 3500) {
         result.push(current);
     return result;
 }
-async function dailyButtons(target:TelegramTarget,quick:Customer[]){
-    const link=await loadLink();
-    if(!link||link.state!=='active'||!usable(link,target))return;
-    const flags=rights(link);
-    const rows:Button[][]=[];
-    if(flags.search) {
-        for(const c of quick){
-            const key=ref(c);
-            const row=[button('👤 '+c.customer_number,{kind:'view',ref:key})];
-            if(flags.renew)for(const months of [6,12])row.push(button('+'+months+' M',{kind:'renew',ref:key,months}));
-            rows.push(row);
-        }
-        rows.push([button('Heute',{kind:'list',list:'today'}),button('Demnächst',{kind:'list',list:'upcoming'}),button('Abgelaufen',{kind:'list',list:'expired'})]);
-    }
-    rows.push([button('Menü',{kind:'menu'})]);
-    return (await render(link,{text:'',daily:true,rows})).reply_markup;
-}
-type TelegramTarget = NonNullable<ReturnType<typeof adminTelegramTarget>>;
-async function postTelegram(target: TelegramTarget, text: string, transport: Transport, html = false, reply_markup?:unknown) {
+async function postTelegram(target: TelegramTarget, text: string, transport: Transport, html = false) {
     const response = await transport(`https://api.telegram.org/bot${target.token}/sendMessage`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(20000),
-        body: JSON.stringify({ chat_id: target.chat, text, reply_markup, disable_web_page_preview: true, ...(html ? {parse_mode: 'HTML'} : {}) })
+        body: JSON.stringify({ chat_id: target.chat, text, disable_web_page_preview: true, ...(html ? {parse_mode: 'HTML'} : {}) })
     });
     const body = await response.json();
     return response.ok && body.ok === true;
@@ -174,7 +154,7 @@ export async function sendTelegram(test = false, actor = 'scheduler', transport:
     if (!target)
         fail('Telegram benötigt Bot-Token und private positive Chat-ID.', 503);
     const key = test ? 'tg:test:' + randomUUID() : 'tg:' + today(reference)+':'+slot;
-    const {text,quick} = test ? {text:'Kundenraum · Testnachricht\nDie interne Benachrichtigung ist eingerichtet.',quick:[]} : await telegramContent(today(reference));
+    const text = test ? 'Kundenraum · Testnachricht\nDie interne Benachrichtigung ist eingerichtet.' : await telegramPreview(today(reference));
     const claimed = await transaction(async () => {
         if (!test && !(await settings()).telegram_enabled)
             return false;
@@ -186,15 +166,12 @@ export async function sendTelegram(test = false, actor = 'scheduler', transport:
     if (!claimed)
         return { status: 'skipped' };
     try {
-        // A missing control configuration must not interrupt existing daily deliveries.
-        const markup=test?undefined:await transaction(()=>dailyButtons(target,quick)).catch(()=>undefined);
-        const parts=chunks(text);
-        for (const [index,chunk] of parts.entries()) {
+        for (const chunk of chunks(text)) {
             if (!test && !(await settings()).telegram_enabled) {
                 await run("UPDATE deliveries SET status='cancelled' WHERE dedupe_key=?", key);
                 return { status: 'cancelled' };
             }
-            if (!await postTelegram(target, chunk, transport,false,index===parts.length-1?markup:undefined))
+            if (!await postTelegram(target, chunk, transport))
                 throw new Error('telegram');
         }
         await run("UPDATE deliveries SET status='accepted' WHERE dedupe_key=?", key);
