@@ -180,6 +180,19 @@ test('Karten werden wöchentlich aktualisiert, fehlerhafte neue Daten ersetzen d
   await updateMaps('three',dependencies);
   assert.notEqual(first.folder,(await currentMap())?.folder);
   assert.equal((await saved<Progress>('progress'))?.error,'');
+
+  const prior=(await currentMap())!;
+  const interrupted={...progress,request:'stopped',step:'Verbinde die drei Regionen',next:0};
+  await writeFile(path.join(mapRoot(),'progress.json'),JSON.stringify(interrupted));
+  const attempts=checks;
+  await updateMaps('stopped',dependencies);
+  const retry=(await saved<Progress>('progress'))!;
+  assert.match(retry.error,/unterbrochen.*Verbinde die drei Regionen/);
+  assert.equal(retry.step,'');
+  assert.ok(retry.next>=retry.checked+6*3600000);
+  await updateMaps('stopped',dependencies);
+  assert.equal(checks,attempts);
+  assert.equal((await currentMap())?.folder,prior.folder);
 });
 
 test('Abgebrochene Kartendownloads behalten die letzte Version und werden später erneut versucht',async t=>{

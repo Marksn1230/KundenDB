@@ -4,7 +4,7 @@ import {ZoomIn,ZoomOut,ArrowUpRight,Check,Flag,MapPin,Navigation,Route,Timer,X} 
 import {clock,destination,directions,routeLegs,type Draft,type Round,type RoutePlan,type Stop} from '@/lib/round';
 import s from './rounds.module.css';
 
-export type RoundApi=(path:string,method?:string,body?:unknown)=>Promise<unknown>;
+export type RoundApi=(path:string,method?:string,body?:unknown,signal?:AbortSignal)=>Promise<unknown>;
 export const minutes=(value:string)=>Number(value.slice(0,2))*60+Number(value.slice(3,5));
 export function eta(d:Draft,plan:RoutePlan){
   return minutes(d.time)+plan.duration;

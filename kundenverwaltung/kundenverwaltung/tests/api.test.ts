@@ -1090,6 +1090,43 @@ test('REST, OIDC/PKCE, Rollen, CSRF, widerrufbare Sitzungen und responsive Brows
       await p.screenshot({path:'test-results/runden-fehler.png',fullPage:true,animations:'disabled'});throw error;
     }finally{await p.close()}
   });
+  await t.test('Kartenstatus erholt sich nach leerer und abgeschnittener Antwort ohne zweiten Download',async()=>{
+    const page=await context.newPage();
+    page.setDefaultTimeout(10000);
+    const button=(name:string)=>page.getByRole('button',{name,exact:true});
+    let writes=0,reads=0;
+    const initial={configured:true,requested:false,step:'',error:'',free:9800000000};
+    const running={...initial,requested:true,step:'Verbinde die drei Regionen',checked:Date.now()};
+    await page.route('**/api/v1/settings/rounds',async route=>{
+      if(route.request().method()==='POST'){
+        writes++;
+        // Proxy drops the response to an already accepted install command.
+        return route.fulfill({status:502,body:''});
+      }
+      if(!writes)return route.fulfill({json:initial});
+      reads++;
+      if(reads===1)return route.fulfill({json:running});
+      if(reads===2)return route.fulfill({status:502,body:''});
+      if(reads===3)return route.fulfill({status:200,contentType:'application/json',body:'{"step":'});
+      return route.fulfill({json:{...running,step:'',bytes:249000000,dataAt:Date.now(),next:Date.now()+604800000}});
+    });
+    try{
+      await page.goto(origin+'/einstellungen?tab=rounds');
+      await button('Karten installieren').click();
+      await page.getByText(/Verbinde die drei Regionen/).waitFor();
+      await page.evaluate(()=>window.dispatchEvent(new Event('online')));
+      await page.getByText(/Kartenstatus momentan nicht erreichbar \(HTTP 502\)/).waitFor();
+      assert.equal(await button('Karten installieren').isDisabled(),true);
+      assert.equal(await page.getByText(/Unexpected end|SyntaxError/).count(),0);
+      assert.equal(await page.getByText(/Letzter Stand · Verbinde die drei Regionen/).count(),1);
+      await page.getByText(/Kartenstatus momentan nicht erreichbar \(HTTP 200\)/).waitFor();
+      await page.evaluate(()=>window.dispatchEvent(new Event('online')));
+      await page.getByText('Lokal verfügbar').waitFor();
+      assert.equal(await page.getByText(/Kartenstatus momentan|Unexpected end|SyntaxError/).count(),0);
+      assert.equal(await button('Jetzt aktualisieren').isEnabled(),true);
+      assert.equal(writes,1);
+    }finally{await page.close()}
+  });
   await t.test('Routenplanung in den Einstellungen, Umwegprüfung und vollständiger Ausschluss von Kassierern',async()=>{
     for(const role of ['fixture-employee','fixture-cashier','fixture-admin']){
       assert.equal((await call('settings/rounds',role)).status,403);

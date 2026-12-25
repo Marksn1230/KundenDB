@@ -16,7 +16,9 @@ let running=false;
 
 export function javaArgs(task:'Router'|'Extract'|'Roads',dir:string){
   const home=routerHome();
-  return ['-Djava.awt.headless=true','-XX:ActiveProcessorCount=2','-Xmx'+({Router:320,Extract:840,Roads:960})[task]+'m',
+  const heap={Router:320,Extract:368,Roads:460}[task];
+  const background=task==='Router'?[]:['-Xms48m','-XX:+UseSerialGC'];
+  return ['-Djava.awt.headless=true','-XX:ActiveProcessorCount=2',...background,'-Xmx'+heap+'m',
     '-cp',home+path.delimiter+path.join(home,'graphhopper.jar'),task,dir];
 }
 export async function renderRoute(dir:string,points:Coordinates[],mode:'area'|'map'|'plan',inks:string[],draft?:Draft){

@@ -14,7 +14,9 @@ import java.util.zip.GZIPOutputStream;
 public final class Extract {
     static final String[] REGIONS = {"wien", "niederosterreich", "burgenland"};
     static final Set<String> PLACES = Set.of("city","town","village","suburb","quarter","hamlet");
-    final LongHashSet roadNodes = new LongHashSet();
+    // Reserve room for the regional road IDs once. Growing past 6.29M entries
+    // previously needed both the 64 and 128 MiB buffers at the same time.
+    final LongHashSet roadNodes = new LongHashSet(8_000_000);
     final LongLongHashMap houseNodes = new LongLongHashMap();
     final BufferedWriter xml, addresses;
     int roads, houses;

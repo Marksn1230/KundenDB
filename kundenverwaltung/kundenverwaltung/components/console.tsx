@@ -32,7 +32,7 @@ import type { Actor, PasskeyResult } from '@/lib/auth';
 import type { Settings } from '@/lib/messages';
 import type { reports } from '@/lib/customers';
 type Report=Awaited<ReturnType<typeof reports>>;
-type Api=(path:string,method?:string,body?:unknown)=>Promise<any>; // The wire models are validated by the server.
+type Api=(path:string,method?:string,body?:unknown,signal?:AbortSignal)=>Promise<any>; // The wire models are validated by the server.
 const viewPaths:Record<View,string>={Übersicht:'/',Kunden:'/kunden',Runden:'/runden',Import:'/import',Reports:'/reports',Einstellungen:'/einstellungen'};
 const pathView=(path:string):View=>path.startsWith('/kunden')?'Kunden':path==='/runden'?'Runden':path==='/import'?'Import':path==='/reports'?'Reports':path==='/einstellungen'?'Einstellungen':'Übersicht';
 
@@ -59,10 +59,13 @@ export default function Console({initialConfigured=false,authIssue}:{initialConf
   useEffect(()=>{if(!compact&&user&&view==='Kunden')setTools(true)},[compact,user,view]);
   const csrf=useRef('');
   const flash=useCallback((text:string,error=false)=>setNotice({text,error}),[]);
-  const api:Api=useCallback(async(path:string,method='GET',body?:unknown)=>{
-    const response=await fetch('/api/v1/'+path,{method,headers:{...(body instanceof FormData?{}:{'Content-Type':'application/json'}),...(method!=='GET'?{'X-CSRF-Token':csrf.current}:{})},body:body===undefined?undefined:body instanceof FormData?body:JSON.stringify(body)});
-    const data=await response.json();
-    if(!response.ok){if(response.status===401)setUser(null);throw new Error(data.error?.message+(data.error?.details?.length?' '+data.error.details.map((d:{field:string;message:string})=>`${d.field}: ${d.message}`).join(' '):''));}return data;
+  const api:Api=useCallback(async(path:string,method='GET',body?:unknown,signal?:AbortSignal)=>{
+    const response=await fetch('/api/v1/'+path,{method,signal,headers:{...(body instanceof FormData?{}:{'Content-Type':'application/json'}),...(method!=='GET'?{'X-CSRF-Token':csrf.current}:{})},body:body===undefined?undefined:body instanceof FormData?body:JSON.stringify(body)});
+    if(response.status===401)setUser(null);
+    const data=await response.json().catch(()=>null);
+    // A proxy can return an empty body or HTML when the web process is unavailable.
+    if(data===null)throw new Error('Keine gültige Serverantwort (HTTP '+response.status+').');
+    if(!response.ok){throw new Error((data.error?.message||'Anfrage fehlgeschlagen (HTTP '+response.status+').')+(data.error?.details?.length?' '+data.error.details.map((d:{field:string;message:string})=>`${d.field}: ${d.message}`).join(' '):''));}return data;
   },[]);
   useEffect(()=>{api('me').then(d=>{setUser(d.user);csrf.current=d.user?.csrf||'';setConfigured(d.configured);setNow(d.today);setPasskeyResult(d.passkeyResult);}).catch(e=>flash(e.message,true)).finally(()=>setLoading(false));},[api,flash]);
   const reportView=compact&&view!=='Reports'?'mobile':view;

@@ -1,5 +1,6 @@
 import {createHash,randomUUID} from 'node:crypto';
 import {spawn} from 'node:child_process';
+import {setPriority} from 'node:os';
 import {createWriteStream} from 'node:fs';
 import {mkdir,readdir,readFile,rename,rm,stat,unlink,utimes,writeFile} from 'node:fs/promises';
 import {pipeline} from 'node:stream/promises';
@@ -48,11 +49,28 @@ async function download(dir:string,key:Region,expected:string){
   await pipeline(chunks(),createWriteStream(path.join(dir,file),{flags:'wx'}));
   if(bytes<10000000||hash.digest('hex')!==expected)throw new UpdateError('Download für '+names[key]+' unvollständig. Prüfsumme stimmt nicht.');
 }
-async function run(command:string,args:string[]){
+async function run(step:string,command:string,args:string[]){
   await new Promise<void>((resolve,reject)=>{
-    const child=spawn(command,args,{windowsHide:true,stdio:'ignore',timeout:45*60000});
-    child.once('error',reject);
-    child.once('close',code=>code===0?resolve():reject(new Error('Map build failed')));
+    const child=spawn(command,args,{windowsHide:true,stdio:['ignore','ignore','pipe'],timeout:45*60000});
+    // Let the web and database processes go first on a shared server.
+    if(child.pid)try{setPriority(child.pid,10)}catch{ /* optional on restricted hosts */ }
+    let previous='',outOfMemory=false;
+    child.stderr.setEncoding('utf8');
+    child.stderr.on('data',(text:string)=>{
+      // Only classify the error. Never display or log raw subprocess output.
+      const chunk=previous+text;
+      if(/OutOfMemoryError|heap out of memory|not enough memory|Cannot allocate memory/i.test(chunk))outOfMemory=true;
+      previous=chunk.slice(-48);
+    });
+    child.once('error',()=>reject(new UpdateError(step+' konnte nicht gestartet werden. Bitte den Hintergrunddienst prüfen.')));
+    child.once('close',(code,signal)=>{
+      if(code===0)return resolve();
+      let problem='Verarbeitung fehlgeschlagen. Bitte die Installation erneut versuchen.';
+      if(outOfMemory)problem='Für die Verarbeitung war zu wenig Arbeitsspeicher verfügbar.';
+      else if(signal==='SIGKILL'||code===137)problem='Der Server hat den Prozess beendet. Bitte den freien Arbeitsspeicher prüfen.';
+      else if(child.killed)problem='Die Verarbeitung hat das Zeitlimit überschritten.';
+      reject(new UpdateError(step+' · '+problem));
+    });
   });
 }
 async function diskUsage(dir:string):Promise<number>{
@@ -71,13 +89,13 @@ async function build(dir:string,sources:Sources,report:Report){
     await download(dir,key,sources[key].checksum);
   }
   await report('Verbinde die drei Regionen');
-  await run('java',javaArgs('Extract',dir));
+  await run('Regionen zusammenführen','java',javaArgs('Extract',dir));
   for(const key of regions)await unlink(path.join(dir,key+'.osm.pbf'));
   await report('Erstelle das Adressverzeichnis');
-  await run(process.execPath,['--import','tsx','scripts/map-addresses.ts',dir]);
+  await run('Adressverzeichnis erstellen',process.execPath,['--import','tsx','scripts/map-addresses.ts',dir]);
   await unlink(path.join(dir,'addresses.tsv'));
   await report('Berechne das Straßennetz');
-  await run('java',javaArgs('Roads',dir));
+  await run('Straßennetz berechnen','java',javaArgs('Roads',dir));
   await unlink(path.join(dir,'east.osm.gz'));
   await report('Prüfe Adressen und Teststrecken');
   const points=resolveAddresses(dir,['Wien Westbahnhof','St. Pölten','Eisenstadt'].map(address=>({address,label:'Test'})));
@@ -125,6 +143,13 @@ export async function updateMaps(request:string,deps={metadata,build}){
     const active=await currentMap(),progress=await saved<Progress>('progress');
     await cleanup(active);
     if(!due(request,progress,active))return;
+    if(progress?.request===request&&progress.step){
+      // A stale lease leaves an unfinished job. Do not start a resource-intensive
+      // download loop on every worker restart, especially after an out-of-memory kill.
+      await publish('progress',{...progress,step:'',next:Date.now()+6*hour,
+        error:'Kartenaktualisierung unterbrochen · '+progress.step+'. Bitte den Hintergrunddienst und den Arbeitsspeicher prüfen.'});
+      return;
+    }
     const state:Progress={request,step:'',checked:Date.now(),next:0,error:''};
     const report:Report=async step=>{state.step=step;await publish('progress',state)};
     let temporary='';
