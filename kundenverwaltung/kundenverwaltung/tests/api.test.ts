@@ -988,7 +988,7 @@ test('REST, OIDC/PKCE, Rollen, CSRF, widerrufbare Sitzungen und responsive Brows
   });
   await t.test('Runden vom Desktop auf das Handy, Kassieren, verpasste Besuche und unabhängiges Löschen',async()=>{
     assert.equal((await call('rounds')).status,401);
-    const customers=[];
+    const customers:{id:number;name:string}[]=[];
     for(const [i,name] of ['Nora Beispiel','Elias Beispiel','Lena Beispiel','Paul Beispiel'].entries()){
       const res=await call('customers','fixture-admin','POST',{
         name,mac_address:'02:19:24:31:70:0'+i,phone:'+1202555016'+i,provider:'Art',assignee:'Marko',
@@ -1013,12 +1013,22 @@ test('REST, OIDC/PKCE, Rollen, CSRF, widerrufbare Sitzungen und responsive Brows
       await button('Zur Runde').click();
       await p.getByLabel('Name der Runde').fill('Wien West');
       await p.getByLabel('Startadresse').fill('Westbahnhof, Wien');
+      const goal=p.getByLabel('Zieladresse',{exact:true});
+      const mode=(name:string)=>p.getByRole('radio',{name,exact:true});
+      assert.equal(await mode('Zurück zum Start').isChecked(),true);
+      assert.equal(await goal.inputValue(),'Westbahnhof, Wien');
+      assert.equal(await goal.isEditable(),false);
+      await mode('Anderes Ziel').check();
+      await goal.fill('St. Pölten');
       await p.getByLabel('Abfahrt').fill('16:00');
       await button('Kunden hinzufügen').click();
       const search=p.getByRole('textbox',{name:'Kunden für Runde suchen'});
       await search.fill('Beispiel');
       for(const c of customers.slice(1))await button(c.name+' hinzufügen').click();
       await button('Fertig').click();
+      const lastLeg=new URL((await p.getByRole('link',{name:'Etappe 2 von 2'}).getAttribute('href'))!);
+      assert.equal(lastLeg.searchParams.get('destination'),'St. Pölten');
+      assert.equal(lastLeg.searchParams.has('dir_action'),false);
       await layout('planung');
       await p.setViewportSize({width:320,height:740});
       await layout('planung-klein');
@@ -1027,26 +1037,41 @@ test('REST, OIDC/PKCE, Rollen, CSRF, widerrufbare Sitzungen und responsive Brows
       await button('Bearbeiten').waitFor();
       const saved=(await (await call('rounds','fixture-admin')).json()).rounds[0];
       assert.equal(saved.stops.length,4);
+      assert.equal(saved.mode,'custom');
+      assert.equal(saved.end,'St. Pölten');
       assert.equal((await call('rounds/'+saved.id,'fixture-employee','DELETE',{revision:1,confirm:true})).status,404);
       assert.equal((await call('rounds/'+saved.id,'fixture-cashier','PATCH',{revision:1,action:'start'})).status,403);
       await button('Runde starten').click();
       const pay=button('Erledigt · als bezahlt buchen');
       await pay.waitFor();
+      const checkAddress=async(link:string,address:string)=>{
+        const href=new URL((await p.getByRole('link',{name:link,exact:true}).getAttribute('href'))!);
+        assert.equal(href.origin,'https://www.google.com');
+        assert.equal(href.pathname,'/maps/search/');
+        assert.deepEqual(Object.fromEntries(href.searchParams),{api:'1',query:address});
+      };
+      await checkAddress('Route','Märzstraße 12, 1150 Wien');
+      const nora=p.getByRole('textbox',{name:'Kommentar zu Nora Beispiel'});
+      await nora.fill('Rückruf bestätigt');
       await layout('desktop');
+      await button('Kommentar speichern').click();
+      await p.getByText('Rückruf bestätigt',{exact:true}).waitFor();
+      const readCustomer=async(i:number)=>(await (await call('customers/'+customers[i].id,'fixture-admin')).json()).data;
+      assert.equal((await readCustomer(0)).payment_status,'Unbezahlt');
       await p.setViewportSize({width:390,height:844});
       await p.waitForLoadState('networkidle');
       await p.reload();
       await pay.waitFor();
-      const nav=p.getByRole('link',{name:'Route',exact:true});
-      const href=new URL((await nav.getAttribute('href'))!);
-      assert.equal(href.origin,'https://www.google.com');
-      assert.equal(href.searchParams.get('origin'),'Westbahnhof, Wien');
-      assert.equal(href.searchParams.get('destination'),'Märzstraße 12, 1150 Wien');
-      assert.equal(href.searchParams.get('dir_action'),'navigate');
-      assert.ok(!href.href.includes('Nora'));
+      await checkAddress('Route','Märzstraße 12, 1150 Wien');
+      assert.equal(await nora.inputValue(),'');
       await layout('handy');
+      await nora.fill('Bar kassiert');
       await pay.dblclick();
       await p.getByRole('heading',{name:'Elias Beispiel',exact:true}).waitFor();
+      assert.match((await readCustomer(0)).comment,/^\d{2}\.\d{2}\.\d{4} · Runde „Wien West“ · Rückruf bestätigt\n\d{2}\.\d{2}\.\d{4} · Runde „Wien West“ · Bar kassiert$/);
+      const elias=p.getByRole('textbox',{name:'Kommentar zu Elias Beispiel'});
+      assert.equal(await elias.inputValue(),'');
+      await elias.fill('Morgen wiederkommen');
       await button('Nicht angetroffen').click();
       await p.getByRole('heading',{name:'Lena Beispiel',exact:true}).waitFor();
       await button('Später einplanen').waitFor();
@@ -1055,18 +1080,22 @@ test('REST, OIDC/PKCE, Rollen, CSRF, widerrufbare Sitzungen und responsive Brows
       await pay.click();
       await p.getByRole('heading',{name:'Paul Beispiel',exact:true}).waitFor();
       await pay.click();
+      await checkAddress('Zum Ziel','St. Pölten');
       await button('Runde abschließen').click();
       await button('Verpasste neu einplanen (1)').waitFor();
+      await p.getByText('Morgen wiederkommen',{exact:true}).waitFor();
       await p.setViewportSize({width:1024,height:820});
       await p.getByText('Runde abgeschlossen.',{exact:true}).waitFor({state:'hidden',timeout:6500});
       await layout('verlauf');
       await button('Verpasste neu einplanen (1)').click();
       await p.getByText('1 Stopp',{exact:true}).waitFor();
       assert.equal(await p.getByLabel('Name der Runde').inputValue(),'Wien West · Nachrunde');
+      assert.equal(await goal.inputValue(),'St. Pölten');
       await p.locator('main').getByRole('button',{name:'Runden',exact:true}).click();
       await button('Runde löschen').click();
       await button('Endgültig löschen').click();
       await p.getByText('Noch keine abgeschlossene Runde').waitFor();
+      assert.match((await readCustomer(1)).comment,/Runde „Wien West“ · Morgen wiederkommen$/);
       await p.setViewportSize({width:375,height:812});
       await button('Neue Runde').click();
       await p.getByLabel('Kunden für Runde suchen').fill('Elias Beispiel');
@@ -1078,10 +1107,16 @@ test('REST, OIDC/PKCE, Rollen, CSRF, widerrufbare Sitzungen und responsive Brows
       await address.pressSequentially('Hauptstraße 23, 1150 Wien');
       assert.equal(await address.inputValue(),'Hauptstraße 23, 1150 Wien');
       await p.getByLabel('Startadresse').fill('Bahnhof');
+      await mode('Letzter Stopp').check();
+      assert.equal(await goal.inputValue(),'Hauptstraße 23, 1150 Wien');
+      await mode('Zurück zum Start').check();
+      assert.equal(await goal.inputValue(),'Bahnhof');
       await layout('adresse');
       await button('Runde starten').click();
       await p.getByRole('heading',{name:'Elias Beispiel'}).waitFor();
-      assert.equal(new URL((await nav.getAttribute('href'))!).searchParams.get('destination'),'Hauptstraße 23, 1150 Wien');
+      await checkAddress('Route','Hauptstraße 23, 1150 Wien');
+      await button('Überspringen').click();
+      await checkAddress('Zurück zum Start','Bahnhof');
       assert.equal((await (await call('customers/'+customers[1].id,'fixture-admin')).json()).data.address,'Hütteldorfer Str. 84, Wien');
       for(const [i,c] of customers.entries()){
         assert.equal((await (await call('customers/'+c.id,'fixture-admin')).json()).data.payment_status,i===1?'Unbezahlt':'Bezahlt');
@@ -1173,7 +1208,7 @@ test('REST, OIDC/PKCE, Rollen, CSRF, widerrufbare Sitzungen und responsive Brows
       await p.getByAltText('Straßenkarte mit den Stopps der Runde').waitFor();
       await button('Karte vergrößern').click();
       await button('Karte verkleinern').click();
-      if(!realMaps)await p.getByText('16:16',{exact:true}).waitFor();
+      if(!realMaps)await p.getByText('16:28',{exact:true}).waitFor();
       // The fixture reverses the order on each request. The detour starts from this optimized pair.
       const sequence=()=>p.locator('main strong').filter({hasText:/ Plan$/}).allTextContents();
       if(!realMaps)assert.deepEqual(await sequence(),['Felix Plan','Amelie Plan']);
@@ -1181,10 +1216,10 @@ test('REST, OIDC/PKCE, Rollen, CSRF, widerrufbare Sitzungen und responsive Brows
       await button('Umweg prüfen').click();
       if(!realMaps){
         await p.getByText('Maja Plan · +8 Min.').waitFor();
-        await p.getByText('6 Min. Puffer bis 16:30 Uhr').waitFor();
+        await p.getByText('6 Min. über dem Zeitlimit').waitFor();
       }
       await button('Vorschlag übernehmen').click();
-      if(!realMaps)await p.getByText('16:24',{exact:true}).waitFor();
+      if(!realMaps)await p.getByText('16:36',{exact:true}).waitFor();
       else {
         await p.screenshot({path:'test-results/runden-lokal.png',fullPage:true,animations:'disabled'});
         const viewport=p.viewportSize()!;

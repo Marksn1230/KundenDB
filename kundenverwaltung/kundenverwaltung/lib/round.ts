@@ -9,6 +9,7 @@ export type Settings={
 export type Draft=Settings & {stops:StopInput[]};
 export type Stop=StopInput & {
   name:string;number:string;result:'open'|'paid'|'missed'|'skipped';at:string;misses:string[];
+  comments?:{at:string;text:string}[];
 };
 export type Round=Settings & {
   id:string;revision:number;position?:string;phase:'planned'|'active'|'done';stops:Stop[];
@@ -39,13 +40,19 @@ export function addressIssue(value:string){
   if(!/\p{L}/u.test(address)||!/\d/.test(address.replace(/\b\d{4,5}\b/g,'')))return 'Straße und Hausnummer prüfen';
   return '';
 }
-export function directions(target:string,origin='',via:string[]=[]){
+// A single stop opens a place that can be shared from Maps. Only whole tours need directions.
+export function mapAddress(target:string){
+  const url=new URL('https://www.google.com/maps/search/');
+  url.searchParams.set('api','1');
+  url.searchParams.set('query',target.trim());
+  return url.href;
+}
+function directions(target:string,origin:string,via:string[]){
   const url=new URL('https://www.google.com/maps/dir/');
   const q=url.searchParams;
   q.set('api','1');q.set('travelmode','driving');q.set('destination',target);
   if(origin)q.set('origin',origin);
   if(via.length)q.set('waypoints',via.join('|'));
-  else q.set('dir_action','navigate');
   return url.href;
 }
 // Split long tours at the common mobile browser limit. Each next leg begins at the previous destination.
@@ -76,9 +83,11 @@ export function lastLocation(r:Round){
 export function remaining(r:Round):Draft{
   const draft=draftOf(r);
   draft.stops=r.stops.filter(s=>s.result==='open').map(stopInput);
-  if(r.phase==='active'){
-    draft.start=lastLocation(r);
-    if(r.mode==='return'){draft.mode='custom';draft.end=r.start}
-  }
+  if(r.phase==='active')draft.start=lastLocation(r);
   return draft;
+}
+// Replanning starts at the last visit, but a return trip still ends at the original start.
+export function routeDraft(draft:Draft,round?:Round):Draft{
+  return round?.phase==='active'&&draft.mode==='return'
+    ?{...draft,mode:'custom',end:round.start}:draft;
 }

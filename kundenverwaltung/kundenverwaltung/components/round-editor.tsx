@@ -1,16 +1,21 @@
 'use client';
 import {useState} from 'react';
-import {ArrowDown,ArrowLeft,ArrowUp,ArrowRight,Check,ChevronDown,Clock,MapPin,Plus,Route,Search,Sparkles,X} from 'lucide-react';
+import {ArrowDown,ArrowLeft,ArrowUp,ArrowRight,Check,ChevronDown,Clock,Flag,MapPin,Plus,RotateCcw,Route,Search,Sparkles,X} from 'lucide-react';
 import {today} from '@/lib/domain';
-import {addressIssue,clock,remaining,stopFor,stopLimit,type Board,type Draft,type Round,type RoutePlan,type RoundCustomer,type StopInput} from '@/lib/round';
+import {addressIssue,clock,destination,remaining,routeDraft,stopFor,stopLimit,type Board,type Draft,type Round,type RoutePlan,type RoundCustomer,type StopInput} from '@/lib/round';
 import {Journey,Legs,planTime,StopNumber,TravelSummary,eta,hhmm,type RoundApi} from './round-route';
 import RoundArea from './round-area';
 import s from './rounds.module.css';
 
 export type Editor={draft:Draft;round?:Round;note?:string};
+const endModes=[
+  ['return','Zurück zum Start',RotateCcw],
+  ['custom','Anderes Ziel',Flag],
+  ['auto','Letzter Stopp',MapPin],
+] as const;
 export function newDraft(stops:StopInput[]=[]):Draft{
   const now=new Date();
-  return {name:'Meine Runde',date:today(now),start:'',time:clock(now.toISOString()),deadline:'',minutes:5,mode:'auto',end:'',stops};
+  return {name:'Meine Runde',date:today(now),start:'',time:clock(now.toISOString()),deadline:'',minutes:5,mode:'return',end:'',stops};
 }
 export function editRound(r:Round):Editor{
   const draft=remaining(r);
@@ -40,6 +45,8 @@ export default function RoundEditor({data,board,api,busy,close,save}:Props){
   const [limit,more]=useState(35);
   const [expanded,expand]=useState<number>();
   const active=data.round?.phase==='active';
+  const route=routeDraft(d,data.round);
+  const goal=d.mode==='auto'?d.stops.at(-1)?.address||'':destination(route);
   const fixed=data.round?.stops.filter(st=>st.result!=='open')??[];
   const byId=new Map(board.customers.map(c=>[c.id,c]));
   const chosen=new Set([...fixed,...d.stops].map(st=>st.id));
@@ -76,7 +83,7 @@ export default function RoundEditor({data,board,api,busy,close,save}:Props){
     if(!ready()||disabled)return;
     working(true);suggest(undefined);
     try{
-      const request=async(draft:Draft)=>await api('rounds/plan','POST',draft) as RoutePlan;
+      const request=async(draft:Draft)=>await api('rounds/plan','POST',routeDraft(draft,data.round)) as RoutePlan;
       const base=plan||await request(d);
       const current=ordered(d,base);
       preview(base);setDraft(current);
@@ -101,15 +108,25 @@ export default function RoundEditor({data,board,api,busy,close,save}:Props){
     {!!data.note&&<p className={s.warn}>{data.note}</p>}
     <fieldset className={s.fields} disabled={disabled}>
       <label>Name der Runde<input maxLength={100} value={d.name} onChange={e=>change({name:e.target.value})}/></label>
-      <label>Startadresse<input value={d.start} placeholder="Straße, Hausnummer, Ort" onChange={e=>change({start:e.target.value})}/></label>
-      <label>Datum<input type="date" value={d.date} onChange={e=>change({date:e.target.value})}/></label>
-      <label>Abfahrt<input type="time" value={d.time} onChange={e=>change({time:e.target.value})}/></label>
-      <label>Ende<select value={d.mode} disabled={active} onChange={e=>change({mode:e.target.value as Draft['mode'],end:''})}>
-        <option value="auto">Automatisch</option><option value="return">Zurück zum Start</option><option value="custom">Zieladresse</option>
-      </select></label>
-      {d.mode==='custom'&&<label>Zieladresse<input disabled={active} value={d.end} onChange={e=>change({end:e.target.value})}/></label>}
-      <label>Min. je Besuch<input type="number" min={1} max={180} value={d.minutes||''} onChange={e=>change({minutes:Number(e.target.value)})}/></label>
-      <label>Fertig bis · optional<input type="time" value={d.deadline} onChange={e=>change({deadline:e.target.value})}/></label>
+      <div className={s.schedule}>
+        <label>Datum<input type="date" value={d.date} onChange={e=>change({date:e.target.value})}/></label>
+        <label>Abfahrt<input type="time" value={d.time} onChange={e=>change({time:e.target.value})}/></label>
+        <label>Min. je Besuch<input type="number" min={1} max={180} value={d.minutes||''} onChange={e=>change({minutes:Number(e.target.value)})}/></label>
+        <label>Fertig bis · optional<input type="time" value={d.deadline} onChange={e=>change({deadline:e.target.value})}/></label>
+      </div>
+      <div className={s.endpoints}>
+        <label>{active?'Weiter ab':'Startadresse'}<input value={d.start} maxLength={520} placeholder="Straße, Hausnummer, Ort" onChange={e=>change({start:e.target.value})}/></label>
+        <fieldset className={s.endModes}>
+          <legend>Endziel</legend>
+          <div>{endModes.map(([mode,label,Icon])=><label key={mode}>
+            <input type="radio" name="round-end" value={mode} checked={d.mode===mode} onChange={()=>change({mode,end:''})}/>
+            <span><Icon size={16}/>{label}</span>
+          </label>)}</div>
+        </fieldset>
+        <label>Zieladresse<input value={goal} readOnly={d.mode!=='custom'} required={d.mode==='custom'} maxLength={520}
+          placeholder={d.mode==='custom'?'Straße, Hausnummer, Ort':d.mode==='return'?'Wie Startadresse':'Letzter Kunde'}
+          onChange={e=>change({end:e.target.value})}/></label>
+      </div>
     </fieldset>
     {problem&&<div className={s.warn} role="alert">{problem}</div>}
     <div className={s.editor}>
@@ -182,12 +199,12 @@ export default function RoundEditor({data,board,api,busy,close,save}:Props){
           {options.length>limit&&<button className={s.light} onClick={()=>more(limit+35)}>Weitere laden</button>}
         </div>}
       </section>:<div className={s.stack}>
-        <Journey draft={d} image={plan?.image} plan={plan}/>
+        <Journey draft={route} image={plan?.image} plan={plan}/>
         <section className={s.panel}>
           <h2>{plan?'Optimierte Runde':'Deine Runde'}</h2>
           <TravelSummary draft={d} plan={plan}/>
           {plan&&!plan.image&&<small>Die Vorschaukarte ist nicht verfügbar.</small>}
-          {!issue&&<Legs draft={d}/>}
+          {!issue&&<Legs draft={route}/>}
           {plan&&<button className={s.lime} onClick={()=>show(true)}><Sparkles size={16}/> Passt noch jemand rein?</button>}
         </section>
       </div>}

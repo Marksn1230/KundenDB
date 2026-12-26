@@ -1,7 +1,7 @@
 'use client';
 import {useState} from 'react';
 import {ZoomIn,ZoomOut,ArrowUpRight,Check,Flag,MapPin,Navigation,Route,Timer,X} from 'lucide-react';
-import {clock,destination,directions,routeLegs,type Draft,type Round,type RoutePlan,type Stop} from '@/lib/round';
+import {clock,destination,mapAddress,routeLegs,type Draft,type Round,type RoutePlan,type Stop} from '@/lib/round';
 import s from './rounds.module.css';
 
 export type RoundApi=(path:string,method?:string,body?:unknown,signal?:AbortSignal)=>Promise<unknown>;
@@ -12,13 +12,13 @@ export function eta(d:Draft,plan:RoutePlan){
 export function hhmm(n:number){
   return String(Math.floor(n/60)%24).padStart(2,'0')+':'+String(n%60).padStart(2,'0')+(n>=1440?' (+1 Tag)':'');
 }
-export function RouteButton({target,origin,label='Route'}:{target:string;origin?:string;label?:string}){
-  return <a className={s.route} href={directions(target,origin)} target="_blank" rel="noopener noreferrer"
-    title="In Google Maps öffnen"><Navigation size={19} fill="currentColor"/>{label}<ArrowUpRight size={18}/></a>;
+export function RouteButton({target,label='Route'}:{target:string;label?:string}){
+  return <a className={s.route} href={mapAddress(target)} target="_blank" rel="noopener noreferrer"
+    title="Adresse in Google Maps öffnen"><Navigation size={19} fill="currentColor"/>{label}<ArrowUpRight size={18}/></a>;
 }
 export function Legs({draft}:{draft:Draft}){
   const stops=draft.stops.map(st=>st.address);
-  if(!stops.length||stops.some(a=>!a)||!draft.start)return null;
+  if(!stops.length||stops.some(a=>!a)||!draft.start.trim()||draft.mode==='custom'&&!draft.end.trim())return null;
   const legs=routeLegs(draft.start,stops,destination(draft));
   return <div className={s.legs}>{legs.map(({url,last},i)=>
     <a key={i} href={url} target="_blank" rel="noopener noreferrer" title={'Bis '+last}>
@@ -70,7 +70,14 @@ function LocalMap({image}:{image:string}){
 }
 export function Journey({draft,round,image}:{draft:Draft;round?:Round;image?:string;plan?:RoutePlan}){
   const first=draft.stops.at(0),last=draft.stops.at(-1);
-  if(image)return <LocalMap image={image}/>;
+  const goal=draft.mode==='auto'?last?.address||'Letzter Stopp':destination(draft)||'Zieladresse eingeben';
+  if(image)return <div className={s.stack}>
+    <LocalMap image={image}/>
+    <div className={s.between}>
+      <span className={s.origin}><MapPin size={16}/>Start · {draft.start}</span>
+      <span className={s.origin}><Flag size={16}/>Endziel · {goal}</span>
+    </div>
+  </div>;
   return <div className={s.journey}>
     <div className={s.eyebrow}><Route size={16}/>Reihenfolge</div>
     <div className={s.origin}><MapPin size={16}/>{draft.start||'Startadresse eingeben'}</div>
@@ -78,7 +85,7 @@ export function Journey({draft,round,image}:{draft:Draft;round?:Round;image?:str
       {draft.stops.map((st,i)=><span key={st.id} title={st.address}><StopNumber index={i} stop={round?.stops[i]}/></span>)}
       {!first&&<span>Noch keine Stopps</span>}
     </div>
-    <div className={s.origin}><Flag size={16}/>{destination(draft)||last?.address||'Ende beim letzten Kunden'}</div>
+    <div className={s.origin}><Flag size={16}/>Endziel · {goal}</div>
   </div>;
 }
 export function planTime(plan:RoutePlan|undefined,id:number){

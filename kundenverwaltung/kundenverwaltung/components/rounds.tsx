@@ -1,15 +1,15 @@
 'use client';
 import {useCallback,useEffect,useRef,useState} from 'react';
-import {ArrowRight,CalendarDays,Check,Copy,Flag,Map as MapIcon,MapPin,Pencil,Phone,Plus,RefreshCw,RotateCcw,Route,Search,SkipForward,Trash2,X} from 'lucide-react';
+import {ArrowRight,CalendarDays,Check,Copy,Flag,Map as MapIcon,MapPin,MessageSquarePlus,Pencil,Phone,Plus,RefreshCw,RotateCcw,Route,Search,SkipForward,Trash2,X} from 'lucide-react';
 import {today} from '@/lib/domain';
-import {clock,destination,lastLocation,resultText,stopFor,stopLimit,type Board,type Draft,type Round,type RoutePlan,type Stop} from '@/lib/round';
+import {clock,destination,resultText,stopFor,stopLimit,type Board,type Draft,type Round,type RoutePlan,type Stop} from '@/lib/round';
 import CopyPhone from './copy-phone';
 import RoundEditor,{editRound,newDraft,type Editor} from './round-editor';
 import {Journey,Legs,planTime,RouteButton,StopNumber,TravelSummary,type RoundApi} from './round-route';
 import {fmt,Modal} from './ui';
 import s from './rounds.module.css';
 
-type Props={api:RoundApi;initialIds?:number[];consume?:()=>void;onPayment:()=>void};
+type Props={api:RoundApi;initialIds?:number[];consume?:()=>void;onCustomerChange:()=>void};
 type Tab=Round['phase'];
 const recordedDate=(r:Round)=>r.started?today(new Date(r.started)):r.date;
 const tabs={planned:'Geplant',active:'Unterwegs',done:'Verlauf'};
@@ -37,11 +37,25 @@ function Results({round:r}:{round:Round}){
   </div>;
 }
 
-export default function Rounds({api,initialIds,consume,onPayment}:Props){
+function CommentField({name,value='',disabled,visit=false,onChange,onSave}:{
+  name:string;value?:string;disabled:boolean;visit?:boolean;onChange:(text:string)=>void;onSave:()=>void;
+}){
+  return <div className={s.commentField}>
+    <textarea rows={value?2:1} aria-label={'Kommentar zu '+name} placeholder="Kommentar zum Stopp …"
+      disabled={disabled} maxLength={10000} value={value} onChange={e=>onChange(e.target.value)}/>
+    {value.trim()&&<div className={s.between}>
+      <small>{visit?'Beim Abschließen des Stopps wird der Kommentar mit Datum beim Kunden gespeichert.':'Mit Datum im Kundenkonto und an diesem Stopp.'}</small>
+      <button type="button" className={s.light} disabled={disabled} onClick={onSave}>Kommentar speichern</button>
+    </div>}
+  </div>;
+}
+
+export default function Rounds({api,initialIds,consume,onCustomerChange}:Props){
   const [board,setBoard]=useState<Board>();
   const [tab,setTab]=useState<Tab>('planned'),[id,select]=useState(''),[q,search]=useState('');
   const [editor,edit]=useState<Editor>(),[confirm,ask]=useState<'delete'|'finish'>();
   const [busy,lock]=useState(false),[error,fail]=useState(''),[notice,tell]=useState('');
+  const [comments,setComments]=useState<Record<string,string>>({});
   const [map,setMap]=useState<{id:string;revision:number;image:string}>();
   const [plan,preview]=useState<{id:string;plan:RoutePlan}>();
   const first=useRef<{ids?:number[];consume?:()=>void}|null>({ids:initialIds,consume}),generation=useRef(0);
@@ -76,7 +90,7 @@ export default function Rounds({api,initialIds,consume,onPayment}:Props){
   if(!board)return <div className={s.root}>{error?<p role="alert">{error} <button className={s.light} onClick={()=>{fail('');void load()}}>Erneut versuchen</button></p>:'Runden werden geladen …'}</div>;
   const data=board;
   const byId=new Map(data.customers.map(c=>[c.id,c]));
-  const results=data.rounds.filter(r=>r.phase===tab&&[r.name,r.start,r.date,fmt(r.date),fmt(recordedDate(r)),...r.stops.flatMap(st=>[st.name,st.number,st.address])]
+  const results=data.rounds.filter(r=>r.phase===tab&&[r.name,r.start,destination(r),r.date,fmt(r.date),fmt(recordedDate(r)),...r.stops.flatMap(st=>[st.name,st.number,st.address])]
     .join(' ').toLowerCase().includes(q.trim().toLowerCase()));
   const r=results.find(item=>item.id===id)??results[0];
   const next=r?.stops.find(st=>st.result==='open');
@@ -118,23 +132,36 @@ export default function Rounds({api,initialIds,consume,onPayment}:Props){
       tell(start?'Runde gestartet.':'Runde gespeichert.');
     });
   }
-  function change(action:'start'|'visit'|'finish'|'delete'|'retry',extra:Record<string,unknown>={}){
+  const commentKey=(id:number)=>r.id+':'+id;
+  function change(action:'start'|'visit'|'finish'|'delete'|'retry'|'comment',extra:Record<string,unknown>={}){
     void perform(async()=>{
       const remove=action==='delete';
       await api('rounds/'+r.id,remove?'DELETE':'PATCH',{revision:r.revision,...(remove?{confirm:true}:{action,...extra})});
       if(action==='retry'||action==='finish'||remove)preview(undefined);
       if(action!=='start')setMap(undefined);
-      if(extra.result==='paid')onPayment();
-      choose(action==='start'?'active':action==='finish'?'done':tab,remove?'':r.id);
+      if(action==='visit'||action==='comment'){
+        const key=commentKey(Number(extra.id));
+        setComments(previous=>{const updated={...previous};delete updated[key];return updated});
+      }
+      if(extra.result==='paid'||extra.comment)onCustomerChange();
+      if(action!=='comment')choose(action==='start'?'active':action==='finish'?'done':tab,remove?'':r.id);
       await load();
-      tell(remove?'Runde gelöscht.':action==='finish'?'Runde abgeschlossen.':action==='retry'?'Stopp am Ende der Runde eingeplant.':
+      tell(action==='comment'?'Kommentar am Stopp und beim Kunden gespeichert.':remove?'Runde gelöscht.':action==='finish'?'Runde abgeschlossen.':action==='retry'?'Stopp am Ende der Runde eingeplant.':
         action==='visit'?next?.name+' · '+resultText[extra.result as Stop['result']]:'Runde gestartet.');
       // The next customer's payment control occupies the same spot. Ignore the second tap of a double tap.
       if(action==='visit')await new Promise(resolve=>setTimeout(resolve,500));
     });
   }
   function visit(result:'paid'|'missed'|'skipped'){
-    if(next)change('visit',{id:next.id,result,version:current?.version});
+    if(next)change('visit',{id:next.id,result,version:current?.version,comment:comments[commentKey(next.id)]?.trim()||undefined});
+  }
+  function saveComment(st:Stop,version:number){
+    change('comment',{id:st.id,version,comment:comments[commentKey(st.id)].trim()});
+  }
+  function finish(){
+    const unsaved=r.stops.find(st=>comments[commentKey(st.id)]?.trim());
+    if(unsaved){tell('Bitte zuerst den Kommentar zu '+unsaved.name+' speichern oder leeren.');return}
+    if(next)ask('finish');else change('finish');
   }
   function requestMap(){
     void perform(async()=>{
@@ -180,7 +207,7 @@ export default function Rounds({api,initialIds,consume,onPayment}:Props){
         <div className={s.sign}><Route size={34}/></div>
         <h2>{q?'Keine passende Runde':done?'Noch keine abgeschlossene Runde':active?'Keine laufende Runde':'Wen besuchst du heute?'}</h2>
         <p>{q?'Prüfe deine Suche oder wechsle den Bereich.':done?'Nach dem Abschließen findest du hier alle Stopps und Besuchsergebnisse.':
-          'Wähle deine Kunden, gib den Startpunkt ein und öffne die Route direkt in Google Maps.'}</p>
+          'Wähle die Kunden, die Startadresse und das Endziel deiner Runde.'}</p>
         {!q&&!done&&<button className={s.primary} onClick={()=>open({draft:newDraft()})}>Runde planen <ArrowRight size={17}/></button>}
       </section>:<section className={s.panel}>
         <div className={s.heading}>
@@ -206,11 +233,13 @@ export default function Rounds({api,initialIds,consume,onPayment}:Props){
               <dt>Serviceende</dt><dd>{fmt(current.service_end)}</dd>
               <dt>Zahlung</dt><dd>{current.payment_status}</dd>
             </dl>:<p className={s.warn}>Zuweisung, Zahlung oder Zeitraum geändert. Bitte diesen Stopp überspringen.</p>}
+            {canPay&&current&&<CommentField name={next.name} value={comments[commentKey(next.id)]} disabled={busy} visit
+              onChange={text=>setComments({...comments,[commentKey(next.id)]:text})} onSave={()=>saveComment(next,current.version)}/>}
           </div>
           <div className={s.controls}>
             {canPay&&<>
-              <RouteButton target={next.address} origin={lastLocation(r)}/>
-              <small className={s.caption}>In Google Maps öffnen</small>
+              <RouteButton target={next.address}/>
+              <small className={s.caption}>In Google Maps teilen oder selbst starten</small>
               {current?.phone&&<a href={'tel:'+current.phone} className={s.light}><Phone size={15}/>Anrufen</a>}
               <button disabled={busy} className={s.primary} onClick={()=>visit('paid')}><Check size={18}/>Erledigt · als bezahlt buchen</button>
               <button disabled={busy} className={s.danger} onClick={()=>visit('missed')}><X size={17}/>Nicht angetroffen</button>
@@ -219,9 +248,9 @@ export default function Rounds({api,initialIds,consume,onPayment}:Props){
           </div>
         </div>}
         {active&&!next&&<div className={s.end}>
-          <Flag size={20}/><b>Alle Stopps bearbeitet</b>
-          {target&&<RouteButton target={target} origin={lastLocation(r)} label={r.mode==='return'?'Zurück zum Start':'Zum Ziel'}/>}
-          <button className={s.primary} disabled={busy} onClick={()=>change('finish')}>Runde abschließen</button>
+          <Flag size={20}/><div className={s.arrival}><b>Alle Stopps bearbeitet</b>{target&&<p>Endziel · {target}</p>}</div>
+          {target&&<RouteButton target={target} label={r.mode==='return'?'Zurück zum Start':'Zum Ziel'}/>}
+          <button className={s.primary} disabled={busy} onClick={finish}>Runde abschließen</button>
         </div>}
         {!active&&overview}
         {!active&&!done&&<TravelSummary draft={r} plan={estimates}/>}
@@ -235,6 +264,15 @@ export default function Rounds({api,initialIds,consume,onPayment}:Props){
               <span>{st.address}</span>
               {!!st.misses.length&&(st.misses.length>1||st.result!=='missed')&&<small>Verpasst um {st.misses.map(clock).join(', ')}</small>}
               {st.result!=='paid'&&c?.period_id===st.period&&c.payment_status==='Bezahlt'&&<small>Inzwischen bezahlt</small>}
+              {st.comments?.map((note,j)=><div className={s.comment} key={j}>
+                <small>{fmt(today(new Date(note.at)))} · {clock(note.at)} Uhr</small>
+                <p>{note.text}</p>
+              </div>)}
+              {!done&&!(active&&st===next&&canPay)&&c?.period_id===st.period&&<details className={s.addComment}>
+                <summary><MessageSquarePlus size={14}/>Kommentar hinzufügen</summary>
+                <CommentField name={st.name} value={comments[commentKey(st.id)]} disabled={busy}
+                  onChange={text=>setComments({...comments,[commentKey(st.id)]:text})} onSave={()=>saveComment(st,c.version)}/>
+              </details>}
               {active&&retry&&<button disabled={busy} className={s.text} onClick={()=>change('retry',{id:st.id})}><RotateCcw size={14}/>Später einplanen</button>}
             </div>
             <time>{st.at?clock(st.at):planTime(estimates,st.id)}</time>
@@ -242,7 +280,7 @@ export default function Rounds({api,initialIds,consume,onPayment}:Props){
           </div>;
         })}
         {active&&<details className={s.fold}><summary>Karte und gesamte Runde</summary>{overview}</details>}
-        {active&&next&&<button className={s.text} disabled={busy} onClick={()=>ask('finish')}><Flag size={16}/>Runde vorzeitig abschließen</button>}
+        {active&&next&&<button className={s.text} disabled={busy} onClick={finish}><Flag size={16}/>Runde vorzeitig abschließen</button>}
         {done&&<div className={s.between}>
           <button className={s.light} disabled={busy} onClick={()=>copy(false)}><Copy size={16}/>Als Vorlage nutzen</button>
           <button className={s.primary} disabled={busy||!retryIds.length} onClick={()=>copy(true)}><RefreshCw size={16}/>Verpasste neu einplanen ({retryIds.length})</button>

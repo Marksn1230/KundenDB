@@ -2,7 +2,7 @@ import {randomUUID} from 'node:crypto';
 import {z} from 'zod';
 import {rateLimit,type Actor} from './auth';
 import {all,audit,businessTransaction,get,run} from './db';
-import {dateSchema,fail} from './domain';
+import {customerSchema,dateSchema,fail,today,type Customer} from './domain';
 import {customer,everyCustomer,setPayment} from './customers';
 import {input,json} from './http';
 import {addressIssue,areaLimit,stopFor,stopLimit,type Board,type Draft,type Round,type Stop} from './round';
@@ -12,6 +12,7 @@ import {areaMap,localPlan,roundMap} from './round-routing';
 const positive=z.number().int().positive();
 const time=z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/,'Bitte eine gültige Uhrzeit wählen.');
 const optionalTime=z.union([time,z.literal('')]);
+const comment=z.string().trim().max(10000).refine(v=>!v.includes('\0'),'Ungültiges Zeichen im Kommentar.');
 const address=z.string().trim().min(1,'Bitte eine Adresse angeben.').max(520).refine(v=>!/[|\r\n]/.test(v),'Adresse bitte in einer Zeile angeben.');
 const stop=z.object({id:positive,period:positive,address,from:optionalTime,until:optionalTime}).strict();
 const draft=z.object({
@@ -33,7 +34,8 @@ const command=z.discriminatedUnion('action',[
   z.object({action:z.literal('start'),revision:positive}).strict(),
   z.object({action:z.literal('finish'),revision:positive}).strict(),
   z.object({action:z.literal('retry'),revision:positive,id:positive}).strict(),
-  z.object({action:z.literal('visit'),revision:positive,id:positive,result:z.enum(['paid','missed','skipped']),version:positive.optional()}).strict(),
+  z.object({action:z.literal('comment'),revision:positive,id:positive,version:positive,comment:comment.refine(v=>!!v,'Kommentar fehlt.')}).strict(),
+  z.object({action:z.literal('visit'),revision:positive,id:positive,result:z.enum(['paid','missed','skipped']),version:positive.optional(),comment:comment.optional()}).strict(),
 ]);
 type Row={id:string;data:string;revision:number};
 function unpack(row:Row):Round{return {...JSON.parse(row.data),id:row.id,revision:row.revision}}
@@ -59,9 +61,21 @@ async function prepare(d:Draft,round?:Round){
     if(c.period_id!==s.period||c.payment_status==='Bezahlt')fail('Zeitraum geändert oder bereits bezahlt. Bitte Auswahl aktualisieren.',409);
     const old=round?.stops.find(p=>p.id===s.id);
     if(old&&(old.result!=='open'||s.period!==old.period))fail('Dieser Stopp wurde bereits bearbeitet.',409);
-    stops.push({...s,number:c.customer_number,name:c.name,result:'open',at:'',misses:old?.misses??[]});
+    stops.push({...s,number:c.customer_number,name:c.name,result:'open',at:'',misses:old?.misses??[],comments:old?.comments??[]});
   }
   return stops;
+}
+// The round revision and customer version are checked inside the same business transaction.
+async function appendComment(actor:Actor,r:Round,s:Stop,c:Customer,text:string,at:string){
+  const date=today(new Date(at)).split('-').reverse().join('.');
+  const entry=date+' · Runde „'+r.name.replace(/\s+/g,' ')+'“ · '+text;
+  const next=c.comment?c.comment+'\n'+entry:entry;
+  if(!customerSchema.shape.comment.safeParse(next).success)
+    fail('Der Kundenkommentar würde 10.000 Zeichen überschreiten. Bitte den Text kürzen oder im Kundenkonto Platz schaffen.',422);
+  const updated=await run('UPDATE customers SET comment=?,version=version+1 WHERE id=? AND version=?',next,c.id,c.version);
+  if(!updated.changes)fail('Kundendaten geändert. Bitte neu laden.',409);
+  (s.comments??=[]).push({at,text});
+  await audit(actor.subject,'customer.round_comment',String(c.id),{round_id:r.id,period_id:s.period,at});
 }
 async function save(actor:Actor,r:Round,action:string){
   const {id,revision,...data}=r;
@@ -93,8 +107,14 @@ export function changeRound(actor:Actor,id:string,raw:unknown){
       const fixed=r.stops.filter(s=>s.result!=='open');
       if(fixed.length+b.draft.stops.length>stopLimit)fail('Zu viele Stopps.');
       const stops=[...fixed,...await prepare(b.draft,r)];
-      const original={position:b.draft.start,start:r.start,date:r.date,time:r.time,mode:r.mode,end:r.end};
+      const original={position:b.draft.start,start:r.start,date:r.date,time:r.time};
       Object.assign(r,b.draft,r.phase==='active'?original:{},{stops});
+    }else if(b.action==='comment'){
+      const s=r.stops.find(st=>st.id===b.id);
+      if(!s)fail('Stopp nicht gefunden.',404);
+      const c=await customer(s.id);
+      if(c.period_id!==s.period||c.version!==b.version)fail('Kunde oder Zeitraum geändert. Bitte neu laden.',409);
+      await appendComment(actor,r,s,c,b.comment,at);
     }else if(b.action==='start'){
       if(r.phase!=='planned')fail('Runde bereits gestartet.',409);
       await prepare(r,r);
@@ -114,13 +134,14 @@ export function changeRound(actor:Actor,id:string,raw:unknown){
       }else{
         const s=r.stops.find(p=>p.result==='open');
         if(!s||s.id!==b.id)fail('Der nächste Stopp hat sich geändert.',409);
-        if(b.result!=='skipped'){
-          const c=await customer(s.id);
+        if(b.result!=='skipped'||b.comment){
+          let c=await customer(s.id);
           if(c.period_id!==s.period||c.version!==b.version||c.payment_status==='Bezahlt')fail('Kunde oder Zeitraum geändert. Bitte neu laden.',409);
           if(b.result==='paid'){
-            await setPayment(s.id,s.period,'Bezahlt',c.version,actor.subject);
-          }else s.misses.push(at);
-          r.position=s.address;
+            c=await setPayment(s.id,s.period,'Bezahlt',c.version,actor.subject);
+          }else if(b.result==='missed')s.misses.push(at);
+          if(b.comment)await appendComment(actor,r,s,c,b.comment,at);
+          if(b.result!=='skipped')r.position=s.address;
         }
         s.result=b.result;s.at=at;
       }

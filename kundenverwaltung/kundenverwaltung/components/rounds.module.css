@@ -64,7 +64,19 @@
 .controls {gap:8px}
 .root .caption {text-align:center;font-size:12px;margin-top:-3px}
 .end {padding:16px;background:#effadf;border-radius:14px;gap:14px}
-.end b {margin-right:auto}
+.arrival {min-width:0;flex:1 1 175px}
+.arrival p {font-size:13px;margin-top:3px}
+.commentField {display:grid;min-width:0;gap:7px;margin-top:11px}
+.commentField textarea {width:100%;min-width:0;min-height:44px;resize:vertical;line-height:1.45;font-size:14px;padding:10px 12px;border:1px solid #c9dcd0;border-radius:11px;background:white;color:var(--ink)}
+.commentField textarea:focus {outline:2px solid #67997c}
+.commentField small {flex:1 1 150px;font-size:12px}
+.commentField button {font-size:12px;min-height:38px}
+.comment {margin-top:8px;padding:7px 10px;border-left:3px solid #84af8f;background:#ffffffb8;border-radius:0 9px 9px 0}
+.comment small {font-size:11px}
+.comment p {font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere}
+.addComment summary {display:inline-flex;align-items:center;gap:5px;font-size:12px;cursor:pointer;min-height:34px;color:#245942;font-weight:600}
+.addComment summary::-webkit-details-marker {display:none}
+.addComment .commentField {margin-top:0}
 .visit,.stop {display:flex;align-items:center;gap:12px;min-width:0;padding:13px;border:1px solid var(--line);border-radius:14px}
 .visit {padding:12px 14px}
 .visit[aria-current=step] {border-color:#498462;background:#f9fff8}
@@ -117,10 +129,20 @@
 .root input:focus,.root select:focus {outline:2px solid #67997c}
 .root .search,.filters label {display:flex;align-items:center;gap:5px;padding:3px 10px;border-radius:13px}
 .root .search input,.filters label input {border:none;padding-inline:6px}
-.fields {display:grid;grid-template-columns:repeat(auto-fit,minmax(133px,1fr));gap:13px;margin:0 0 20px;align-items:end}
-.fields label:nth-child(2) {grid-column:span 2}
-@media(min-width:1181px) and (max-width:1399px) {.fields {grid-template-columns:repeat(4,minmax(0,1fr))}}
-@media(min-width:1400px) {.fields {grid-template-columns:repeat(8,minmax(0,1fr))}}
+.fields,.schedule,.endpoints {display:grid;align-items:end;gap:13px;min-width:0}
+.fields {grid-template-columns:minmax(0,1fr) minmax(0,2fr);margin:0 0 20px}
+.schedule {grid-template-columns:repeat(4,minmax(0,1fr))}
+.endpoints {grid-column:1/-1;grid-template-columns:minmax(0,1fr) minmax(405px,1.45fr) minmax(0,1fr)}
+.endpoints input[readonly] {background:#f3f7f4;color:#466455}
+.endModes {min-width:0;padding:0;border:0;margin:0}
+.endModes legend {color:var(--sub);font-size:12px;font-weight:580;margin-bottom:5px}
+.endModes>div {display:grid;grid-template-columns:1.2fr 1fr 1fr;background:#edf3ee;border-radius:12px;padding:3px;gap:2px}
+.endModes label {position:relative;cursor:pointer}
+.root .endModes input[type=radio] {position:absolute;inset:0;height:100%;min-height:0;opacity:0;cursor:pointer;margin:0}
+.endModes span {display:flex;align-items:center;justify-content:center;gap:6px;min-height:36px;border-radius:9px;padding:4px;text-align:center;line-height:1.2;color:var(--sub)}
+.endModes input:checked+span {background:var(--ink);color:white;box-shadow:0 2px 4px #123d3126}
+.endModes input:checked+span svg {color:var(--lime)}
+.endModes input:focus-visible+span {outline:3px solid #68ae7d;outline-offset:2px}
 .filters {display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .filters label {border:1px solid var(--line);flex:1 0 100%}
 .filters input {max-width:100%}
@@ -163,7 +185,10 @@
   .entry .results {display:none}
   .root .search {min-width:160px}
   .picker {grid-row:1}
-  .fields {grid-template-columns:repeat(4,minmax(0,1fr))}
+  .fields {grid-template-columns:minmax(0,1fr) minmax(0,2.7fr)}
+  .endpoints {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .endModes {grid-column:1/-1;grid-row:1}
+  .endModes span {min-height:44px}
   .panel {padding:16px}
   .primary,.light,.danger,.delete {min-height:44px}
   .tools button {min-width:36px;min-height:40px}
@@ -183,11 +208,17 @@
   .panel {padding:13px;gap:10px}
   .panel .heading {gap:8px}
   .panel .actions {gap:7px}
-  .fields {grid-template-columns:repeat(2,minmax(0,1fr));padding:13px;gap:9px;margin-bottom:12px}
-  .fields label:first-child,.fields label:nth-child(2) {grid-column:span 2}
-  .root .fields input,.root .fields select,.root .stop input {font-size:16px;max-width:100%}
+  .fields {grid-template-columns:minmax(0,1fr);padding:13px;gap:10px;margin-bottom:12px}
+  .schedule {grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+  .endpoints {grid-template-columns:minmax(0,1fr);gap:10px}
+  .endModes {grid-row:auto}
+  .endModes span {flex-direction:column;gap:3px;min-height:54px;font-size:11px}
+  .root .fields input,.root .stop input,.commentField textarea {font-size:16px;max-width:100%}
+  .end .route,.end .primary {width:100%}
+  .addComment summary {min-height:40px}
   .visit,.stop {display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:5px 9px;padding:10px}
   .visit .number {grid-row:span 2}
+  .visit .flex:has(.addComment[open]),.visit .flex:has(.comment) {grid-column:2/-1}
   .visit strong {grid-column:2/-1;text-align:left}
   .stop .flex {grid-column:2/-1}
   .stop .tools {grid-column:2/-1;justify-content:end}

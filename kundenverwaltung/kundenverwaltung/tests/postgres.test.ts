@@ -21,10 +21,11 @@ test('Frische PostgreSQL-Engine: Schema, Kalenderdaten, Import, Zahlungen und Fr
      stops:[{...stopFor(c),address:'Teststraße 15, 1010 Wien'}]};
    const saved=await createRound(user,{plan,start:false});
    await changeRound(user,saved.id,{action:'start',revision:1});
-   await changeRound(user,saved.id,{action:'visit',revision:2,id:c.id,version:c.version,result:'missed'});
+   await changeRound(user,saved.id,{action:'visit',revision:2,id:c.id,version:c.version,result:'missed',comment:'Morgen wiederkommen'});
    await changeRound(user,saved.id,{action:'finish',revision:3});
    assert.equal((await get('SELECT revision FROM customer_rounds WHERE id=?',saved.id))?.revision,4);
    await removeRound(user,saved.id,{revision:4,confirm:true});
+   assert.match((await customer(c.id)).comment,/^\d{2}\.\d{2}\.\d{4} · Runde „Testrunde“ · Morgen wiederkommen$/);
    const monthly=await monthlyUnpaidReport(new Date('2026-02-01T10:00:00Z'));
    assert.equal(monthly.periodCount,1);
    assert.match(await monthly.file.text(),/Postgres Fiktiv.*Account\.Case.*28\.02\.2026/);

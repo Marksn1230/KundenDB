@@ -218,6 +218,7 @@ spec.paths['/messages/cashier-telegram-chats']={post:op('Private Chats nach /sta
 spec.paths['/settings/versions']={get:op('Gemessene Laufzeitversionen und konfigurierte Container-, npm-, Go- und Java-Versionen lesen',object({generated_at:{type:'string',format:'date-time'},components:array(object({name:str,version:str,group:str,source:str,direct:{type:'boolean'},installed:{type:['boolean','null']}}))}),undefined,true)};
 
 const roundStop=object({id:version,period:version,address:str,from:str,until:str});
+const roundComment={type:'string',maxLength:10000,description:'Wird mit dem Wiener Tagesdatum am Stopp und im Kundenkommentar ergänzt. Die Gesamtlänge im Kundenkonto ist auf 10.000 Zeichen begrenzt.'};
 const roundDraft=object({name:str,date:{type:'string',format:'date'},time:str,start:str,
   mode:{type:'string',enum:['auto','return','custom']},end:str,deadline:str,minutes:{type:'integer',minimum:1,maximum:180},
   stops:{...array(roundStop),minItems:1,maxItems:40}});
@@ -235,8 +236,10 @@ spec.paths['/rounds/{roundId}']={parameters:[roundId],
     object({revision:version,action:{const:'edit'},draft:roundDraft}),
     object({revision:version,action:{enum:['start','finish']}}),
     object({revision:version,action:{const:'retry'},id:version}),
-    object({revision:version,action:{const:'visit'},id:version,result:{enum:['paid','missed']},version}),
-    object({revision:version,action:{const:'visit'},id:version,result:{const:'skipped'},version},['revision','action','id','result']),
+    object({revision:version,action:{const:'comment'},id:version,version,comment:{...roundComment,minLength:1}}),
+    object({revision:version,action:{const:'visit'},id:version,result:{enum:['paid','missed']},version,comment:roundComment},['revision','action','id','result','version']),
+    object({revision:version,action:{const:'visit'},id:version,result:{const:'skipped'},version,comment:roundComment},['revision','action','id','result','version']),
+    object({revision:version,action:{const:'visit'},id:version,result:{const:'skipped'}}),
   ]}),
   delete:ownRound('Nur die Runde löschen',object({revision:version,confirm:{const:true}})),
 };
