@@ -121,7 +121,7 @@ export async function classify(raw:Omit<PreviewInput,'mode'> & {mode?:PreviewInp
    else if(candidates.length)return{...result,reason:'Nur eines der Abgleichsfelder oder mehrere Konten passen. Bitte korrigieren oder eindeutig zuordnen.'};
    if(!target)return{...result,category:'new'};
    const receipt=await get<{applied_version:number}>('SELECT applied_version FROM import_receipts WHERE profile=? AND row_hash=? AND customer_id=?','unified',hash(row.data),target.id);
-   const changed=receipt?.applied_version!==target.version&&Object.entries(row.data).some(([field,value])=>field==='name'?normalizeName(target!.name)!==normalizeName(String(value)):field==='payment_status'?false:target![field as keyof Customer]!==value);
+   const changed=receipt?.applied_version!==target.version&&Object.entries(row.data).some(([field,value])=>field==='name'?normalizeName(target!.name)!==normalizeName(String(value)):field==='payment_status'?false:field==='comment'?!!String(value).trim()&&!target!.notes?.some(n=>n.text===String(value).trim()):target![field as keyof Customer]!==value);
    return{...result,category:changed?'changed':'existing',customer_id:target.id,customer_number:target.customer_number,version:target.version,previous_end:target.service_end,...(Object.hasOwn(row.data,'service_end')&&target.service_end!==row.data.service_end?{end_change:target.service_end?'update' as const:'initial' as const}:{}),...(changed&&!target.service_end&&row.data.service_end?{reason:'Serviceende erstmals setzen'}:{}),...(changed&&target.service_end===row.data.service_end?{reason:'Stammdaten geändert; Serviceende bleibt gleich.'}:{})};
  }));
 }

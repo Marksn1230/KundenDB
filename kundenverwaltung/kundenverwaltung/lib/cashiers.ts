@@ -1,5 +1,6 @@
 import type {Actor} from './auth';
-import {all,run,audit,businessTransaction as transaction} from './db';
+import {appendNote} from './notes';
+import {all,audit,businessTransaction as transaction} from './db';
 import {customer,everyCustomer,setPayment,checkVersion} from './customers';
 import {fail} from './domain';
 import {queueCashierPayment} from './messages';
@@ -16,6 +17,7 @@ export async function cashierPayment(actor:Actor,id:number,periodId:number,versi
 });}
 
 export async function cashierComment(actor:Actor,id:number,periodId:number,version:number,comment:string){return transaction(async()=>{
- const c=await customer(id);if(c.cashier_subject!==actor.subject)fail('Kunde ist diesem Kassierer nicht zugewiesen.',403);if(c.period_id!==periodId||c.payment_status==='Bezahlt')fail('Dieser offene Servicezeitraum ist nicht mehr aktuell.',409);checkVersion(c,version);if(c.comment===comment)return c;
- await run('UPDATE customers SET comment=?,version=version+1 WHERE id=?',comment,id);await audit(actor.subject,'cashier.comment',String(id),{period_id:periodId,before:c.comment,after:comment});return customer(id);
+ const c=await customer(id);if(c.cashier_subject!==actor.subject)fail('Kunde ist diesem Kassierer nicht zugewiesen.',403);if(c.period_id!==periodId||c.payment_status==='Bezahlt')fail('Dieser offene Servicezeitraum ist nicht mehr aktuell.',409);checkVersion(c,version);
+ await appendNote(actor,c,comment);
+ return customer(id);
 });}

@@ -46,7 +46,7 @@ export default function ContactExport({api,flash}: {api:(path:string,method?:str
     <div className="contacts-actions">
     <GoogleContacts api={api}/>
     <button className="button secondary export-contacts" type="button" disabled={busy} onClick={download} aria-label="Alle Kontakte exportieren"
-      title="Alle Kunden mit Handynummer für Samsung und Android herunterladen, unabhängig von Filtern und Auswahl">
+      title="Alle Handykontakte mit Kundennummer und MAC-Adresse oder Benutzername herunterladen, unabhängig von Filtern und Auswahl">
       {busy ? <Loader2 className="spin" size={16}/> : <Download size={16}/>}
       VCF
     </button>

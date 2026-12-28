@@ -1,4 +1,6 @@
+import {makeNote,noteSummary,readNotes} from './notes';
 import {customerFilter} from './customer-filter';
+import type {Actor} from './auth';
 import {randomInt} from 'node:crypto';
 import {all,audit,get,run,businessTransaction as transaction} from './db';
 import {queueCashierAssignment} from './cashier-telegram';
@@ -6,11 +8,30 @@ import {storedPhone} from './phone';
 import {monthlyTotals, type ReportPeriod} from './report';
 import {addDays,addMonths,Customer,customerSchema,CustomerInput,fail,fullMonths,normalizeName,normalizeIdentifier,Payment,renewalPreview,today} from './domain';
 const select='SELECT c.*,p.id AS period_id,p.service_start,p.service_end,p.package_months,p.payment_status,p.due_date,p.end_source,cp.name AS cashier_name FROM customers c JOIN periods p ON p.customer_id=c.id AND p.is_current=1 LEFT JOIN principals cp ON cp.subject=c.cashier_subject';
-function mapped(row:Customer):Customer{const {name_key,...publicRow}=row as Customer & {name_key?:string};void name_key;return {...publicRow,consent:Boolean(row.consent),needs_completion:!row.provider||!row.assignee||!row.package_months||!row.service_start||!row.service_end||!row.mac_address};}
+function mapped(row:Customer):Customer{
+ const {name_key,notes_json,...publicRow}=row as Customer & {name_key?:string;notes_json:string};
+ void name_key;
+ const notes=readNotes(row.comment,notes_json);
+ return {...publicRow,notes,comment:notes.map(noteSummary).join('\n'),consent:Boolean(row.consent),needs_completion:!row.provider||!row.assignee||!row.package_months||!row.service_start||!row.service_end||!row.mac_address};
+}
 export async function customer(id:number){const row=await get<Customer>(select+' WHERE c.id=?',id);if(!row)fail('Konto nicht gefunden.',404);return mapped(row);}
 export async function everyCustomer(){return (await all<Customer>(select+' ORDER BY c.id DESC')).map(mapped);}
 export async function customerNumber(generate=()=>Array.from({length:6},()=>'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'[randomInt(36)]).join('')){for(let i=0;i<100;i++){const number=generate();if(!/^[A-Z0-9]{6}$/.test(number))fail('Ungültiger Nummerngenerator.',500);if(!await get('SELECT id FROM customers WHERE customer_number=?',number))return number;}return fail('Keine freie Kundennummer gefunden.',503);}
 export function checkVersion(c:Customer,version:number){if(c.version!==version)fail('Der Datensatz wurde inzwischen geändert. Bitte neu laden.',409);}
+export async function deleteCustomers(actor:Actor, selected:Pick<Customer,'id'|'version'>[]){
+ if(actor.role!=='admin')fail('Nur Administratoren dürfen Kunden löschen.',403);
+ if(new Set(selected.map(c=>c.id)).size!==selected.length)fail('Kunden dürfen nur einmal ausgewählt werden.');
+ return transaction(async()=>{
+   for(const {id,version} of selected){
+     const c=await customer(id);
+     checkVersion(c,version);
+     await audit(actor.subject,'customer.delete',String(id),{customer:c,periods:await all('SELECT * FROM periods WHERE customer_id=?',id)});
+     if(!(await run('DELETE FROM customers WHERE id=? AND version=?',id,version)).changes)
+       fail('Auswahl wurde geändert. Bitte neu laden.',409);
+   }
+   return {ok:true,deleted:selected.length};
+ });
+}
 async function input(raw:unknown){const data=customerSchema.parse(raw);data.mac_address=normalizeIdentifier(data.mac_address,data.mac_mode);const cfg=await get<{default_country:string}>('SELECT default_country FROM integration_settings WHERE id=1');data.phone=storedPhone(data.phone,cfg?.default_country||'AT');if(data.consent&&(!data.phone||!data.consent_note))fail('Eine Einwilligung benötigt Telefonnummer und Nachweis.');if(data.payment_method!=='Konto')data.payment_account='';if(data.cashier_subject&&!await get("SELECT subject FROM principals WHERE subject=? AND role='cashier' AND active=1",data.cashier_subject))fail('Bitte einen aktiven Kassierer auswählen.');return data;}
 async function identity(data:CustomerInput,except?:number){const matches=await all<{id:number}>('SELECT id FROM customers WHERE name_key=? AND mac_address=? AND mac_mode=?',normalizeName(data.name),data.mac_address,data.mac_mode);if(matches.some(c=>c.id!==except))fail('Name und MAC-Adresse bzw. Kennung sind bereits vorhanden.',409);}
 // A copied status on renewal or import is not a new receipt.
@@ -22,7 +43,8 @@ export async function createCustomer(raw:unknown,actor:string,incomplete=false){
  const data=await input(raw);if(!incomplete&&(!data.service_start||!data.package_months||!data.provider||!data.assignee))fail('Servicebeginn, Paket, Anbieter und Benutzerzuordnung sind erforderlich.');
  await identity(data);const end=incomplete&&Object.hasOwn(data,'service_end')?data.service_end??null:data.service_end??(data.service_start&&data.package_months?addMonths(data.service_start,data.package_months):null);
  if(end&&data.service_start&&end<=data.service_start)fail('Serviceende muss nach dem Servicebeginn liegen.');
- let id=0;for(let i=0;i<100;i++){const inserted=await run('INSERT INTO customers(customer_number,name,name_key,mac_address,mac_mode,phone,postal_code,address,provider,assignee,points,comment,consent,consent_note,consent_at,payment_method,payment_account,cashier_subject) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(customer_number) DO NOTHING',await customerNumber(),data.name,normalizeName(data.name),data.mac_address,data.mac_mode,data.phone,data.postal_code,data.address,data.provider,data.assignee,data.points,data.comment,data.consent?1:0,data.consent_note,data.consent?new Date().toISOString():null,data.payment_method,data.payment_account,data.cashier_subject);if(inserted.changes){id=Number(inserted.lastInsertRowid);break;}}
+ const notes=data.comment.trim()?[await makeNote(actor,data.comment)]:[];
+ let id=0;for(let i=0;i<100;i++){const inserted=await run('INSERT INTO customers(customer_number,name,name_key,mac_address,mac_mode,phone,postal_code,address,provider,assignee,points,notes_json,consent,consent_note,consent_at,payment_method,payment_account,cashier_subject) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(customer_number) DO NOTHING',await customerNumber(),data.name,normalizeName(data.name),data.mac_address,data.mac_mode,data.phone,data.postal_code,data.address,data.provider,data.assignee,data.points,JSON.stringify(notes),data.consent?1:0,data.consent_note,data.consent?new Date().toISOString():null,data.payment_method,data.payment_account,data.cashier_subject);if(inserted.changes){id=Number(inserted.lastInsertRowid);break;}}
  if(!id)fail('Kundennummer konnte nicht erzeugt werden.',503);
  await period(id,data,end,data.service_start?addMonths(data.service_start,1):null,data.service_end?'imported':'calculated',
    !incomplete && data.payment_status==='Bezahlt' ? today() : null);
@@ -30,7 +52,10 @@ export async function createCustomer(raw:unknown,actor:string,incomplete=false){
 });}
 export async function updateCustomer(id:number,patch:Record<string,unknown>,version:number,actor:string,imported=false,paymentChoice:'keep'|'unpaid'='keep'){return transaction(async()=>{
  const old=await customer(id);checkVersion(old,version);
- const base=Object.fromEntries(Object.keys(customerSchema.shape).map(k=>[k,old[k as keyof Customer]]));const data=await input({...base,...patch});if(imported)data.payment_status=paymentChoice==='unpaid'?'Unbezahlt':old.payment_status;await identity(data,id);
+ const base=Object.fromEntries(Object.keys(customerSchema.shape).map(k=>[k,old[k as keyof Customer]]));const data=await input({...base,comment:'',...patch});if(imported)data.payment_status=paymentChoice==='unpaid'?'Unbezahlt':old.payment_status;await identity(data,id);
+ const notes=(old.notes??[]).filter(n=>n.id!=='legacy');
+ const text=data.comment.trim();
+ if(text&&text!==old.comment.trim()&&(!imported||!old.notes?.some(n=>n.text===text)))notes.push(await makeNote(actor,text));
  let end=data.service_end??null,source=old.end_source;
  if(imported&&!Object.hasOwn(patch,'service_end')){end=old.service_end;source=old.end_source;}
  else if(Object.hasOwn(patch,'service_end')&&data.service_end!==old.service_end)source='imported';
@@ -47,7 +72,7 @@ export async function updateCustomer(id:number,patch:Record<string,unknown>,vers
      data.service_start,end,data.package_months,payment,payment==='Bezahlt'?today():null,payment,
      data.service_start!==old.service_start?(data.service_start?addMonths(data.service_start,1):null):old.due_date,source,old.period_id);
  }
- await run('UPDATE customers SET name=?,name_key=?,mac_address=?,mac_mode=?,phone=?,postal_code=?,address=?,provider=?,assignee=?,points=?,comment=?,consent=?,consent_note=?,consent_at=?,payment_method=?,payment_account=?,cashier_subject=?,version=version+1 WHERE id=?',data.name,normalizeName(data.name),data.mac_address,data.mac_mode,data.phone,data.postal_code,data.address,data.provider,data.assignee,data.points,data.comment,data.consent?1:0,data.consent_note,data.consent?old.consent_at||new Date().toISOString():null,data.payment_method,data.payment_account,data.cashier_subject,id);
+ await run('UPDATE customers SET name=?,name_key=?,mac_address=?,mac_mode=?,phone=?,postal_code=?,address=?,provider=?,assignee=?,points=?,notes_json=?,consent=?,consent_note=?,consent_at=?,payment_method=?,payment_account=?,cashier_subject=?,version=version+1 WHERE id=?',data.name,normalizeName(data.name),data.mac_address,data.mac_mode,data.phone,data.postal_code,data.address,data.provider,data.assignee,data.points,JSON.stringify(notes),data.consent?1:0,data.consent_note,data.consent?old.consent_at||new Date().toISOString():null,data.payment_method,data.payment_account,data.cashier_subject,id);
  const result=await customer(id);await audit(actor,imported?'customer.import':'customer.update',String(id),{before:old,after:result});await queueCashierAssignment(id,result.version,result.cashier_subject,old.cashier_subject);return result;
 });}
 export async function renewCustomer(id:number,version:number,months:number,start:string|undefined,payment:'keep'|'unpaid',actor:string){

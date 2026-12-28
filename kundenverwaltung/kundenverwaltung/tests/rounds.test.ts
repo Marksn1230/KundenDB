@@ -7,6 +7,7 @@ import {randomBytes} from 'node:crypto';
 import {mkdir,writeFile,readdir} from 'node:fs/promises';
 import {all,get,run,transaction} from '../lib/db';
 import {createCustomer,customer,renewCustomer} from '../lib/customers';
+import {removeNote} from '../lib/notes';
 import {createRound,changeRound,removeRound,roundsApi} from '../lib/rounds';
 import {destination,mapAddress,remaining,routeDraft,routeLegs,stopFor,type Draft,type Round} from '../lib/round';
 import {optimizeOrder,viennaInstant} from '../lib/round-optimizer';
@@ -134,6 +135,24 @@ test('Stopps behalten Kommentare und das ursprüngliche Rückfahrziel beim Neupl
   assert.equal((await read()).stops[0].comments?.[0].text,'Bar erhalten');
   await removeRound(actor,id,{revision:9,confirm:true});
   assert.equal((await customer(a.id)).comment,first.comment+'\n'+dated+'Niemand da');
+});
+test('Nur Admins entfernen verknüpfte Notizen auch am Stopp und schützen die Rundenrevision',async()=>{
+  await setup();
+  const c=await account(72);
+  const {id}=await createRound(actor,{plan:{...plan,stops:[stopFor(c)]},start:false});
+  const post={action:'comment',id:c.id,version:c.version,revision:1,comment:'Bitte anrufen'};
+  await changeRound(actor,id,post);
+  const current=await customer(c.id);
+  const [note]=current.notes!;
+  assert.equal(note.author,actor.name);
+  assert.equal(note.round?.id,id);
+  await assert.rejects(()=>transaction(()=>removeNote(actor,current,note.id)),/Administrator/);
+  await transaction(()=>removeNote(admin,current,note.id));
+  assert.deepEqual((await customer(c.id)).notes,[]);
+  const round=((await board()).rounds as Round[]).find(r=>r.id===id)!;
+  assert.equal(round.revision,3);
+  assert.deepEqual(round.stops[0].comments,[]);
+  await assert.rejects(()=>changeRound(actor,id,{...post,revision:2,version:current.version+1}),/geändert/);
 });
 test('Keine Buchung nach Verlängerung und vollständiger Rollback bei fehlgeschlagenem Runden-Update',async()=>{
   await setup();

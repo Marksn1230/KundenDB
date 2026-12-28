@@ -27,6 +27,8 @@ if (!state) {
     const candidateFiles=[
         "scripts/map-addresses.ts","scripts/map-update.ts","deploy/maps/Extract.java","deploy/maps/Roads.java","deploy/maps/Router.java","deploy/maps/StreetMap.java",
         "lib/round.ts","lib/rounds.ts","lib/round-address.ts","lib/round-routing.ts","lib/round-optimizer.ts","lib/round-settings.ts","migrations/postgres/010_customer_rounds.sql",
+        "lib/domain.ts","lib/imports.ts","lib/notes.ts","migrations/postgres/011_customer_notes.sql",
+        "components/customer-notes.tsx","components/customer-notes.module.css","components/desktop-list.tsx","components/mobile-customers.tsx",
         "components/rounds.tsx","components/round-editor.tsx","components/round-route.tsx","components/round-area.tsx",
         "components/round-settings.tsx","components/rounds.module.css","components/desktop-overview.tsx",
         "components/mobile-navigation.tsx","lib/return-to.ts","app/[...view]/page.tsx","public/sw.js",
@@ -181,7 +183,7 @@ try {
         catch { }
         const s = await waitUpdate('failed');
         assert.equal(s.phase, '08-keycloak');
-        assert.equal(sql('db', 'kundenraum', 'SELECT max(version) FROM schema_migrations'), '10');
+        assert.equal(sql('db', 'kundenraum', 'SELECT max(version) FROM schema_migrations'), '11');
         state.policyFailed = true;
         save();
         checked('Neue Sitzung setzt bis zum gezielten Keycloak-Fehler fort; Migration und Sicherungen bleiben erhalten.');

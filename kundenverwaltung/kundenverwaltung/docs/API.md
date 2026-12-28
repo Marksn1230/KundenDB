@@ -64,9 +64,9 @@ Eine abgelaufene, geänderte oder bereits verwendete Vorschau liefert HTTP 409. 
 
 `GET /customers/contacts.vcf` ist Administratoren vorbehalten. Der Download umfasst alle Kundenkonten unabhängig von Suche, Filtern und Seitennummer. Die Antwort ist eine UTF-8-Datei mit dem Medientyp `text/x-vcard` und dem Namen `kundenraum-kontakte-JJJJ-MM-TT.vcf`. Gibt es keine geeignete Nummer, liefert die API HTTP 400 mit einer Fehlermeldung im JSON-Format.
 
-Pro internationaler Handynummer enthält die Datei eine vCard 3.0. Lokale Nummern werden mit dem konfigurierten Standardland geprüft. Die Nummerntypen `MOBILE` und `FIXED_LINE_OR_MOBILE` werden als `TEL;TYPE=CELL` im E.164-Format exportiert. `FN` und das Vornamensfeld von `N` enthalten Kundennummer und MAC-Adresse. Bei fehlender MAC-Adresse wird nur die Kundennummer verwendet. Mehrere Konten mit derselben Nummer sind im Kontaktnamen durch ` / ` getrennt.
+Pro internationaler Handynummer enthält die Datei eine vCard 3.0. Lokale Nummern werden mit dem konfigurierten Standardland geprüft. Die Nummerntypen `MOBILE` und `FIXED_LINE_OR_MOBILE` werden als `TEL;TYPE=CELL` im E.164-Format exportiert. `FN` und das Vornamensfeld von `N` enthalten die Kundennummer mit MAC-Adresse oder freier Kennung aus `mac_address`. Bei `mac_mode=identifier` bleibt die Schreibweise erhalten. Mehrere Konten mit derselben Nummer sind im Kontaktnamen durch ` / ` getrennt.
 
-Die Antwortheader `X-Contact-Count`, `X-Contact-Skipped`, `X-Contact-Without-Mac` und `X-Contact-Shared` zählen Kontakte, übersprungene Konten, Konten ohne MAC und gemeinsam genutzte Telefonnummern. Das Änderungsprotokoll speichert zum Export unter `contacts.export` nur diese Zählwerte.
+Die Antwortheader `X-Contact-Count`, `X-Contact-Skipped`, `X-Contact-Without-Mac` und `X-Contact-Shared` zählen Kontakte, übersprungene Konten, Konten ohne MAC oder freie Kennung und gemeinsam genutzte Telefonnummern. Das Änderungsprotokoll speichert zum Export unter `contacts.export` nur diese Zählwerte.
 
 ## Verlängerung und Zahlung
 
@@ -130,6 +130,14 @@ Nur Administrator: `/settings`, `/messages/preview`, `/messages/whatsapp-test`, 
 | 415 | JSON bzw. unterstütztes Format verwenden |
 | 429 | Rate Limit; nach 15 Minuten erneut versuchen |
 | 502 / 503 | Providerfehler oder fehlende Einrichtung; keine automatische fachliche Freigabe |
+
+## Notizen und Sammellöschung
+
+Die Liste `notes` im Kundenobjekt enthält die ältesten Einträge zuerst. `at` und `author` stammen vom Server. Beim früheren Freitext mit der ID `legacy` sind beide Werte unbekannt. Das Feld `comment` liefert eine Textzusammenfassung für ältere Clients. Ein geänderter Text über das bisherige PATCH ergänzt eine Notiz. Ein leerer Text lässt den Verlauf unverändert.
+
+- `POST /customers/{id}/notes` mit `{"version":3,"text":"Freitag anrufen"}` hängt eine Notiz an und liefert das aktualisierte Kundenobjekt. Kassierer verwenden weiterhin `PATCH /cashier/customers/{id}/comment` mit `version`, `period_id` und `comment`.
+- `DELETE /customers/{id}/notes/{noteId}` mit `{"version":4,"confirm":true}` löscht nach Adminprüfung genau eine Notiz, ggf. auch die verknüpfte Kopie am Rundenstopp.
+- `DELETE /bulk/customers` mit `{"customers":[{"id":42,"version":3},{"id":43,"version":1}],"confirm":true}` löscht als Administrator 1 bis 500 Konten in einer Transaktion. Fehlende, doppelte oder veraltete Einträge verhindern die gesamte Löschung.
 
 ## Integrierte Anmeldung und Massenaktionen
 

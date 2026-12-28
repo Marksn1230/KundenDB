@@ -2,7 +2,8 @@ import {randomUUID} from 'node:crypto';
 import {z} from 'zod';
 import {rateLimit,type Actor} from './auth';
 import {all,audit,businessTransaction,get,run} from './db';
-import {customerSchema,dateSchema,fail,today,type Customer} from './domain';
+import {appendNote} from './notes';
+import {dateSchema,fail,type Customer} from './domain';
 import {customer,everyCustomer,setPayment} from './customers';
 import {input,json} from './http';
 import {addressIssue,areaLimit,stopFor,stopLimit,type Board,type Draft,type Round,type Stop} from './round';
@@ -67,15 +68,8 @@ async function prepare(d:Draft,round?:Round){
 }
 // The round revision and customer version are checked inside the same business transaction.
 async function appendComment(actor:Actor,r:Round,s:Stop,c:Customer,text:string,at:string){
-  const date=today(new Date(at)).split('-').reverse().join('.');
-  const entry=date+' · Runde „'+r.name.replace(/\s+/g,' ')+'“ · '+text;
-  const next=c.comment?c.comment+'\n'+entry:entry;
-  if(!customerSchema.shape.comment.safeParse(next).success)
-    fail('Der Kundenkommentar würde 10.000 Zeichen überschreiten. Bitte den Text kürzen oder im Kundenkonto Platz schaffen.',422);
-  const updated=await run('UPDATE customers SET comment=?,version=version+1 WHERE id=? AND version=?',next,c.id,c.version);
-  if(!updated.changes)fail('Kundendaten geändert. Bitte neu laden.',409);
-  (s.comments??=[]).push({at,text});
-  await audit(actor.subject,'customer.round_comment',String(c.id),{round_id:r.id,period_id:s.period,at});
+  const note=await appendNote(actor,c,text,{id:r.id,name:r.name.replace(/\s+/g,' ')},at);
+  (s.comments??=[]).push({id:note.id,at,text:note.text,author:note.author});
 }
 async function save(actor:Actor,r:Round,action:string){
   const {id,revision,...data}=r;

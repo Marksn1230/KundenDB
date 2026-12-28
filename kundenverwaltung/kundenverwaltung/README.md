@@ -86,6 +86,12 @@ Ein gemeinsamer Import verarbeitet CSV und XLSX. Pflicht: **Name und MAC-Adresse
 
 Name und MAC/Kennung dienen **gemeinsam** dem Abgleich; freie Kennungen unterscheiden Groß-/Kleinschreibung, Namen nicht. Vorschau: Bereits vorhanden, Serviceende geändert, Neu, Prüfung erforderlich. Fehlende/mehrdeutige Identitäten erfordern Korrektur oder manuelle Zuordnung. Neue Konten benötigen aktive Auswahl und Freigabe. Leere optionale Felder überschreiben nichts; zwei Pflichtspalten reichen für Neuanlagen mit Unbekannt/zu ergänzen. Zahlungswahl bei Änderungen standardmäßig beibehalten. Erneute Daten erzeugen keine Duplikate/zusätzlichen Zeiträume. Versionskonflikte verlangen eine neue Vorschau.
 
+## Notizen und Mehrfachauswahl
+
+Im Kundenblatt zeigt **Notizen** die neuesten Einträge zuerst. Schreibe einen Kommentar und drücke **OK**. Jeder Eintrag erhält den Namen des angemeldeten Benutzers und die Wiener Ortszeit. Alte Freitexte bleiben als Bestandseintrag erhalten. Administratoren können einzelne Notizen nach Bestätigung löschen. Bei neuen Rundenkommentaren entfernt das auch den Eintrag am jeweiligen Stopp.
+
+Zum gemeinsamen Löschen unter **Kunden** die gewünschten Konten markieren, **Auswahl löschen** wählen und die Liste mit Nummern und Namen prüfen. Am Handy zuerst **Filter, Export & Sammelaktionen** öffnen. Nur Administratoren dürfen löschen. Sobald sich ein ausgewähltes Konto seit der Auswahl geändert hat, bricht die gesamte Löschung ab. Bereits exportierte oder synchronisierte Kontakte bleiben erhalten.
+
 ## Telegram-Steuerung
 
 Unter **Einstellungen → Telegram-Steuerung** kannst du den vorhandenen Hauptbot mit deinem Administratorkonto verbinden. Die Steuerung startet ausgeschaltet. Sende nach der Verknüpfung eine Kundennummer oder MAC-Adresse für die Kundenkarte. Mit `K14215 +12` bereitest du eine Verlängerung vor, mit `/neu` erfasst du einen Kunden und mit `/report` öffnest du den Monatsreport.
@@ -103,7 +109,7 @@ Die Synchronisierung des Galaxy mit Google hat eine eigene Einstellung. Für vol
 1. Öffne als Administrator **Kunden → VCF**. Ein Klick lädt eine gemeinsame VCF-Datei aus dem gesamten Kundenbestand herunter. Filter, Auswahl und aktuelle Seite spielen keine Rolle.
 2. Öffne die Datei auf deinem Galaxy unter **Eigene Dateien → Downloads** mit **Kontakte**. Wähle den gewünschten Speicherort und bestätige den Import. [Samsung beschreibt den Import aus einer VCF-Datei](https://www.samsung.com/ch/support/mobile-devices/wie-kann-ich-meine-kontakte-auf-einem-google-konto-kopieren/).
 
-Der Kontakt heißt zum Beispiel `K14215 - 02:11:22:33:44:55`. Bei einer gemeinsamen Handynummer stehen alle zugehörigen Konten im selben Kontakt. Ohne gültige MAC-Adresse erscheint nur die Kundennummer. Klarnamen, freie Kennungen und Notizen bleiben in Kundenraum. Bei lokalen Telefonnummern gilt das eingestellte Standardland. Die Meldung nach dem Download zeigt, wie viele Konten ohne gültige Handynummer übersprungen wurden.
+Der Kontakt heißt zum Beispiel `K14215 - 02:11:22:33:44:55`. Bei deaktivierter MAC-Prüfung steht die freie Kennung im Namen, etwa `K14215 - Wien.Aa12`. Das gilt für die VCF-Datei und für den manuellen Google-Abgleich. Prüfe deshalb, ob die Kennung im Telefonbuch sichtbar sein darf. Bei einer gemeinsamen Handynummer stehen alle zugehörigen Konten im selben Kontakt. Ohne verwertbare Kennung erscheint nur die Kundennummer. Kundenname und Notizen bleiben in Kundenraum. Bei lokalen Telefonnummern gilt das eingestellte Standardland. Die Meldung nach dem Download zeigt, wie viele Konten ohne gültige Handynummer übersprungen wurden.
 
 Die Datei enthält die Telefonnummern im Klartext. Bewahre sie geschützt auf und lösche sie nach dem Import, sobald du sie nicht mehr brauchst. Ein erneuter Import kann doppelte Kontakte erzeugen.
 

@@ -91,7 +91,7 @@ function Details({preview}:{preview:Preview}) {
       {c.protected>0 && <p><b>{c.protected}</b> {c.protected===1 ? 'Kontakt geschützt' : 'Kontakte geschützt'} · belegt oder nicht eindeutig</p>}
       {c.skipped>0 && <p><b>{c.skipped}</b> ohne gültige Handynummer übersprungen</p>}
       {c.shared>0 && <p><b>{c.shared}</b> {c.shared===1 ? 'Handynummer' : 'Handynummern'} für mehrere Kunden</p>}
-      {c.withoutMac>0 && <p><b>{c.withoutMac}</b> ohne MAC-Adresse nur mit Kundennummer</p>}
+      {c.withoutMac>0 && <p><b>{c.withoutMac}</b> ohne MAC oder Kennung, nur mit Kundennummer</p>}
       {c.retained>0 && <p><b>{c.retained}</b> frühere Kontakte bleiben bei Google erhalten.</p>}
     </div>
     {!c.create && !c.update && <b>Keine übertragbaren Änderungen.</b>}
@@ -179,7 +179,7 @@ export default function GoogleContacts({api}:{api:Api}) {
             {preview && <Details preview={preview}/>}
             {!preview && !receipt && <>
               <h3>Alle Kunden mit Handynummer</h3>
-              <p>Die Vorschau vergleicht alle Kunden mit deinen Google-Kontakten, auch bei aktiver Suche oder Auswahl. Als Name erscheinen Kundennummer und MAC-Adresse.</p>
+              <p>Die Vorschau vergleicht alle Kunden mit deinen Google-Kontakten, auch bei aktiver Suche oder Auswahl. Im Kontaktnamen steht die Kundennummer mit MAC-Adresse oder Benutzername. Bei ausgeschalteter MAC-Prüfung wird die freie Kennung an Google übertragen, sobald du bestätigst.</p>
               {status.last && <p>Letzter Abgleich am {new Date(status.last.at).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'})} Uhr</p>}
             </>}
             <div className={styles.manual}><ShieldCheck size={19}/><div>

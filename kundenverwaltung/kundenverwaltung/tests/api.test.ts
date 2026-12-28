@@ -593,17 +593,18 @@ test('REST, OIDC/PKCE, Rollen, CSRF, widerrufbare Sitzungen und responsive Brows
     assert.match(response.headers()['cache-control'],/no-store/);
     assert.equal(response.headers()['x-contact-count'],'17');
     assert.equal(response.headers()['x-contact-skipped'],'12');
-    assert.equal(response.headers()['x-contact-without-mac'],'1');
+    assert.equal(response.headers()['x-contact-without-mac'],'0');
     assert.equal(response.headers()['x-contact-shared'],'1');
     const vcf = readFileSync(await download.path(),'utf8');
     assert.equal(vcf.match(/BEGIN:VCARD\r\nVERSION:3.0\r\n/g)?.length,17);
     assert.equal(vcf.match(/TEL;TYPE=CELL:\+12025550110\r\n/g)?.length,1);
     for (const c of entries) {
-      const label = c.customer_number+(c.mac_mode==='mac' ? ' - '+c.mac_address : '');
+      const label = c.customer_number+' - '+c.mac_address;
       const card = vcf.split('END:VCARD').find(part => part.includes('TEL;TYPE=CELL:'+c.phone+'\r\n'));
       assert.ok(card?.split('\r\n').find(line=>line.startsWith('FN:'))?.includes(label));
     }
-    assert.doesNotMatch(vcf,/Nora|Musterkonto|Vermerk|example.invalid/);
+    assert.match(vcf,/privat@example\.invalid/);
+    assert.doesNotMatch(vcf,/Nora|Musterkonto|Vermerk/);
     await download.saveAs('test-results/kontakte-test.vcf');
     await page.getByText('17 Kontakte · Download gestartet',{exact:true}).waitFor();
     await page.getByRole('button',{name:'Suche leeren'}).click();
@@ -623,7 +624,7 @@ test('REST, OIDC/PKCE, Rollen, CSRF, widerrufbare Sitzungen und responsive Brows
     try {
       const log = db.prepare("SELECT changes FROM audit_log WHERE action='contacts.export'").all();
       assert.equal(log.length,2);
-      assert.deepEqual(JSON.parse(String(log[0].changes)),{contacts:17,skipped:12,withoutMac:1,shared:1});
+      assert.deepEqual(JSON.parse(String(log[0].changes)),{contacts:17,skipped:12,withoutMac:0,shared:1});
     } finally {db.close();}
     assert.deepEqual(pageErrors,[]);
   });
@@ -692,7 +693,7 @@ test('REST, OIDC/PKCE, Rollen, CSRF, widerrufbare Sitzungen und responsive Brows
         return response.json();
       };
       const first=await preview('Vorschau erstellen');
-      assert.deepEqual(first.counts,{contacts:17,skipped:12,withoutMac:1,shared:1,create:16,update:0,unchanged:0,protected:1,retained:0});
+      assert.deepEqual(first.counts,{contacts:17,skipped:12,withoutMac:0,shared:1,create:16,update:0,unchanged:0,protected:1,retained:0});
       assert.equal(writes().length,0);
       assert.equal((await post('sync',{id:first.id,confirm:false})).status(),400);
       assert.equal(first.changes.length,16);
@@ -1265,6 +1266,104 @@ test('REST, OIDC/PKCE, Rollen, CSRF, widerrufbare Sitzungen und responsive Brows
         assert.equal(await cash.getByRole('button',{name:'Runden'}).count(),0);
       }finally{await cash.close()}
     }finally{browserSubject='fixture-admin';await p.close()}
+  });
+  await t.test('Notizverlauf und bestätigte Sammellöschung auf Desktop und Handy',async()=>{
+    const created=[];
+    for(const name of ['Hanna Stern','Tom Winter','Alex Sommer','Ines König']){
+      const response=await call('customers','fixture-employee','POST',{
+        name,mac_address:'Notiz.'+created.length,mac_mode:'identifier',provider:'Art',assignee:'Marko',
+        service_start:today(),package_months:6,payment_status:'Unbezahlt',comment:'Anruf vereinbart',
+      });
+      assert.equal(response.status,201);
+      created.push(await response.json());
+    }
+    const [a,b,x,y]=created;
+    const path='customers/'+a.id,notes=path+'/notes',first=a.notes[0];
+    const read=async(id:number)=>(await (await call('customers/'+id,'fixture-admin')).json()).data;
+    assert.equal(first.author,'Demo Mitarbeiter');
+    assert.ok(Number.isFinite(Date.parse(first.at)));
+    assert.equal(a.notes_json,undefined);
+    for(const token of ['fixture-employee','fixture-cashier']){
+      assert.equal((await call(notes+'/'+first.id,token,'DELETE',{version:a.version,confirm:true})).status,403);
+      assert.equal((await call('bulk/customers',token,'DELETE',{customers:[{id:a.id,version:a.version}],confirm:true})).status,403);
+    }
+    for(const input of [{text:'  '},{text:'Test',author:'Admin'},{text:'Test',at:first.at}]){
+      assert.equal((await call(notes,'fixture-employee','POST',{version:a.version,...input})).status,400);
+    }
+    const batch=(customers:{id:number;version:number}[],confirm=true)=>call('bulk/customers','fixture-admin','DELETE',{customers,confirm});
+    const snapshots=[b,a].map(({id,version})=>({id,version}));
+    assert.equal((await batch(snapshots,false)).status,400);
+    assert.equal((await batch([snapshots[0],snapshots[0]])).status,400);
+    const p=await context.newPage();
+    p.setDefaultTimeout(5000);
+    const button=(name:string)=>p.getByRole('button',{name,exact:true});
+    try{
+      await p.setViewportSize({width:1520,height:1000});
+      await p.goto(origin+'/kunden?q='+a.customer_number);
+      await button(a.name+' · '+a.customer_number+' öffnen').click();
+      const sheet=p.getByRole('complementary',{name:'Kundenblatt'});
+      const field=sheet.getByRole('textbox',{name:'Kommentar zu '+a.name});
+      assert.equal(await field.inputValue(),'');
+      await sheet.getByText('Anruf vereinbart').waitFor();
+      await field.fill('Kundin möchte abends zurückgerufen werden.');
+      await sheet.getByRole('button',{name:'Kommentar speichern'}).click();
+      await sheet.getByText('Kommentar gespeichert.').waitFor();
+      assert.equal(await field.inputValue(),'');
+      assert.equal(await sheet.locator('time[datetime]').count(),2);
+      await sheet.getByText('Demo Administrator',{exact:true}).waitFor();
+      await sheet.getByText('Demo Mitarbeiter',{exact:true}).waitFor();
+      await sheet.locator('section[aria-label="Notizen"]').screenshot({path:'test-results/notizen-desktop.png',animations:'disabled'});
+      assert.equal((await batch(snapshots)).status,409);
+      assert.equal((await read(b.id)).customer_number,b.customer_number);
+      assert.equal((await call(notes,'fixture-employee','POST',{version:a.version,text:'Veraltet'})).status,409);
+      const version=(await read(a.id)).version;
+      assert.equal((await call(notes+'/'+first.id,'fixture-admin','DELETE',{version,confirm:false})).status,400);
+      await p.setViewportSize({width:390,height:844});
+      await p.goto(origin+'/?q='+a.customer_number);
+      await p.locator('[data-customer="'+a.id+'"] button[aria-expanded]').click();
+      const history=p.locator('section[aria-label="Notizen"]');
+      await history.getByText('Anruf vereinbart').waitFor();
+      await history.getByRole('textbox').fill('Termin am Freitag');
+      await history.getByRole('button',{name:'Kommentar speichern'}).click();
+      await history.getByText('Termin am Freitag').waitFor();
+      await history.screenshot({path:'test-results/notizen-handy.png',animations:'disabled'});
+      await history.locator('li').filter({hasText:'Anruf vereinbart'}).getByRole('button',{name:'Notiz löschen'}).click();
+      await button('Löschen bestätigen').click();
+      await history.getByText('Notiz gelöscht.').waitFor();
+      const after=await read(a.id);
+      assert.deepEqual(after.notes.map((n:{text:string})=>n.text),['Kundin möchte abends zurückgerufen werden.','Termin am Freitag']);
+      assert.equal(after.comment.includes('Anruf vereinbart'),false);
+      await button('Bearbeiten').click();
+      const editor=p.getByRole('dialog',{name:'Kundenkonto bearbeiten'});
+      const input=editor.getByRole('textbox',{name:'Kommentar zu '+a.name});
+      assert.equal(await input.inputValue(),'');
+      await editor.getByLabel('Adresse',{exact:true}).fill('Musterstraße 20');
+      await input.fill('Vor dem Besuch anrufen');
+      await editor.getByRole('button',{name:'Kommentar speichern'}).click();
+      await editor.getByText('Kommentar gespeichert.').waitFor();
+      await editor.getByRole('button',{name:'Konto speichern'}).click();
+      await editor.waitFor({state:'hidden'});
+      const edited=await read(a.id);
+      assert.equal(edited.notes.length,3);
+      assert.equal(edited.notes[2].text,'Vor dem Besuch anrufen');
+      assert.equal(edited.address,'Musterstraße 20');
+      for(const [width,rows] of [[1520,[a,b]],[390,[x,y]]] as const){
+        await p.setViewportSize({width,height:900});
+        await p.goto(origin+'/kunden');
+        if(width===390)await button('Filter, Export & Sammelaktionen').click();
+        for(const row of rows)await p.getByRole('checkbox',{name:row.name+' auswählen'}).check();
+        await button('Auswahl löschen').click();
+        const modal=p.getByRole('dialog',{name:'Ausgewählte Kunden löschen?'});
+        for(const row of rows)await modal.getByText(row.customer_number,{exact:true}).waitFor();
+        await modal.getByRole('button',{name:'Abbrechen'}).click();
+        assert.ok(await read(rows[0].id));
+        await button('Auswahl löschen').click();
+        await modal.screenshot({path:'test-results/sammelloeschen-'+width+'.png',animations:'disabled'});
+        await button('2 endgültig löschen').click();
+        await p.getByText('2 Kundenkonten gelöscht.').waitFor();
+        for(const row of rows)assert.equal((await call('customers/'+row.id,'fixture-admin')).status,404);
+      }
+    }finally{await p.close()}
   });
   await t.test('Sitzungscookies sind HttpOnly/Strict, CSRF ist verpflichtend, Logout widerruft serverseitig',async()=>{
     const cookies=await context.cookies(),session=cookies.find(c=>c.name==='kr_session')!;assert.equal(session.httpOnly,true);assert.equal(session.sameSite,'Strict');

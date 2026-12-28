@@ -5,7 +5,9 @@ import { DatabaseSync } from 'node:sqlite';
 import { mkdtempSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { db, all, get } from '../lib/db';
+import { db, all, get, transaction } from '../lib/db';
+import {customer,updateCustomer} from '../lib/customers';
+import {appendNote,removeNote} from '../lib/notes';
 test('Bestandsmigration erhält Nummer, Stammdaten und Zahlung; entfernt Erstellungsdatum und gesondertes Anbieter-Zahlungsfeld', async () => {
     const dir = mkdtempSync(path.join(tmpdir(), 'kundenraum-migration-'));
     process.env.DATABASE_PATH = path.join(dir, 'legacy.sqlite');
@@ -21,6 +23,15 @@ test('Bestandsmigration erhält Nummer, Stammdaten und Zahlung; entfernt Erstell
     assert.equal(c.provider, 'Art');
     assert.equal(c.points, 1.5);
     assert.equal(c.comment, 'Erhalten');
+    const admin={subject:'admin',role:'admin' as const,name:'Andrea',username:'andrea'};
+    const before=await customer(12);
+    assert.deepEqual(before.notes,[{id:'legacy',text:'Erhalten',author:null,at:null}]);
+    await transaction(()=>appendNote(admin,before,'Erste neue Notiz'));
+    const edited=await updateCustomer(12,{comment:''},before.version+1,'admin');
+    assert.equal(edited.comment,'Erhalten\nErste neue Notiz');
+    await transaction(()=>removeNote(admin,edited,'legacy'));
+    assert.equal((await customer(12)).comment,'Erste neue Notiz');
+    assert.equal((await get('SELECT comment FROM customers WHERE id=12'))!.comment,'');
     assert.equal(p.payment_status, 'Unbezahlt');
     assert.equal(p.due_date, '2026-02-01');
     assert.equal(p.service_end, '2026-07-31');

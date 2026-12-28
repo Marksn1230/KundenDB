@@ -196,6 +196,14 @@ PRAGMA user_version=7; COMMIT;`);}catch(error){connection.exec('ROLLBACK');throw
       PRAGMA user_version=13; COMMIT;`);
     } catch (error) { connection.exec('ROLLBACK'); throw error; }
   }
+  if (version < 14) {
+    connection.exec('BEGIN IMMEDIATE');
+    try {
+      if (!connection.prepare("SELECT 1 FROM pragma_table_info('customers') WHERE name='notes_json'").get())
+        connection.exec("ALTER TABLE customers ADD COLUMN notes_json TEXT NOT NULL DEFAULT '[]'");
+      connection.exec('PRAGMA user_version=14; COMMIT;');
+    } catch (error) { connection.exec('ROLLBACK'); throw error; }
+  }
   globalDb.kundenDb = connection;
   return connection;
 }

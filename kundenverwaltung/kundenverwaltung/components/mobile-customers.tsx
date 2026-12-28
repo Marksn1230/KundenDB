@@ -5,6 +5,7 @@ import {ArrowUpRight, CalendarDays, CheckCircle2, ChevronLeft, ChevronRight, Cir
 import type {Customer,Payment} from '@/lib/domain';
 import type {reports} from '@/lib/customers';
 import {fmt, Modal, ServiceBadge} from './ui';
+import {CustomerNotes,useNotes} from './customer-notes';
 import CopyPhone from './copy-phone';
 import {useSplit} from './pwa';
 import {initials} from './mobile-navigation';
@@ -22,14 +23,7 @@ type Admin = {
   onRenew:(c:Customer)=>void;
   onDetails:(c:Customer)=>void;
 };
-export type Cashier = {
-  drafts:Record<number,string>;
-  onDraft:(c:Customer,value:string)=>void;
-  onSave:(c:Customer)=>void;
-  saved:number|null;
-  error:string;
-};
-type ListProps = Common & {empty:string; cashier?:Cashier; actions?:Admin};
+type ListProps = Common & {empty:string; cashier?:boolean; actions?:Admin};
 
 function Status({value}:{value:Payment}) {
   const Icon=value==='Bezahlt'?CheckCircle2:value==='Unbezahlt'?Clock3:CircleHelp;
@@ -65,13 +59,15 @@ function Facts({items}:{items:[string,ReactNode][]}){
     <div key={label}><dt>{label}</dt><dd>{value===''||value==null?'—':value}</dd></div>)}</dl>;
 }
 
-function CustomerList({rows,now,busy,empty,cashier,actions,onPay}:ListProps) {
+function CustomerList({rows,now,busy:paymentBusy,empty,cashier,actions,onPay}:ListProps) {
   const split=useSplit();
   const [selected,select]=useState<number|null>(null);
   const [confirm,setConfirm]=useState<Customer|null>(null);
   const c=rows.find(row=>row.id===selected);
+  const notes=useNotes();
+  const dirty=!!(cashier&&c&&notes.drafts[c.id]?.trim());
+  const busy=paymentBusy||notes.busy;
   const close=()=>{if(!busy){select(null);setConfirm(null)}};
-  const dirty=!!(cashier&&c&&(cashier.drafts[c.id]??c.comment)!==c.comment);
   const body=c&&<div className={s.content}>
     <div className={s.line}><ServiceBadge date={c.service_end} now={now}/><Status value={c.payment_status}/></div>
     <Facts items={[
@@ -84,13 +80,7 @@ function CustomerList({rows,now,busy,empty,cashier,actions,onPay}:ListProps) {
       {c.phone&&<a href={'tel:'+c.phone}><Phone size={17}/>Anrufen</a>}
       {actions&&<button onClick={()=>{close();actions.onRenew(c)}}><RefreshCw size={17}/>Verlängern</button>}
     </div>
-    {cashier&&<div className={s.note}>
-      <label>Kommentar<textarea aria-label="Kommentar" rows={2} maxLength={10000} disabled={busy} value={cashier.drafts[c.id]??c.comment}
-        onChange={e=>cashier.onDraft(c,e.target.value)}/></label>
-      {dirty?<button className="button secondary" disabled={busy} onClick={()=>cashier.onSave(c)}>Kommentar speichern</button>
-        :cashier.saved===c.id&&<small role="status">Kommentar gespeichert.</small>}
-      {cashier.error&&<p role="alert">{cashier.error}</p>}
-    </div>}
+    {cashier&&<CustomerNotes key={c.id} c={c} disabled={busy}/>}
     {c.payment_status!=='Bezahlt'&&<button className={s.primary} disabled={dirty||busy} onClick={()=>setConfirm(c)}>
       <HandCoins size={19}/>Als bezahlt markieren
     </button>}
@@ -100,7 +90,7 @@ function CustomerList({rows,now,busy,empty,cashier,actions,onPay}:ListProps) {
       ...(actions?.admin?[['Kassierer',c.cashier_name] as [string,ReactNode]]:[]),
     ]}/>
     {actions&&<>
-      {c.comment&&<p className={s.comment}>{c.comment}</p>}
+      <CustomerNotes key={c.id} c={c} disabled={busy}/>
       <div className={s.actions}>
         <button onClick={()=>{close();actions.onEdit(c)}}><PencilLine size={17}/>Bearbeiten</button>
         <button onClick={()=>{close();actions.onDetails(c)}}><FileClock size={17}/>Alle Details & Verlauf</button>
@@ -172,7 +162,7 @@ export function MobileOverview(p:OverviewProps){
   </>;
 }
 
-export function MobileCashier(p:Common & {cashier:Cashier;loading:boolean}){
+export function MobileCashier(p:Common & {cashier:boolean;loading:boolean;error:string}){
   const [search,change]=useState('');
   const [filter,setFilter]=useState('Offen');
   const late=(c:Customer)=>!!c.due_date&&c.due_date<p.now;
@@ -190,6 +180,6 @@ export function MobileCashier(p:Common & {cashier:Cashier;loading:boolean}){
     <SearchBox value={search} change={change}/>
     <div className={s.count}>{list.length} {list.length===1?'Kunde':'Kunden'} · Mir zugewiesen</div>
     </div>
-    <CustomerList {...p} rows={list} empty={p.loading?'Liste wird geladen …':p.cashier.error?'Liste nicht verfügbar.':p.rows.length?'Keine passenden Kunden.':'Keine offenen Kunden.'}/>
+    <CustomerList {...p} rows={list} empty={p.loading?'Liste wird geladen …':p.error?'Liste nicht verfügbar.':p.rows.length?'Keine passenden Kunden.':'Keine offenen Kunden.'}/>
   </>;
 }

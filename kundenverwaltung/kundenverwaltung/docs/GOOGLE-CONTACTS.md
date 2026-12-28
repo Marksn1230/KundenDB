@@ -20,7 +20,9 @@ Du brauchst Administratorrechte in Kundenraum und ein Google-Konto auf dem Galax
 2. Klicke **Vorschau erstellen**. Kundenraum liest deine Google-Kontakte zum Vergleich und berücksichtigt alle Kunden, auch bei aktiver Suche oder Auswahl. Klappe die Änderungen auf, um die vorgesehenen Namen und Nummern zu prüfen. Beim Schließen wird nichts übertragen.
 3. Klicke **Jetzt synchronisieren**. Die Vorschau gilt für fünf Minuten und kann nur einmal bestätigt werden. Bei geänderten Daten kann eine neue Vorschau erforderlich sein. Den letzten erfolgreichen Abgleich siehst du beim nächsten Öffnen.
 
-Ein Beispiel für einen Kontakt ist **K14215 - 02:11:22:33:44:55** mit der Handynummer im internationalen Format. Bei mehreren Kunden mit derselben Nummer entsteht ein gemeinsamer Kontakt. Ohne gültige MAC-Adresse erscheint nur die Kundennummer. Klarnamen, freie Kennungen, Zahlungsinformationen und Kommentare werden nicht gesendet.
+Ein Beispiel für einen Kontakt ist **K14215 - 02:11:22:33:44:55** mit der Handynummer im internationalen Format. Ist die MAC-Prüfung ausgeschaltet, erscheint die gespeicherte Kennung samt Groß- und Kleinschreibung, etwa **K14215 - Wien.Aa12**. Prüfe die Namen vor der Übertragung. Die nächste manuell bestätigte Synchronisierung ergänzt die Kennung auch an unveränderten Kontakten, die Kundenraum schon verwaltet. Privat bearbeitete Kontakte bleiben geschützt.
+
+Bei mehreren Kunden mit derselben Nummer entsteht ein gemeinsamer Kontakt. Ohne verwertbare Kennung erscheint nur die Kundennummer. Die Felder für Kundenname, Zahlungsinformationen und Notizen bleiben in Kundenraum.
 
 Eine bereits privat oder per VCF bei Google gespeicherte Nummer bleibt geschützt. Kundenraum aktualisiert nur selbst angelegte Kontakte, wenn sich der ursprüngliche Name und die Nummer weiterhin eindeutig zuordnen lassen. Ein geänderter Name, zusätzliche Nummern, ein gelöschter Google-Kontakt oder eine unklare Zuordnung führen zum Überspringen. Das Löschen eines Kunden in Kundenraum löscht keinen Google-Kontakt.
 

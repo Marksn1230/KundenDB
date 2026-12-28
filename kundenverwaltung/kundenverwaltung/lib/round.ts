@@ -9,7 +9,7 @@ export type Settings={
 export type Draft=Settings & {stops:StopInput[]};
 export type Stop=StopInput & {
   name:string;number:string;result:'open'|'paid'|'missed'|'skipped';at:string;misses:string[];
-  comments?:{at:string;text:string}[];
+  comments?:{id?:string;at:string;text:string;author?:string}[];
 };
 export type Round=Settings & {
   id:string;revision:number;position?:string;phase:'planned'|'active'|'done';stops:Stop[];

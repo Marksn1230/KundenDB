@@ -50,13 +50,15 @@ globalThis.fetch=async (input,init)=>{
   }
   assert.equal(request.method,'POST');
   const data=await request.json();
-  assert.ok(!JSON.stringify(data).match(/Muster|Interner Vermerk|privat@|\+12025550111/));
+  assert.ok(!JSON.stringify(data).match(/Muster|Interner Vermerk|\+12025550111/));
   if (url.pathname==='/v1/people:batchCreateContacts') {
     assert.equal(data.contacts.length,16);
     return json({createdPeople:data.contacts.map(({contactPerson:p})=>{
       assert.deepEqual(Object.keys(p).sort(),['names','phoneNumbers']);
       assert.equal(p.phoneNumbers[0].type,'mobile');
-      assert.match(p.names[0].givenName,/^[A-Z0-9 :/-]+$/);
+      if(p.phoneNumbers[0].value==='+12025550126')
+        assert.match(p.names[0].givenName,/^[A-Z0-9]{6} - privat@example\.invalid$/);
+      else assert.match(p.names[0].givenName,/^[A-Z0-9 :/-]+$/);
       return {person:person(String(contacts.size+1),p)};
     }).reverse()});
   }

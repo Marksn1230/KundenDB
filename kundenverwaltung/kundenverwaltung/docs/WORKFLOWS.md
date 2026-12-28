@@ -170,8 +170,12 @@ Beim Update werden nachweisbare Statuswechsel aus dem Änderungsprotokoll übern
 
 Die Kassiereransicht zeigt zugewiesene offene Kunden als responsive Karten mit Telefonnummer, MAC/Kennung, Adresse/PLZ, Punkten, Anbieter, Paket, Servicezuordnung, Servicebeginn/-ende, Fälligkeit, Zahlungsmethode/Konto und Kommentar. Punkte bleiben Punkte, einschließlich des Wertes 0; es wurde kein Preisfeld ergänzt. Die vorhandenen serverseitigen Rollen- und Zuweisungsprüfungen gelten unverändert. Diese Oberflächenkorrekturen benötigen keine weitere Datenbankmigration. Der Verlängerungsdialog zeigt die serverseitig berechnete Zahlungsfälligkeit.
 
-## Kassierer-Kommentare
+## Gemeinsame Notizen
 
-Die Kassiererkarte enthält immer ein direkt editierbares Kommentarfeld mit „Kommentar speichern“. Es bearbeitet den gemeinsamen Kundenkommentar ohne zusätzlichen Dialog. Ungespeicherte Eingaben bleiben bei Fehlern erhalten; vor einer Zahlung muss der Kommentar gespeichert werden. Der eigene Kommentar-Endpunkt prüft Rolle, aktive Zuweisung, aktuellen offenen Zeitraum und Version erneut. Fremde Kunden, bezahlte/alte Zeiträume und weitere Kundendaten sind gesperrt. Konflikte überschreiben keine zwischenzeitlichen Änderungen; Änderungen werden mit Kassierer und Zeitraum protokolliert.
+In **Notizen** ergänzt **OK** einen Eintrag mit Uhrzeit, Datum und Verfasser. Die drei neuesten Einträge sind direkt sichtbar. Ältere lassen sich aufklappen. Einträge bleiben nach dem Speichern unveränderlich. Administratoren können eine einzelne Notiz über den Papierkorb und **Löschen bestätigen** entfernen. Bei neuen Rundenkommentaren wird die Verknüpfung am Stopp mit entfernt. Das Löschen einer Runde allein erhält die Notizen im Kundenkonto. Bestehende Sicherungen und das Änderungsprotokoll bleiben erhalten.
+
+Die Migration auf PostgreSQL-Schema 11 bzw. SQLite-Schema 14 erhält den alten Kommentar pro Kunde als einen Eintrag. Bei diesen Freitexten fehlen zuverlässige Angaben zu einzelnen Verfassern, Uhrzeiten und Rundenverknüpfungen.
+
+Kassierer sehen die Notizen ihrer eigenen offenen Kunden. Vor einer Zahlung den Entwurf mit **OK** speichern oder leeren. Bei einem Fehler bleibt die Eingabe erhalten. Der Server prüft Rolle, aktive Zuweisung, aktuellen offenen Zeitraum und Version bei jeder Speicherung.
 
 Die zusätzliche IPv6-/Fehlerabnahme `tests/acceptance-mfa-ipv6-failure.mjs` verwendet ausschließlich das ignorierte Overlay `.runtime/mfa-ipv6.yml` mit einem nicht gerouteten internen IPv6-Netz. Sie prüft zwei echte IPv6-Quellen, eine IPv4-Quelle, Headerfälschung, fehlgeschlagene Validierung ohne Neustart und erneute Aktivierung nach Korrektur. Das Testskript setzt am Ende die IP-Liste leer. Keine fremden öffentlichen Netze werden kontaktiert.

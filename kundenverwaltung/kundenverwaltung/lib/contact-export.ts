@@ -3,9 +3,9 @@ import {validatedPhone} from './phone';
 
 export type ContactRow = Pick<Customer, 'customer_number' | 'mac_address' | 'mac_mode' | 'phone'>;
 
-function contactMac(row: ContactRow) {
-  // A login identifier can also look like twelve hexadecimal digits.
-  if (row.mac_mode !== 'mac') return null;
+function contactIdentifier(row: ContactRow) {
+  // Keep the original spelling, even if a username looks like a MAC.
+  if (row.mac_mode === 'identifier') return row.mac_address.replace(/[\p{Cc}\p{Zl}\p{Zp}]+/gu, ' ').trim();
   try {
     return normalizeMac(row.mac_address);
   } catch (error) {
@@ -52,9 +52,9 @@ export function customerContacts(rows: ContactRow[], country: string) {
       skipped++;
       continue;
     }
-    const mac = contactMac(row);
-    if (!mac) withoutMac++;
-    const label = mac ? number + ' - ' + mac : number;
+    const identifier = contactIdentifier(row);
+    if (!identifier) withoutMac++;
+    const label = identifier ? number + ' - ' + identifier : number;
     const names = groups.get(phone);
     if (names) names.push({number,label});
     else groups.set(phone, [{number,label}]);

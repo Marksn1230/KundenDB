@@ -18,7 +18,10 @@ test('Zahlungsfälligkeit, historische Werte, Methoden und Zuweisung werden getr
 });
 test('Kassierer-Kommentare ändern nur eigene offene Kunden, schützen Version und Zeitraum und protokollieren den Autor',async()=>{
  const c=(await cashierCustomers(a))[0];await assert.rejects(()=>cashierComment(b,c.id,c.period_id,c.version,'Fremdzugriff'),/nicht zugewiesen/);await assert.rejects(()=>cashierComment(a,c.id,c.period_id-1,c.version,'Alt'),/nicht mehr aktuell/);
- const result=await Promise.allSettled([cashierComment(a,c.id,c.period_id,c.version,'Rückruf vereinbart'),cashierComment(a,c.id,c.period_id,c.version,'Nicht überschreiben')]);assert.equal(result.filter(r=>r.status==='fulfilled').length,1);const updated=await customer(c.id);assert.equal(updated.comment,'Rückruf vereinbart');for(const key of ['name','phone','points','payment_status','service_start','service_end','due_date','cashier_subject'] as const)assert.equal(updated[key],c[key],key);assert.equal((await all("SELECT * FROM audit_log WHERE action='cashier.comment'")).length,1);assert.equal((await cashierComment(a,c.id,c.period_id,updated.version,updated.comment)).version,updated.version);
+ const result=await Promise.allSettled([cashierComment(a,c.id,c.period_id,c.version,'Rückruf vereinbart'),cashierComment(a,c.id,c.period_id,c.version,'Nicht überschreiben')]);assert.equal(result.filter(r=>r.status==='fulfilled').length,1);const updated=await customer(c.id);assert.equal(updated.comment,'Historie\nRückruf vereinbart');
+ assert.deepEqual(updated.notes?.map(n=>n.author),['admin','Kassierer A']);
+ assert.ok(updated.notes?.every(n=>n.at&&Number.isFinite(Date.parse(n.at))));
+ for(const key of ['name','phone','points','payment_status','service_start','service_end','due_date','cashier_subject'] as const)assert.equal(updated[key],c[key],key);assert.equal((await all("SELECT * FROM audit_log WHERE action='cashier.comment'")).length,1);await assert.rejects(()=>cashierComment(a,c.id,c.period_id,updated.version,'  '));
 });
 
 test('Zwei Kassierer: eigene aktuelle offene Kunden, atomare Zahlung, Replay und Fremdzugriff',async()=>{

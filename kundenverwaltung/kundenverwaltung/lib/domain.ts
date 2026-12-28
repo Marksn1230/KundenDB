@@ -69,7 +69,8 @@ export const customerPatchSchema=z.record(z.string(),z.unknown()).transform(raw=
   const parsed=customerSchema.partial().parse(raw);
   return Object.fromEntries(Object.keys(raw).map(key=>[key,parsed[key as keyof CustomerInput]]));
 });
-export type Customer = CustomerInput & { cashier_name?:string|null; id: number; customer_number: string; version: number; period_id: number; service_end: string | null; due_date: string | null; end_source: string; needs_completion: boolean; consent_at: string | null };
+export type CustomerNote = {id:string; at:string|null; author:string|null; text:string; round?:{id:string;name:string}};
+export type Customer = CustomerInput & { notes?:CustomerNote[]; cashier_name?:string|null; id: number; customer_number: string; version: number; period_id: number; service_end: string | null; due_date: string | null; end_source: string; needs_completion: boolean; consent_at: string | null };
 export function renewalPreview(c: Customer, start: string | undefined, months: number, now = today()) {
   const service_start = start || (c.service_end && c.service_end >= now ? c.service_end : now);
   if (!packages.includes(months as typeof packages[number])) fail('Ungültiges Paket.');

@@ -264,8 +264,8 @@ export default function Rounds({api,initialIds,consume,onCustomerChange}:Props){
               <span>{st.address}</span>
               {!!st.misses.length&&(st.misses.length>1||st.result!=='missed')&&<small>Verpasst um {st.misses.map(clock).join(', ')}</small>}
               {st.result!=='paid'&&c?.period_id===st.period&&c.payment_status==='Bezahlt'&&<small>Inzwischen bezahlt</small>}
-              {st.comments?.map((note,j)=><div className={s.comment} key={j}>
-                <small>{fmt(today(new Date(note.at)))} · {clock(note.at)} Uhr</small>
+              {st.comments?.map((note,j)=><div className={s.comment} key={note.id??j}>
+                <small>{note.author&&note.author+' · '}{fmt(today(new Date(note.at)))} · {clock(note.at)} Uhr</small>
                 <p>{note.text}</p>
               </div>)}
               {!done&&!(active&&st===next&&canPay)&&c?.period_id===st.period&&<details className={s.addComment}>

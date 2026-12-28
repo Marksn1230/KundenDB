@@ -3,7 +3,7 @@ import {useEffect, useRef, useState, type ComponentProps, type ReactNode} from '
 import {ArrowRight, CalendarClock, ChevronLeft, ChevronRight, Copy, FileClock, HandCoins,
   PencilLine, Phone, RefreshCw, Trash2, X} from 'lucide-react';
 import type {Customer} from '@/lib/domain';
-import type {Cashier} from './mobile-customers';
+import {CustomerNotes,useNotes} from './customer-notes';
 import {DesktopHeading, DesktopNavigation, filterAccounts, groupAccounts, pageOf,
   pageSize, QuickFilters, type Quick} from './desktop-overview';
 import {Avatar, DesktopTable, dueLabel, packageLabel, PaymentLabel} from './desktop-table';
@@ -21,7 +21,7 @@ type Common = {
   now:string;
   busy:boolean;
   onPay:(c:Customer)=>Promise<void>;
-  cashier?:Cashier;
+  cashier?:boolean;
   actions?:Actions;
 };
 type Props = Common & {
@@ -40,12 +40,14 @@ function Facts({values}:{values:[string,ReactNode][]}) {
     <div key={label}><dt>{label}</dt><dd>{value===''||value==null?'—':value}</dd></div>)}</dl>;
 }
 
-function Sheet({c,now,busy,actions,cashier,onPay,previous,next,close}:Common & {
+function Sheet({c,now,busy:actionBusy,actions,cashier,onPay,previous,next,close}:Common & {
   c:Customer;previous?:()=>void;next?:()=>void;close:()=>void;
 }) {
   const [copy,setCopy] = useState('');
   const [confirm,setConfirm] = useState<Customer|null>(null);
-  const dirty = cashier&&(cashier.drafts[c.id]??c.comment)!==c.comment;
+  const notes=useNotes();
+  const dirty = !!(cashier&&notes.drafts[c.id]?.trim());
+  const busy=actionBusy||notes.busy;
   const late = c.payment_status==='Unbezahlt'&&c.due_date&&c.due_date<now;
   const identifier = c.mac_mode==='identifier'?'Kennung':'MAC';
   async function copyMac() {
@@ -91,14 +93,7 @@ function Sheet({c,now,busy,actions,cashier,onPay,previous,next,close}:Common & {
         ['Punkte',c.points?.toLocaleString('de-AT',{maximumFractionDigits:4})],['Kassierer',c.cashier_name],
         ...(c.payment_method==='Konto'?[['Konto',c.payment_account] as [string,string]]:[]),
       ]}/>
-      <div className={s.between}><h3>Kommentar</h3>
-        {cashier&&dirty&&<button onClick={()=>cashier.onSave(c)} disabled={busy}>Kommentar speichern</button>}
-        {cashier?.saved===c.id&&<small role="status">Kommentar gespeichert.</small>}
-      </div>
-      {cashier?<><textarea aria-label={'Kommentar zu '+c.name} rows={3} maxLength={10000} disabled={busy}
-        value={cashier.drafts[c.id]??c.comment} onChange={e=>cashier.onDraft(c,e.target.value)}/>
-        {dirty&&<small>Kommentar vor der Zahlung speichern.</small>}
-      </>:<p className={s.comment}>{c.comment||'Kein Kommentar'}</p>}
+      <CustomerNotes key={c.id} c={c} disabled={busy}/>
       {actions&&<div className={s.sheetTools}>
         <button onClick={()=>actions.onDetails(c)}><FileClock size={15}/>Details & Verlauf</button>
         <button onClick={()=>actions.onEdit(c)} aria-label={c.name+' bearbeiten'}><PencilLine size={15}/>Bearbeiten</button>

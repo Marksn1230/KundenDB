@@ -16,8 +16,9 @@ import {countries} from '@/lib/phone';
 import {exportContacts, type ContactRow} from '@/lib/contact-export';
 import { z } from 'zod';
 import { authorize, configured, takePasskeyResult, rateLimit, loginAccounts, logout, manageIdentity, recordActivity,requireFreshAdmin } from '@/lib/auth';
-import { all, audit, get, run,withBusinessLease, businessTransaction as transaction } from '@/lib/db';
-import { createCustomer, customer, filteredCustomers, renewCustomer, reports, setPayment, updateCustomer, checkVersion } from '@/lib/customers';
+import { all, audit, get, withBusinessLease, businessTransaction as transaction } from '@/lib/db';
+import { appendNote,noteText,removeNote } from '@/lib/notes';
+import { checkVersion, createCustomer, customer, filteredCustomers, renewCustomer, reports, setPayment, updateCustomer, deleteCustomers } from '@/lib/customers';
 import { AppError, customerSchema, customerPatchSchema, dateSchema, fail, payments, renewalPreview, today } from '@/lib/domain';
 import { commitImport, makePreview, readImport } from '@/lib/imports';
 import { boundedBody, handle, input, json } from '@/lib/http';
@@ -82,7 +83,7 @@ async function dispatch(request: Request, context: Context) {
             after(async()=>{try{await dispatchCashierPayments();}catch{await audit('scheduler','telegram.payment_dispatch_error','web',{});}});
             return json(result);
           }
-          if(path.length===4&&path[0]==='cashier'&&path[1]==='customers'&&path[3]==='comment'&&method==='PATCH'){const id=z.coerce.number().int().positive().parse(path[2]);const b=z.object({version:z.number().int().positive(),period_id:z.number().int().positive(),comment:z.string().max(10000)}).strict().parse(await input(request));return json(await cashierComment(actor,id,b.period_id,b.version,b.comment));}
+          if(path.length===4&&path[0]==='cashier'&&path[1]==='customers'&&path[3]==='comment'&&method==='PATCH'){const id=z.coerce.number().int().positive().parse(path[2]);const b=z.object({version:z.number().int().positive(),period_id:z.number().int().positive(),comment:noteText}).strict().parse(await input(request));return json(await cashierComment(actor,id,b.period_id,b.version,b.comment));}
           fail('Diese Funktion ist für Kassierer gesperrt.',403);
         }
         if(path[0]==='rounds')return roundsApi(request,path,actor);
@@ -117,6 +118,11 @@ async function dispatch(request: Request, context: Context) {
           const id=z.string().uuid().parse(path[1]);
           if(path.length===2&&method==='GET')return json(await backupStatus(id,actor.subject));
           if(path.length===3&&path[2]==='download'&&method==='GET')return downloadBackup(id,actor.subject);
+        }
+        if(endpoint==='bulk/customers'&&method==='DELETE'){
+          const item=z.object({id:z.number().int().positive(),version:z.number().int().positive()}).strict();
+          const body=z.object({customers:z.array(item).min(1).max(500),confirm:z.literal(true)}).strict().parse(await input(request));
+          return json(await deleteCustomers(actor,body.customers));
         }
         if(endpoint==='bulk/preview'&&method==='POST')return json(await transaction(async()=>previewBulk(await input(request),actor.subject,actor.role==='admin')));
         if(endpoint==='bulk/commit'&&method==='POST')return json(await withBusinessLease(async()=>commitBulk(await input(request),actor.subject,actor.role==='admin')));
@@ -158,6 +164,25 @@ async function dispatch(request: Request, context: Context) {
             const id = z.coerce.number().int().positive().parse(path[1]);
             if (path.length === 2 && method === 'GET')
                 return json({ data: await customer(id), periods: await all('SELECT * FROM periods WHERE customer_id=? ORDER BY id DESC', id) });
+            if (path.length === 3 && path[2] === 'notes' && method === 'POST') {
+                const b=z.object({version:z.number().int().positive(),text:noteText}).strict().parse(await input(request));
+                return json(await transaction(async()=>{
+                    const c=await customer(id);
+                    checkVersion(c,b.version);
+                    await appendNote(actor,c,b.text);
+                    return customer(id);
+                }));
+            }
+            if (path.length === 4 && path[2] === 'notes' && method === 'DELETE') {
+                const noteId=z.union([z.literal('legacy'),z.string().uuid()]).parse(path[3]);
+                const b=z.object({version:z.number().int().positive(),confirm:z.literal(true)}).strict().parse(await input(request));
+                return json(await transaction(async()=>{
+                    const c=await customer(id);
+                    checkVersion(c,b.version);
+                    await removeNote(actor,c,noteId);
+                    return customer(id);
+                }));
+            }
             if (path.length === 2 && method === 'PATCH') {
                 const body = z.object({ version: z.number().int().positive(), data: customerPatchSchema }).strict().parse(await input(request));
                 const result=await transaction(async () => await updateCustomer(id, body.data, body.version, actor.subject));
@@ -166,7 +191,8 @@ async function dispatch(request: Request, context: Context) {
             }
             if (path.length === 2 && method === 'DELETE') {
                 const body = z.object({ version: z.number().int().positive(), confirm: z.literal(true) }).strict().parse(await input(request));
-                return json(await transaction(async () => { const c = await customer(id); checkVersion(c, body.version); await audit(actor.subject, 'customer.delete', String(id), { customer: c, periods: await all('SELECT * FROM periods WHERE customer_id=?', id) }); await run('DELETE FROM customers WHERE id=?', id); return { ok: true }; }));
+                await deleteCustomers(actor,[{id,version:body.version}]);
+                return json({ok:true});
             }
             if (['renew', 'renew-preview'].includes(path[2]) && method === 'POST') {
                 const b = z.object({ version: z.number().int().positive(), package_months: z.number().int(), service_start: dateSchema.optional(), payment: z.enum(['keep', 'unpaid']) }).strict().parse(await input(request));

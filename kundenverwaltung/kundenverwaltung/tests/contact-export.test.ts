@@ -28,17 +28,17 @@ test('Verschiedene Schreibweisen derselben Nummer ergeben einen Kontakt mit alle
   assert.ok(unfolded.includes('N:;' + name + ';;;\r\nFN:' + name + '\r\n'));
 });
 
-test('Ohne MAC genügt die Kundennummer. Freie Kennungen bleiben privat', () => {
-  for (const customer of [
-    {...row, mac_address:''},
-    {...row, mac_mode:'identifier' as const, mac_address:'privat@example.invalid'},
-    {...row, mac_mode:'identifier' as const, mac_address:'abcdef012345'},
-  ]) {
-    const result = exportContacts([customer], 'DE');
-    assert.equal(result.counts.withoutMac, 1);
-    assert.ok(result.vcf.includes('N:;K14215;;;\r\nFN:K14215\r\n'));
-    assert.doesNotMatch(result.vcf, /privat|abcdef|AB:CD:EF/);
+test('Freie Kennungen behalten ihre Schreibweise und können keine vCard-Felder einschleusen', () => {
+  for (const value of ['Name@example.invalid','abcdef012345','aa:BB:cc:11:22:ff']) {
+    const result = exportContacts([{...row,mac_mode:'identifier',mac_address:value}], 'DE');
+    assert.equal(result.counts.withoutMac, 0);
+    assert.ok(result.vcf.includes('N:;K14215 - '+value+';;;\r\nFN:K14215 - '+value+'\r\n'));
   }
+  const escaped=exportContacts([{...row,mac_mode:'identifier',mac_address:'A,B;C\\D\r\nTEL:1234'}],'DE');
+  assert.ok(escaped.vcf.includes('FN:K14215 - A\\,B\\;C\\\\D TEL:1234\r\n'));
+  const missing=exportContacts([{...row,mac_address:''}],'DE');
+  assert.equal(missing.counts.withoutMac,1);
+  assert.ok(missing.vcf.includes('FN:K14215\r\n'));
 });
 
 test('Leere, nicht eindeutige oder ungültige Telefonnummern und Festnetz ergeben keine leeren Karten', () => {

@@ -9,6 +9,14 @@ const link={...local.contacts[0],resourceName:'people/c100'};
 const source={type:'CONTACT',id:'100',etag:'first'};
 const remote={resourceName:link.resourceName,metadata:{sources:[source]},names:[{displayName:link.name}],phoneNumbers:[{value:row.phone}]};
 
+test('Die manuelle Vorschau ergänzt bisher ausgelassene Benutzernamen ohne Duplikat',()=>{
+  const desired=customerContacts([{...row,mac_mode:'identifier',mac_address:'Wien.Aa12'}],'AT');
+  const previous={...link,name:row.customer_number};
+  const plan=planContacts(desired,[{...remote,names:[{displayName:previous.name}]}],[previous],'AT');
+  assert.deepEqual(plan.create,[]);
+  assert.deepEqual(plan.update,[{...link,name:'K100 - Wien.Aa12',source}]);
+});
+
 test('Eine neue Nummer ersetzt die alte nur beim eigenen unveränderten Google-Kontakt',()=>{
   const desired=customerContacts([{...row,phone:'+12025550111'}],'AT');
   const plan=planContacts(desired,[remote],[link],'AT');
