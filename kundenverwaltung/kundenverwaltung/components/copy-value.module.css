@@ -1,6 +1,7 @@
 .wrap {
   display:inline-flex;
   position:relative;
+  min-width:0;
   max-width:100%;
   vertical-align:middle;
 }
@@ -8,6 +9,7 @@
   display:inline-flex;
   align-items:center;
   gap:4px;
+  min-width:0;
   max-width:100%;
   padding:0;
   border-radius:5px;
@@ -50,6 +52,6 @@
 }
 @media (pointer:coarse) {
   .button {gap:6px}
-  .button::before {inset:-7px -3px}
+  .button::before {inset:-5px -3px}
   .button svg {width:15px;height:15px}
 }

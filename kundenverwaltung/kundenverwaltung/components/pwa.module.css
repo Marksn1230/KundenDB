@@ -60,7 +60,8 @@
 .customer {position:relative;width:100%;border:1px solid var(--faint);border-radius:18px;background:white;padding:13px 14px 14px;text-align:left;box-shadow:0 2px 4px #123d3104;min-width:0;line-height:1.35}
 .customer[data-active=true] {border-color:#40816a;box-shadow:0 0 0 1px #40816a;background:#fcfffb}
 .identity {display:flex;align-items:center;gap:10px;width:100%;padding:0;text-align:left}
-.identity::after {content:"";position:absolute;inset:0;border-radius:18px}
+.openCustomer {min-width:0;padding:0;text-align:left;overflow-wrap:anywhere}
+.openCustomer::after {content:"";position:absolute;inset:0;border-radius:18px}
 .who {display:grid;flex:1;min-width:0;gap:2px;overflow-wrap:anywhere}
 .who b {font-size:16px;letter-spacing:-.35px;font-weight:705}
 .who>span {font-size:12px;font-weight:570;color:var(--subtle);letter-spacing:.4px}
@@ -88,7 +89,7 @@
 .sideHeading {padding:18px 20px 14px;border-bottom:1px solid var(--faint);overflow-wrap:anywhere}
 .sideHeading h2 {margin:0;color:#173b2c;font-size:21px;font-weight:680}
 .sideHeading small {color:var(--subtle);font-weight:580}
-.sideHeading button,.pages button {min-width:40px;min-height:40px;display:grid;place-items:center}
+.sideHeading>button,.pages button {min-width:40px;min-height:40px;display:grid;place-items:center}
 .hint,.empty {color:var(--subtle);text-align:center;background:#fff;padding:42px 25px;border-radius:16px}
 .hint {display:grid;justify-items:center;gap:9px;padding-block:90px;max-width:320px;margin:auto}
 .hint b {color:var(--forest);font-size:17px}

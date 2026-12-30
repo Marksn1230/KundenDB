@@ -5,7 +5,7 @@ import type {Customer, Payment} from '@/lib/domain';
 import type {Report} from './desktop-overview';
 import {initials} from './mobile-navigation';
 import {fmt} from './ui';
-import CopyPhone from './copy-phone';
+import {CopyMac,CopyNumber,CopyPhone} from './copy-value';
 import s from './desktop.module.css';
 
 export const packageLabel = (n?:number|null) => n ? n + (n===1?' Monat':' Monate') : '—';
@@ -79,12 +79,14 @@ export function DesktopTable({entries,now,selected,onOpen,selection,action}:Tabl
             if (!(e.target as Element).closest('button,input,label,a')) onOpen(c);
           }}>
           {selection&&<td className={s.select}>{selection.checkbox(c)}</td>}
-          <td><button className={s.identity} onClick={()=>onOpen(c)} aria-label={c.name+' · '+c.customer_number+' öffnen'} aria-expanded={report?undefined:selected===c.id}>
-            <Avatar customer={c}/><span><b>{c.name}</b><small>{c.customer_number}</small>
+          <td><div className={s.identity}>
+            <Avatar customer={c}/><span>
+              <button type="button" className={s.openCustomer} onClick={()=>onOpen(c)} aria-label={c.name+' · '+c.customer_number+' öffnen'} aria-expanded={report?undefined:selected===c.id}><b>{c.name}</b></button>
+              <small><CopyNumber number={c.customer_number}/></small>
               {c.needs_completion&&<small className={s.warning}>Zu ergänzen</small>}
             </span>
-          </button></td>
-          <td><span className={s.mac}>{c.mac_address||'—'}</span>
+          </div></td>
+          <td><span className={s.mac}><CopyMac customer={c}/></span>
             {c.mac_mode==='identifier'&&<small>Kennung</small>}
             {paired&&<small className={s.phone}>{phone}</small>}
           </td>

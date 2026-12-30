@@ -21,7 +21,7 @@ try{
  assert.equal((await api(cashier,'cashier/customers/'+foreign.id+'/comment','PATCH',{version:foreign.version,period_id:foreign.period_id,comment:'Fremd'})).status,403);assert.equal((await api(cashier,'cashier/customers/'+own.id+'/comment','PATCH',{version:own.version,period_id:own.period_id,comment:'Alt'})).status,409);assert.equal((await api(cashier,'cashier/customers/'+own.id+'/comment','PATCH',{version:stored.version,period_id:own.period_id,comment:'Extra',name:'Nicht erlaubt'})).status,400);assert.equal((await api(cashier,'settings/mfa')).status,403);assert.equal((await api(cashier,'settings/mfa','PATCH',{version:initial.version,addresses:[]})).status,403);
  const second=await login(state.b,'/meine-offenen-kunden','Meine offenen Kunden');assert.equal((await api(second,'cashier/customers/'+own.id+'/comment','PATCH',{version:stored.version,period_id:own.period_id,comment:'Fremd'})).status,403);await cashier.setViewportSize({width:390,height:844});
  const mobile=cashier.locator('[data-customer="'+own.id+'"]');
- await mobile.click();
+ await mobile.getByRole('button',{name:/ öffnen$/}).click();
  assert.equal(await cashier.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);await cashier.getByRole('button',{name:'Als bezahlt markieren',exact:true}).click();
  await cashier.getByRole('button',{name:'Zahlung bestätigen'}).click();
  await mobile.waitFor({state:'hidden'});assert.equal((await api(cashier,'cashier/customers/'+own.id+'/comment','PATCH',{version:stored.version,period_id:own.period_id,comment:'Nach Zahlung'})).status,409);console.log('PASS: Direktes Kommentarfeld, Speichern ohne Dialog, Punkte 0, Mobilansicht, zwei Kassierer, Fremdzugriff, Versionskonflikt und bezahlter Zeitraum.');

@@ -35,7 +35,7 @@
 .logo,.sidebar :global(.nav-link),.shortcut,.account,.top,.search,.date,.heading,.between,
 .stats button>span,.stats small,.sheetName,.sheetTools,.sheetActions,.sheetHeader,.due,
 .quickFilters,.pagination,.pagination>div,.management,.receipt,.identity,.payment,.sheetTools button,
-.between button,.receipt span,.legend>div {display:flex;align-items:center}
+.between button,.receipt>span,.legend>div {display:flex;align-items:center}
 .logo {padding:24px 6px;letter-spacing:-.9px;font-size:20px;font-weight:700;color:white}
 .logo span,.account>span,.stats i,.receipt i,.avatar,.pagination button,.sheetHeader button,.search button {
   display:grid;place-items:center;flex-shrink:0;
@@ -124,7 +124,7 @@
 .table .action {width:48px;padding:0 12px 0 0}
 .table .arrow svg {vertical-align:middle}
 .table .nameCol {width:18%}
-.table .macCol {width:15%}
+.table .macCol {width:16.5%}
 .table .phoneCol {width:13%}
 .table .providerCol {width:7.5%}
 .table .packageCol {width:8.5%}
@@ -144,6 +144,7 @@
 .table .phone {font-variant-numeric:tabular-nums;letter-spacing:-.12px}
 .identity {text-align:left;gap:10px;max-width:100%;padding:0;overflow-wrap:anywhere}
 .identity>span:last-child {min-width:0}
+.openCustomer {display:block;padding:0;max-width:100%;text-align:left;overflow-wrap:anywhere}
 .identity b {font-weight:640;letter-spacing:-.18px}
 .identity small {letter-spacing:.25px}
 .avatar {width:33px;height:33px;border-radius:50%;font-weight:650;font-size:11px;background:#deebdf;color:#1f533c}
@@ -208,12 +209,13 @@
 .legend b {margin-left:auto;font-size:14px}
 .card p,.receipt small,.receipt time {font-size:12px;color:var(--subtle)}
 .card p {margin-top:12px}
-.receipt {gap:10px;width:100%;text-align:left;padding:13px 0;font-size:13px}
-.receipt:hover b {text-decoration:underline}
-.receipt:first-of-type {margin-top:9px}
+.receipt {position:relative;gap:10px;width:100%;text-align:left;padding:13px 0;font-size:13px}
+.receipt .openCustomer::after {content:"";position:absolute;inset:0}
+.receipt .openCustomer:hover b {text-decoration:underline}
+.between+.receipt {margin-top:9px}
 .receipt:last-child {padding-bottom:0}
 .receipt+.receipt {border-top:1px solid var(--line)}
-.receipt span {flex-direction:column;align-items:start;min-width:0;overflow-wrap:anywhere}
+.receipt>span {flex-direction:column;align-items:start;min-width:0;overflow-wrap:anywhere}
 .receipt i {background:#eaf4e5;color:#2d6846;border-radius:11px;width:33px;height:33px}
 .receipt time {margin-left:auto;white-space:nowrap}
 .receipt b {font-weight:620}

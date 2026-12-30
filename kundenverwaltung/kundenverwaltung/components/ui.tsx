@@ -8,7 +8,7 @@ export function PaymentBadge({value}:{value:Payment}){return <Badge tone={value=
 export function ServiceBadge({date,now}:{date:string|null;now:string}){return <Badge tone={!date?'neutral':date<now?'danger':date===now?'warning':'success'}>{!date?'Serviceende fehlt':date<now?'Abgelaufen':date===now?'Läuft heute ab':'Aktiv'}</Badge>;}
 export function Empty({title,text,action}:{title:string;text:string;action?:ReactNode}){return <div className="empty"><div className="empty-icon"><Users size={27}/></div><h3>{title}</h3><p>{text}</p>{action}</div>;}
 export function Field({label,children,hint,wide=false}:{label:string;children:ReactNode;hint?:string;wide?:boolean}){return <label className={'field '+(wide?'wide':'')}><span>{label}</span>{children}{hint&&<small>{hint}</small>}</label>;}
-export function Modal({title,subtitle,children,onClose,wide=false}:{title:string;subtitle?:string;children:ReactNode;onClose:()=>void;wide?:boolean}){
+export function Modal({title,subtitle,children,onClose,wide=false}:{title:string;subtitle?:ReactNode;children:ReactNode;onClose:()=>void;wide?:boolean}){
   const ref=useRef<HTMLDivElement>(null);
   useEffect(()=>{const prev=document.activeElement as HTMLElement;const overflow=document.body.style.overflow;document.body.style.overflow='hidden';ref.current?.focus();return()=>{document.body.style.overflow=overflow;prev?.focus();};},[]);
   return <div className="modal-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)onClose();}}><div className={'modal '+(wide?'modal-wide':'')} role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} ref={ref} onKeyDown={e=>{

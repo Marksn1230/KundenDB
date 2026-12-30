@@ -8,6 +8,7 @@ import {customerFilter} from '@/lib/customer-filter';
 import {addDays, type Customer} from '@/lib/domain';
 import {initials, registerPasskey, type View} from './mobile-navigation';
 import {fmt} from './ui';
+import {CopyNumber} from './copy-value';
 import s from './desktop.module.css';
 
 export type Report = Awaited<ReturnType<typeof reports>>;
@@ -194,10 +195,13 @@ export function MonthRail({report,onReport,onOpen}:{report:Report;onReport:()=>v
     </section>
     <section className={s.card}>
       <div className={s.between}><h2>Letzte Zahlungen</h2><span>{dateText(report.as_of,{month:'long'})}</span></div>
-      {latest.length?latest.map(p=><button key={p.id} className={s.receipt} onClick={()=>onOpen(p.customer)}>
-        <i><Check size={16}/></i><span><b>{p.customer.name}</b><small>{p.customer.customer_number}</small></span>
+      {latest.length?latest.map(p=><div key={p.id} className={s.receipt}>
+        <i><Check size={16}/></i><span>
+          <button type="button" className={s.openCustomer} onClick={()=>onOpen(p.customer)}><b>{p.customer.name}</b></button>
+          <small><CopyNumber number={p.customer.customer_number}/></small>
+        </span>
         <time>{fmt(p.paid_on).slice(0,6)}</time><ArrowRight size={14}/>
-      </button>):<p>Bisher keine Buchungen in diesem Monat.</p>}
+      </div>):<p>Bisher keine Buchungen in diesem Monat.</p>}
     </section>
   </aside>;
 }

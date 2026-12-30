@@ -1,6 +1,6 @@
 'use client';
 import {useEffect, useRef, useState, type ComponentProps, type ReactNode} from 'react';
-import {ArrowRight, CalendarClock, ChevronLeft, ChevronRight, Copy, FileClock, HandCoins,
+import {ArrowRight, CalendarClock, ChevronLeft, ChevronRight, FileClock, HandCoins,
   PencilLine, Phone, RefreshCw, Trash2, X} from 'lucide-react';
 import type {Customer} from '@/lib/domain';
 import {CustomerNotes,useNotes} from './customer-notes';
@@ -8,7 +8,7 @@ import {DesktopHeading, DesktopNavigation, filterAccounts, groupAccounts, pageOf
   pageSize, QuickFilters, type Quick} from './desktop-overview';
 import {Avatar, DesktopTable, dueLabel, packageLabel, PaymentLabel} from './desktop-table';
 import {Empty, fmt, Modal, ServiceBadge} from './ui';
-import CopyPhone from './copy-phone';
+import {CopyMac,CopyNumber,CopyPhone} from './copy-value';
 import s from './desktop.module.css';
 
 type Actions = {
@@ -43,23 +43,11 @@ function Facts({values}:{values:[string,ReactNode][]}) {
 function Sheet({c,now,busy:actionBusy,actions,cashier,onPay,previous,next,close}:Common & {
   c:Customer;previous?:()=>void;next?:()=>void;close:()=>void;
 }) {
-  const [copy,setCopy] = useState('');
   const [confirm,setConfirm] = useState<Customer|null>(null);
   const notes=useNotes();
   const dirty = !!(cashier&&notes.drafts[c.id]?.trim());
   const busy=actionBusy||notes.busy;
   const late = c.payment_status==='Unbezahlt'&&c.due_date&&c.due_date<now;
-  const identifier = c.mac_mode==='identifier'?'Kennung':'MAC';
-  async function copyMac() {
-    try {await navigator.clipboard.writeText(c.mac_address);setCopy('Kopiert')}
-    catch {setCopy('Bitte manuell kopieren')}
-  }
-  useEffect(()=>{
-    if (copy) {
-      const t = setTimeout(()=>setCopy(''),2500);
-      return ()=>clearTimeout(t);
-    }
-  },[copy]);
   return <aside className={s.sheet} aria-label="Kundenblatt">
     <div className={s.sheetHeader}>
       <strong>Kundenblatt</strong>
@@ -69,17 +57,16 @@ function Sheet({c,now,busy:actionBusy,actions,cashier,onPay,previous,next,close}
     </div>
     <div className={s.sheetBody}>
       <div className={s.sheetName}>
-        <Avatar customer={c}/><div><h2>{c.name}</h2><small>{c.customer_number}</small></div>
+        <Avatar customer={c}/><div><h2>{c.name}</h2><small><CopyNumber number={c.customer_number}/></small></div>
         <PaymentLabel status={c.payment_status}/>
       </div>
       <div className={s.due} data-late={!!late}>
         <CalendarClock size={16}/><span>{c.payment_status==='Unbezahlt'?dueLabel(c.due_date,now):'Fälligkeit '+fmt(c.due_date)}</span>
         <b>{c.payment_method}</b>
       </div>
-      <div className={s.between}><h3>Kontakt</h3>
-        {c.mac_address&&<button onClick={copyMac}><Copy size={14}/>{copy||identifier+' kopieren'}</button>}</div>
+      <div className={s.between}><h3>Kontakt</h3></div>
       <Facts values={[
-        [identifier==='MAC'?'MAC-Adresse':identifier,<span key="mac" className={s.mac}>{c.mac_address}</span>],
+        [c.mac_mode==='identifier'?'Kennung':'MAC-Adresse',<span key="mac" className={s.mac}><CopyMac customer={c}/></span>],
         ['Telefon',c.phone?<span key="phone" className={s.contactPhone}>
           <CopyPhone phone={c.phone}/>
           <a href={'tel:'+c.phone} title="Anrufen" aria-label="Anrufen"><Phone size={15}/></a>

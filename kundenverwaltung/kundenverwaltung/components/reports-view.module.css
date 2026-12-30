@@ -117,14 +117,17 @@
 .table th:nth-child(3) {width: 13%}
 .table th:nth-child(4) {width: 18%}
 .table th:nth-child(5) {width: 240px}
-.customer {max-width: 100%; gap: 12px; text-align: left}
+.customer {position: relative; max-width: 100%; gap: 12px; text-align: left}
+.customer > div {min-width:0}
+.customer > div > button {padding:0;text-align:left;overflow-wrap:anywhere}
+.customer > div > button::after {content:"";position:absolute;inset:0}
 .customer > span {display: grid; place-items: center; background: #e5edfc; color: #4e668b; width: 36px; height: 36px; border-radius: 50%; font-size: 12px; font-weight: 600; flex-shrink: 0}
 .customer [data-tint="1"] {background: #e4efe1; color: #4b7458}
 .customer [data-tint="2"] {background: #f4e9da; color: #916334}
 .customer [data-tint="3"] {background: #e6e1f3; color: #6e5893}
 .customer [data-tint="4"] {background: #dfedee; color: #3a7377}
 .customer strong {display: block; font-size: 14px; font-weight: 600; color: #283c2e}
-.customer:hover strong {text-decoration: underline}
+.customer button:hover strong {text-decoration: underline}
 .customer small {color: #728175; display: block; font-size: 11px; margin-top: 1px}
 .mobileLabel, .mobileLists {display: none}
 .late, .pending, .settled, .neutral {

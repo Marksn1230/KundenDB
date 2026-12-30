@@ -19,7 +19,7 @@ try{
  const zeroCard=card;assert.equal(await zeroCard.locator('dl>div').filter({has:cashier.locator('dt',{hasText:'Punkte'})}).locator('dd').innerText(),'0');assert.equal(await row(foreign.id).count(),0);assert.equal((await api(cashier,'customers/'+foreign.id)).status,403);
  await cashier.setViewportSize({width:390,height:844});
  const mobile=cashier.locator('[data-customer="'+original.id+'"]');
- await mobile.click();
+ await mobile.getByRole('button',{name:/ öffnen$/}).click();
  assert.equal(await cashier.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);await cashier.screenshot({path:'test-results/cashier-details-mobile.png',fullPage:true});await cashier.getByRole('button',{name:'Als bezahlt markieren',exact:true}).click();
  await cashier.getByRole('button',{name:'Zahlung bestätigen'}).click();
  await mobile.waitFor({state:'hidden'});assert.equal((await api(admin,'customers/'+original.id)).data.data.payment_status,'Bezahlt');assert.equal(await cashier.locator('[data-customer="'+zero.id+'"]').isVisible(),true);console.log('PASS: Kassierer sieht Telefon, MAC, Adresse/PLZ, Punkte einschließlich 0 und Service-/Zahlungsdaten; Mobilansicht ohne Überlauf; Zahlungsaktion und fremde Kundensperre korrekt.');

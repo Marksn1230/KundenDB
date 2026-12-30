@@ -9,6 +9,7 @@ import type {reports} from '@/lib/customers';
 import {monthlyTotals} from '@/lib/report';
 import {fmt, Modal} from './ui';
 import {DesktopTable} from './desktop-table';
+import {CopyNumber} from './copy-value';
 import {useCompact} from './pwa';
 import styles from './reports-view.module.css';
 
@@ -204,10 +205,12 @@ function Entries({rows, today, onOpen, onChanged, api, flash, list}: Omit<Props,
         const c = row.customer;
         const initials = c.name.trim().split(/[.\s_-]+/).slice(0, 2).map(s => s.charAt(0)).join('').toUpperCase();
         return <tr key={row.id} data-period-id={row.id}>
-          <td><button className={styles.customer} onClick={() => onOpen(c.id)}>
+          <td><div className={styles.customer}>
             <span aria-hidden="true" data-tint={c.id % 5}>{initials}</span>
-            <div><strong>{c.name}</strong><small>{[c.customer_number, c.provider, c.assignee].filter(Boolean).join(' · ')}</small></div>
-          </button></td>
+            <div><button type="button" onClick={()=>onOpen(c.id)}><strong>{c.name}</strong></button>
+              <small><CopyNumber number={c.customer_number}/>{c.provider&&' · '+c.provider}{c.assignee&&' · '+c.assignee}</small>
+            </div>
+          </div></td>
           <td><span className={styles.mobileLabel}>Service</span>{fmt(row.service_start)} – {fmt(row.service_end)}</td>
           <td><span className={styles.mobileLabel}>Fällig</span>{fmt(row.due_date)}</td>
           <td><PaymentState row={row} today={today}/></td>

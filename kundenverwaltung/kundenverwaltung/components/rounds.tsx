@@ -3,7 +3,7 @@ import {useCallback,useEffect,useRef,useState} from 'react';
 import {ArrowRight,CalendarDays,Check,Copy,Flag,Map as MapIcon,MapPin,MessageSquarePlus,Pencil,Phone,Plus,RefreshCw,RotateCcw,Route,Search,SkipForward,Trash2,X} from 'lucide-react';
 import {today} from '@/lib/domain';
 import {clock,destination,resultText,stopFor,stopLimit,type Board,type Draft,type Round,type RoutePlan,type Stop} from '@/lib/round';
-import CopyPhone from './copy-phone';
+import {CopyMac,CopyNumber,CopyPhone} from './copy-value';
 import RoundEditor,{editRound,newDraft,type Editor} from './round-editor';
 import {Journey,Legs,planTime,RouteButton,StopNumber,TravelSummary,type RoundApi} from './round-route';
 import {fmt,Modal} from './ui';
@@ -223,13 +223,13 @@ export default function Rounds({api,initialIds,consume,onCustomerChange}:Props){
         {active&&<div className={s.progress}><span style={{width:100*visited/r.stops.length+'%'}}/></div>}
         {active&&next&&<div className={s.current}>
           <div className={s.flex}>
-            <div className={s.eyebrow}>Stopp {visited+1} von {r.stops.length} · {next.number}</div>
+            <div className={s.eyebrow}>Stopp {visited+1} von {r.stops.length} · <CopyNumber number={next.number}/></div>
             <h2>{next.name}</h2>
             <p><MapPin size={16}/>{next.address}</p>
             {(next.from||next.until)&&<small>Besuchszeit {next.from||r.time} – {next.until||'offen'}</small>}
             {canPay&&current?<dl>
               <dt>Telefon</dt><dd><CopyPhone phone={current.phone}/></dd>
-              <dt>{current.mac_mode==='identifier'?'Kennung':'MAC'}</dt><dd>{current.mac_address}</dd>
+              <dt>{current.mac_mode==='identifier'?'Kennung':'MAC'}</dt><dd><CopyMac customer={current}/></dd>
               <dt>Serviceende</dt><dd>{fmt(current.service_end)}</dd>
               <dt>Zahlung</dt><dd>{current.payment_status}</dd>
             </dl>:<p className={s.warn}>Zuweisung, Zahlung oder Zeitraum geändert. Bitte diesen Stopp überspringen.</p>}
@@ -260,7 +260,7 @@ export default function Rounds({api,initialIds,consume,onCustomerChange}:Props){
           return <div key={st.id} className={s.visit} data-result={st.result} aria-current={st===next?'step':undefined}>
             <StopNumber index={i} stop={st}/>
             <div className={s.flex}>
-              <b>{st.name}</b> <small>{st.number}</small>
+              <b>{st.name}</b> <small><CopyNumber number={st.number}/></small>
               <span>{st.address}</span>
               {!!st.misses.length&&(st.misses.length>1||st.result!=='missed')&&<small>Verpasst um {st.misses.map(clock).join(', ')}</small>}
               {st.result!=='paid'&&c?.period_id===st.period&&c.payment_status==='Bezahlt'&&<small>Inzwischen bezahlt</small>}

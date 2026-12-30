@@ -29,6 +29,7 @@ if (!state) {
         "lib/round.ts","lib/rounds.ts","lib/round-address.ts","lib/round-routing.ts","lib/round-optimizer.ts","lib/round-settings.ts","migrations/postgres/010_customer_rounds.sql",
         "lib/domain.ts","lib/imports.ts","lib/notes.ts","migrations/postgres/011_customer_notes.sql",
         "components/customer-notes.tsx","components/customer-notes.module.css","components/desktop-list.tsx","components/mobile-customers.tsx",
+        "components/copy-value.tsx","components/copy-value.module.css","components/desktop-table.tsx","components/ui.tsx","components/desktop.module.css","components/pwa.module.css",
         "components/rounds.tsx","components/round-editor.tsx","components/round-route.tsx","components/round-area.tsx",
         "components/round-settings.tsx","components/rounds.module.css","components/desktop-overview.tsx",
         "components/mobile-navigation.tsx","lib/return-to.ts","app/[...view]/page.tsx","public/sw.js",

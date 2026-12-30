@@ -6,7 +6,7 @@ import type {Customer,Payment} from '@/lib/domain';
 import type {reports} from '@/lib/customers';
 import {fmt, Modal, ServiceBadge} from './ui';
 import {CustomerNotes,useNotes} from './customer-notes';
-import CopyPhone from './copy-phone';
+import {CopyMac,CopyNumber,CopyPhone} from './copy-value';
 import {useSplit} from './pwa';
 import {initials} from './mobile-navigation';
 import s from './pwa.module.css';
@@ -40,13 +40,16 @@ function SearchBox({value,change}:{value:string;change:(v:string)=>void}) {
 
 function CustomerCard({c,active,open}:{c:Customer;active:boolean;open:()=>void}){
   return <article className={s.customer} data-active={active} data-customer={c.id}>
-    <button type="button" className={s.identity} aria-expanded={active} onClick={open}>
+    <div className={s.identity}>
       <span className={s.avatar} data-tone={c.id%5} aria-hidden>{initials(c.name)}</span>
-      <span className={s.who}><b>{c.name}</b><span>{c.customer_number}</span></span>
+      <span className={s.who}>
+        <button type="button" className={s.openCustomer} aria-label={c.name+' · '+c.customer_number+' öffnen'} aria-expanded={active} onClick={open}><b>{c.name}</b></button>
+        <span><CopyNumber number={c.customer_number}/></span>
+      </span>
       <Status value={c.payment_status}/>
-    </button>
+    </div>
     <span className={s.facts}>
-      <span><Network size={15}/><span>{c.mac_mode==='identifier'?'Kennung':'MAC'}</span><b className={s.mac}>{c.mac_address||'Fehlt'}</b></span>
+      <span><Network size={15}/><span>{c.mac_mode==='identifier'?'Kennung':'MAC'}</span><b className={s.mac}><CopyMac customer={c} empty="Fehlt"/></b></span>
       <span><Phone size={15}/><span>Telefon</span><b><CopyPhone phone={c.phone} empty="Nicht angegeben"/></b></span>
       <span><CalendarDays size={15}/><span>Serviceende</span><b>{c.service_end?fmt(c.service_end):'Fehlt'}</b></span>
     </span>
@@ -71,7 +74,7 @@ function CustomerList({rows,now,busy:paymentBusy,empty,cashier,actions,onPay}:Li
   const body=c&&<div className={s.content}>
     <div className={s.line}><ServiceBadge date={c.service_end} now={now}/><Status value={c.payment_status}/></div>
     <Facts items={[
-      [c.mac_mode==='identifier'?'Kennung':'MAC-Adresse',c.mac_address],
+      [c.mac_mode==='identifier'?'Kennung':'MAC-Adresse',<CopyMac key="mac" customer={c}/>],
       ['Telefon',<CopyPhone key="phone" phone={c.phone}/>],
       ['Servicebeginn',fmt(c.service_start)],['Serviceende',fmt(c.service_end)],
       ['Zahlung fällig',fmt(c.due_date)],['Zahlungsart',[c.payment_method,c.payment_method==='Konto'&&c.payment_account].filter(Boolean).join(' · ')],
@@ -103,11 +106,11 @@ function CustomerList({rows,now,busy:paymentBusy,empty,cashier,actions,onPay}:Li
       {!rows.length&&<p className={s.empty}>{empty}</p>}
     </div>
     {split&&<aside key={c?.id} className={s.side} aria-label="Kundendetails">
-      {c?<><div className={s.sideHeading}><div><h2>{c.name}</h2><small>{c.customer_number}</small></div>
+      {c?<><div className={s.sideHeading}><div><h2>{c.name}</h2><small><CopyNumber number={c.customer_number}/></small></div>
         <button aria-label="Details schließen" onClick={close}><X size={20}/></button></div>{body}</>
         :<div className={s.hint}><MousePointerClick size={32}/><b>Kunde auswählen</b><p>Tippe auf eine Karte, um weitere Angaben und Aktionen zu sehen.</p></div>}
     </aside>}
-    {c&&!split&&!confirm&&<Modal title={c.name} subtitle={c.customer_number} onClose={close}>{body}</Modal>}
+    {c&&!split&&!confirm&&<Modal title={c.name} subtitle={<CopyNumber number={c.customer_number}/>} onClose={close}>{body}</Modal>}
     {confirm&&<Modal title="Zahlung bestätigen" subtitle={confirm.customer_number+' · '+confirm.name} onClose={()=>{if(!busy)setConfirm(null)}}>
       <div className={s.content}>
         <Facts items={[[confirm.mac_mode==='identifier'?'Kennung':'MAC-Adresse',confirm.mac_address],['Servicebeginn',fmt(confirm.service_start)],['Serviceende',fmt(confirm.service_end)],['Zahlungsart',confirm.payment_method]]}/>

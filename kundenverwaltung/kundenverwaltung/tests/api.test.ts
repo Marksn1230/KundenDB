@@ -312,7 +312,7 @@ test('REST, OIDC/PKCE, Rollen, CSRF, widerrufbare Sitzungen und responsive Brows
     for(const value of [customer.name,customer.customer_number,customer.mac_address,customer.phone||'Nicht angegeben','31.12.2029',customer.payment_status]){
       assert.ok(await card.getByText(value,{exact:true}).isVisible(),value+' fehlt in der Übersicht');
     }
-    await card.click();
+    await card.getByRole('button',{name:/ öffnen$/}).click();
     await page.getByRole('dialog',{name:customer.name}).getByRole('button',{name:'Verlängern'}).waitFor();
     await page.getByRole('button',{name:'Schließen',exact:true}).click();
     await page.getByRole('button',{name:'Bezahlt',exact:true}).click();
@@ -329,7 +329,7 @@ test('REST, OIDC/PKCE, Rollen, CSRF, widerrufbare Sitzungen und responsive Brows
   });
   await t.test('PWA auf dem Tablet, Passkey-Registrierung und Offline-Hinweis ohne Kundendaten',async()=>{
     await page.setViewportSize({width:1024,height:820});
-    await page.locator('[data-customer="1"]').click();
+    await page.locator('[data-customer="1"]').getByRole('button',{name:/ öffnen$/}).click();
     await page.getByRole('complementary',{name:'Kundendetails'}).getByRole('button',{name:'Bearbeiten'}).waitFor();
     await page.getByRole('button',{name:'Mehr',exact:true}).click();
     const menu=page.getByRole('dialog');
@@ -806,7 +806,7 @@ test('REST, OIDC/PKCE, Rollen, CSRF, widerrufbare Sitzungen und responsive Brows
       for(const value of [customer.name,customer.customer_number,customer.mac_address,customer.phone,'10.03.2027','Unbezahlt']){
         assert.ok(await card.getByText(value,{exact:true}).isVisible());
       }
-      await card.click();
+      await card.getByRole('button',{name:/ öffnen$/}).click();
       const pay=p.getByRole('button',{name:'Als bezahlt markieren'});
       await p.getByRole('textbox',{name:'Kommentar'}).fill('Beim Kunden kassiert');
       assert.ok(await pay.isDisabled());
@@ -874,12 +874,14 @@ test('REST, OIDC/PKCE, Rollen, CSRF, widerrufbare Sitzungen und responsive Brows
       assert.equal(await desk.locator('tbody tr[data-customer-id]').count(),1);
     }finally{await desk.close()}
   });
-  await t.test('Telefonnummer kopieren öffnet weder Kundendetails noch Anruf und markiert die Nummer bei verweigertem Zugriff',async()=>{
+  await t.test('Kundennummer, MAC, Kennung und Telefon kopieren ohne Öffnen oder Auswählen mit manuellem Fallback',async()=>{
     const p=await browser.newPage({viewport:{width:1540,height:910},hasTouch:true});
     try{
       p.setDefaultTimeout(6000);
       const phone='+12025550110';
       const copy={name:'Telefonnummer kopieren',exact:true};
+      const customer=(await (await call('customers?q=Nora','fixture-admin')).json()).data[0];
+      const fields=[['Kundennummer',customer.customer_number],['MAC-Adresse',customer.mac_address]] as const;
       await p.addInitScript(()=>{
         Object.defineProperty(navigator,'clipboard',{configurable:true,value:{
           async writeText(value:string){document.documentElement.dataset.copied=value},
@@ -889,8 +891,17 @@ test('REST, OIDC/PKCE, Rollen, CSRF, widerrufbare Sitzungen und responsive Brows
       const row=p.locator('tr[data-customer-id]').filter({hasText:'Nora Muster'});
       const sheet=p.getByRole('complementary',{name:'Kundenblatt'});
       assert.ok(await p.evaluate(()=>Object.hasOwn(navigator,'clipboard')));
+      for(const [label,value] of fields){
+        await row.getByText(value,{exact:true}).click();
+        await row.getByText(label+' kopiert',{exact:true}).waitFor();
+        assert.equal(await p.locator('html').getAttribute('data-copied'),value);
+        assert.equal(await row.getByRole('checkbox').isChecked(),false);
+        assert.equal(await sheet.count(),0);
+        if(label==='Kundennummer')await p.screenshot({path:'test-results/kundennummer-kopieren.png',animations:'disabled'});
+      }
       await row.getByText(phone,{exact:true}).click();
       await row.getByText('Telefonnummer kopiert',{exact:true}).waitFor();
+      assert.equal(await row.getByText(/ kopiert$/).count(),1);
       assert.equal(await p.locator('html').getAttribute('data-copied'),phone);
       assert.equal(await sheet.count(),0);
       await p.screenshot({path:'test-results/telefon-desktop.png',animations:'disabled'});
@@ -899,12 +910,24 @@ test('REST, OIDC/PKCE, Rollen, CSRF, widerrufbare Sitzungen und responsive Brows
       await p.evaluate(()=>{Object.defineProperty(navigator,'clipboard',{value:{
         async writeText(){throw new DOMException('Denied','NotAllowedError')},
       }})});
+      for(const [label,value] of fields){
+        await sheet.getByRole('button',{name:label+' kopieren',exact:true}).press('Enter');
+        await sheet.getByText('Bitte manuell kopieren').waitFor();
+        assert.equal(await p.evaluate(()=>window.getSelection()?.toString()),value);
+      }
       await sheet.getByRole('button',copy).press('Enter');
       await sheet.getByText('Bitte manuell kopieren').waitFor();
       assert.equal(await p.evaluate(()=>window.getSelection()?.toString()),phone);
       await p.setViewportSize({width:390,height:844});
       await p.goto(origin+'/kunden?q=Nora');
       const card=p.locator('[data-customer]').filter({hasText:'Nora Muster'});
+      for(const [label,value] of fields){
+        await card.getByRole('button',{name:label+' kopieren',exact:true}).tap();
+        await card.getByText(label+' kopiert',{exact:true}).waitFor();
+        assert.equal(await p.locator('html').getAttribute('data-copied'),value);
+        assert.equal(await p.getByRole('dialog').count(),0);
+        if(label==='MAC-Adresse')await p.screenshot({path:'test-results/mac-kopieren-mobil.png',animations:'disabled'});
+      }
       await card.getByRole('button',copy).tap();
       await card.getByText('Telefonnummer kopiert',{exact:true}).waitFor();
       assert.equal(await p.locator('html').getAttribute('data-copied'),phone);
@@ -913,6 +936,10 @@ test('REST, OIDC/PKCE, Rollen, CSRF, widerrufbare Sitzungen und responsive Brows
       await card.getByRole('button',{name:/Nora Muster/}).tap();
       const details=p.getByRole('dialog',{name:'Nora Muster'});
       assert.equal(await details.getByRole('link',{name:'Anrufen'}).getAttribute('href'),'tel:'+phone);
+      for(const [label,value] of fields){
+        await details.getByRole('button',{name:label+' kopieren',exact:true}).tap();
+        assert.equal(await p.locator('html').getAttribute('data-copied'),value);
+      }
       await details.getByRole('button',copy).tap();
       await details.getByText('Telefonnummer kopiert',{exact:true}).waitFor();
       await details.getByRole('button',{name:'Schließen',exact:true}).tap();
@@ -924,6 +951,25 @@ test('REST, OIDC/PKCE, Rollen, CSRF, widerrufbare Sitzungen und responsive Brows
       await card.getByRole('button',{name:/Nora Muster/}).tap();
       await side.getByRole('button',copy).tap();
       await side.getByText('Telefonnummer kopiert',{exact:true}).waitFor();
+      for(const [label,value] of fields){
+        await side.getByRole('button',{name:label+' kopieren',exact:true}).tap();
+        assert.equal(await p.locator('html').getAttribute('data-copied'),value);
+      }
+      await p.setViewportSize({width:320,height:760});
+      await p.goto(origin+'/kunden?q=Musterkonto%2016');
+      const identifier=p.getByRole('button',{name:'Kennung kopieren',exact:true});
+      await identifier.tap();
+      await p.getByText('Kennung kopiert',{exact:true}).waitFor();
+      assert.equal(await p.locator('html').getAttribute('data-copied'),'privat@example.invalid');
+      assert.equal(await p.getByRole('dialog').count(),0);
+      assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+      await p.getByRole('button',{name:'Filter, Export & Sammelaktionen'}).tap();
+      await p.locator('.mobile-customer').getByRole('button',{name:'Kundennummer kopieren'}).tap();
+      await p.locator('.mobile-customer').getByText('Kundennummer kopiert',{exact:true}).waitFor();
+      assert.equal(await p.getByRole('dialog').count(),0);
+      await p.locator('.mobile-customer').getByRole('button',{name:/^Musterkonto 16 .* öffnen$/}).tap();
+      await p.getByRole('dialog').getByRole('button',{name:'Kennung kopieren'}).tap();
+      assert.equal(await p.locator('html').getAttribute('data-copied'),'privat@example.invalid');
     }finally{await p.close()}
   });
   await t.test('Admin konfiguriert den monatlichen CSV-Report und lädt die Datei ohne Telegram-Versand herunter',async()=>{
