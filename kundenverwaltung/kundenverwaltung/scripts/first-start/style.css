@@ -1,0 +1,74 @@
+* { box-sizing: border-box }
+[hidden] { display: none !important }
+:root {
+  font: 16px/1.5 system-ui, sans-serif;
+  color: #142e2a;
+  background: #f3f7f3;
+  --green: #115445;
+  --edge: #dae5dc;
+  --muted: #526a62;
+}
+body { margin: 0; padding: 0 18px 32px }
+header, footer, main { width: min(100%, 680px); margin: auto }
+header, footer, .brand, .actions, .inline, .choice { display: flex; align-items: center; gap: 12px }
+header, footer, .actions { justify-content: space-between }
+header { padding: clamp(24px, 8vh, 85px) 2px 24px }
+.brand { font-size: 19px; font-weight: 750; letter-spacing: -.5px }
+.badge, #step { font-size: 13px; font-weight: 650 }
+.badge { padding: 6px 12px; border-radius: 30px; background: #e2eee4; color: var(--green) }
+main { background: white; border: 1px solid var(--edge); border-radius: 24px; overflow: hidden; box-shadow: 0 12px 50px #0e443509 }
+.top { background: linear-gradient(120deg, #0d392f, #195c4b); color: white; padding: 32px 36px }
+.top p { color: #deeee7; margin: 0 }
+#step { color: #d3f79c }
+h1 { margin: 6px 0 12px; font-size: clamp(26px, 4vw, 34px); letter-spacing: -1px; line-height: 1.15; outline: none }
+section { padding: 32px 36px }
+h2 { font-size: 18px; margin: 24px 0 12px; overflow-wrap: anywhere }
+h2:first-child, p:first-child { margin-top: 0 }
+p, small, .notice, #error { font-size: 15px; color: var(--muted); line-height: 1.55 }
+p:last-child { margin-bottom: 0 }
+.notice, #error { background: #eef7df; color: #335235; border-radius: 12px; padding: 16px; margin: 20px 0 }
+#error { margin: 18px 20px 0; background: #ffebe8; color: #8e2921 }
+button, .button, input { border-radius: 12px; border: 1px solid #c9d8d1; font: inherit; color: inherit; background: white; min-height: 46px; padding: 11px 18px; max-width: 100% }
+button, .button { font-weight: 650; font-size: 15px; cursor: pointer; display: inline-block; text-decoration: none }
+button:hover, .button:hover { border-color: #3b7968; background: #f3f8f2 }
+button:disabled { opacity: .6; cursor: wait }
+.primary { background: var(--green); color: white; border-color: transparent }
+.primary:hover { background: #0a4235 }
+:is(button, input, a):focus-visible { outline: 3px solid #41937b; outline-offset: 3px }
+.choice { display: flex; width: 100%; padding: 20px; text-align: left; gap: 18px; font-size: 18px; border-radius: 16px }
+.choice + .choice { margin-top: 14px }
+.choice.primary { background: #eff8e4; color: #114635; border-color: #b6d59e }
+.choice.primary:hover { background: #e1f4ca; border-color: #85b46f }
+.choice svg { width: 42px; height: 42px; background: #fff; padding: 10px; stroke: var(--green); fill: none; stroke-width: 2; stroke-linecap: round; border-radius: 12px; flex: none }
+.choice b { font-size: 22px; margin-left: auto }
+small { font-weight: 400; display: block; margin-top: 4px }
+label, legend { display: block; font-size: 15px; font-weight: 650; margin-bottom: 18px }
+fieldset { border: 0; margin: 0; padding: 0 }
+legend { margin-bottom: 6px }
+.inline { font-weight: 450; margin: 10px 0 18px; align-items: flex-start }
+input { display: block; padding: 12px; width: 100%; font-size: 16px; font-weight: 450; margin-top: 8px; accent-color: var(--green) }
+input:is([type=checkbox],[type=radio]) { min-height: 0; width: 19px; height: 19px; flex: none; margin: 2px 0 }
+input[type=file] { border-style: dashed; background: #f7faf8 }
+input::file-selector-button { cursor: pointer; border: none; background: #dcebe3; padding: 9px 12px; border-radius: 8px; color: var(--green); font-weight: 650; margin-right: 10px }
+.actions { margin-top: 24px; flex-wrap: wrap }
+#getKey, #show { margin-bottom: 16px }
+progress { accent-color: var(--green); width: 100%; height: 14px }
+#activity, #domain { font-weight: 700; font-size: 18px; color: var(--green); overflow-wrap: anywhere }
+dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 8px; margin: 18px 0 24px }
+dl div { border: 1px solid var(--edge); padding: 12px 8px; border-radius: 12px; display: flex; flex-direction: column-reverse }
+dt { color: var(--muted); font-size: 12px }
+dd { margin: 0; font-size: 21px; font-weight: 750 }
+code { overflow-wrap: anywhere; user-select: all }
+footer { margin-top: 20px; font-size: 13px; color: var(--muted); flex-wrap: wrap }
+@media (max-width: 550px) {
+  body { padding-inline: 12px }
+  section, .top { padding: 22px 18px }
+  header { padding: 22px 0 }
+  .badge { font-size: 11px; padding: 5px 8px }
+  .choice { padding: 16px 14px; gap: 10px; align-items: flex-start; font-size: 16px }
+  .choice svg { width: 32px; height: 32px; padding: 7px }
+  .choice b { display: none }
+  .actions { flex-direction: column-reverse }
+  .actions button { width: 100% }
+  input::file-selector-button { display: block; margin-bottom: 6px }
+}

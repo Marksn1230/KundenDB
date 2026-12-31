@@ -12,22 +12,28 @@ die() { printf 'Fehler: %s\n' "$*" >&2; exit 1; }
 usage() { die 'Aufruf im Anwendungsordner: bash scripts/server-transfer.sh create [--stop] | restore DATEI.tar.age [--identity SCHLÜSSEL]'; }
 action=${1:-}
 update_backup=0
-if [[ $action == create && ${2:-} == --update ]]; then update_backup=1; fi
+wizard=0
+if [[ $action == create && ( ${2:-} == --update || ${2:-} == --move ) ]]; then update_backup=1; fi
+restore_step() {
+  if ((wizard)); then printf 'KUNDENRAUM_RESTORE_STEP=%s\n' "$1"; fi
+}
 # The controller accepts only known step identifiers. Never forward Docker or SQL errors to the browser.
 backup_step() {
   if ((update_backup)); then printf 'KUNDENRAUM_BACKUP_STEP=%s\n' "$1"; fi
 }
 backup_step requirements
 case "$action" in
-  create) [[ $# == 1 || ( $# == 2 && ( $2 == --stop || $2 == --update ) ) ]] || usage ;;
-  restore) [[ -s ${2:-} && ( $# == 2 || ( $# == 4 && $3 == --identity && -s $4 ) ) ]] || usage ;;
+  create) [[ $# == 1 || ( $# == 2 && ( $2 == --stop || $2 == --update || $2 == --move ) ) ]] || usage ;;
+  restore)
+    if [[ $# == 3 && $3 == --wizard ]]; then wizard=1; fi
+    [[ -s ${2:-} && ( $# == 2 || $wizard == 1 || ( $# == 4 && $3 == --identity && -s $4 ) ) ]] || usage ;;
   *) usage ;;
 esac
 [[ -f compose.server.yml && -f deploy/init-database.sh ]] || die 'Im Ordner kundenverwaltung/kundenverwaltung ausführen.'
 for tool in age docker tar sha256sum flock; do command -v "$tool" >/dev/null || die "$tool fehlt. Auf Ubuntu für age: sudo apt install age"; done
 backup_step docker
-docker info >/dev/null
-docker compose version >/dev/null
+docker info </dev/null >/dev/null
+docker compose version </dev/null >/dev/null
 project=${COMPOSE_PROJECT_NAME:-kundenraum}
 [[ $project =~ ^[a-z0-9][a-z0-9_-]*$ ]] || die 'Ungültiger Projektname.'
 envfile="$PWD/.env"
@@ -160,14 +166,14 @@ create() {
   docker cp -a "${ids[web]}:/app/backups/." - > "$work/safety.tar"
   backup_step configuration
   cmp -s "$envfile" "$work/server.env" || die 'Die .env wurde während der Sicherung geändert.'
-  if [[ ${1:-} != --stop ]]; then
+  if [[ ${1:-} != --stop && ${1:-} != --move ]]; then
     backup_step restart
     compose_server start "${writers[@]}"
     restart=0
   fi
   filename="backups/kundenraum-$(date -u +%Y%m%dT%H%M%SZ).tar.age"
-  if [[ ${1:-} == --update ]]; then filename="${filename%.tar.age}-$$.tar.age"; fi
-  if [[ ${1:-} == --update ]]; then
+  if ((update_backup)); then filename="${filename%.tar.age}-$$.tar.age"; fi
+  if ((update_backup)); then
     backup_step encrypt
     # The private recovery key stays outside the application and its Docker mounts.
     [[ ${UPDATE_RECIPIENT:-} =~ ^age1[a-z0-9]{58}$ ]] || die 'Ungültiger öffentlicher Backup-Schlüssel.'
@@ -182,42 +188,75 @@ create() {
   ln "$work/archive.age" "$filename"
   restart=0
   printf 'Umzugsbackup erstellt: %s/%s\n' "$PWD" "$filename"
-  if [[ ${1:-} == --stop ]]; then printf 'Der alte Server bleibt gestoppt. Erst nach der Umschaltung wieder über einen Start entscheiden.\n'; fi
+  if [[ ${1:-} == --stop || ${1:-} == --move ]]; then printf 'Der alte Server bleibt gestoppt. Erst nach der Umschaltung wieder über einen Start entscheiden.\n'; fi
+}
+
+check_project() {
+  [[ ! -e .env && ! -L .env ]] || die 'Ziel besitzt bereits eine .env. Nur auf einem neuen Server einspielen.'
+  local existing
+  existing=$(docker ps -aq --filter "label=com.docker.compose.project=$project" </dev/null)
+  [[ -z "$existing" ]] || die 'Zielprojekt enthält bereits Container.'
+}
+
+check_target() {
+  local volumes name
+  check_project
+  volumes=$(docker volume ls -q)
+  compose_server config --volumes > "$work/volumes"
+  while read -r name; do
+    if grep -Fxq "${project}_$name" <<< "$volumes"; then die "Zielvolume ${project}_$name existiert bereits."; fi
+  done < "$work/volumes"
 }
 
 restore() {
-  [[ ! -e .env && ! -L .env ]] || die 'Ziel besitzt bereits eine .env. Nur auf einem neuen Server einspielen.'
-  local existing volumes name id
-  existing=$(docker ps -aq --filter "label=com.docker.compose.project=$project")
-  [[ -z "$existing" ]] || die 'Zielprojekt enthält bereits Container.'
+  local name id domain approved
+  check_project
   printf 'Entschlüssele und prüfe das Umzugsbackup.\n'
-  if [[ ${2:-} == --identity ]]; then
+  if ((wizard)); then
+    restore_step decrypt
+    python3 -IB scripts/first-start/decrypt.py "$1" "$work/archive.tar"
+  elif [[ ${2:-} == --identity ]]; then
     age -d -i "$3" -o "$work/archive.tar" "$1"
   else
     age -d -o "$work/archive.tar" "$1"
   fi
+  restore_step archive
   tar -tf "$work/archive.tar" > "$work/entries"
   printf '%s\n' "${files[@]}" | cmp -s - "$work/entries" || die 'Falscher oder unvollständiger Archivinhalt.'
   # Extract only regular files to fixed paths. Never install archive paths or links on the host.
   tar -tvf "$work/archive.tar" > "$work/details"
   if grep -qv '^-' "$work/details"; then die 'Das Archiv enthält ungültige Einträge.'; fi
   tar -C "$work" -xof "$work/archive.tar" "${files[@]}"
+  rm -- "$work/archive.tar"
   [[ $(<"$work/version") == kundenraum-server-v1 ]] || die 'Unbekanntes Backupformat.'
+  restore_step configuration
   configuration | cmp -s - "$work/configuration" || die 'Serverdateien weichen ab. Dieselbe Kundenraum-Version wie auf dem Quellserver bereitstellen.'
   envfile="$work/server.env"
   compose_server config --quiet
-  volumes=$(docker volume ls -q)
-  compose_server config --volumes > "$work/volumes"
-  while read -r name; do
-    if grep -Fxq "${project}_$name" <<< "$volumes"; then die "Zielvolume ${project}_$name existiert bereits."; fi
-  done < "$work/volumes"
+  restore_step target
+  check_target
+  restore_step conflicts
   check_images before-load
+  if ((wizard)); then
+    restore_step preview
+    domain=$(sed -n 's/^APP_DOMAIN=//p' "$envfile")
+    [[ $domain =~ ^[A-Za-z0-9.-]+$ ]] && grep -qx 'HTTPS_ENABLED=true' "$envfile" || die 'HTTPS-Domain fehlt.'
+    # Keep the validated files and the transfer lock until the operator confirms.
+    printf 'KUNDENRAUM_PREVIEW=%s %s\n' "$domain" "$(head -n 5 "$work/inventory" | paste -sd ' ' -)"
+    IFS= read -r -t 900 approved && [[ $approved == "$domain" ]] || die 'Keine Bestätigung erhalten.'
+    restore_step target
+    check_target
+    restore_step conflicts
+    check_images before-load
+  fi
+  restore_step images
   printf 'Lade den gesicherten Softwarestand und starte die leeren Datenbanken.\n'
   docker image load --quiet -i "$work/images.tar"
   check_images
   (set -o noclobber; cat "$envfile" > .env)
   if [[ $EUID == 0 && -n ${SUDO_UID:-} ]]; then chown "$SUDO_UID" .env; fi
   envfile="$PWD/.env"
+  restore_step databases
   compose_server up -d --no-build --pull never --wait --wait-timeout 180 db identity-db restore-db
   check_dump db kundenraum customers
   check_dump identity-db keycloak user_entity
@@ -227,9 +266,11 @@ restore() {
     [[ $(query_database "$service" "$name" "SELECT count(*) FROM pg_tables WHERE schemaname='public'") == 0 ]] || die "Datenbank $name ist nicht leer."
     compose_server exec -T "$service" pg_restore -U "$name" --no-owner --no-acl --single-transaction -d "$name" < "$work/$name.dump"
   done
+  restore_step verify
   inventory > "$work/restored"
   cmp -s "$work/inventory" "$work/restored" || die 'Benutzer, Anmeldedaten oder Datenbestand stimmen nicht überein.'
   printf 'Bestand geprüft. Kunden: %s, Keycloak-Konten: %s, OTP-Einträge: %s\n' "$(sed -n 1p "$work/restored")" "$(sed -n 4p "$work/restored")" "$(sed -n 5p "$work/restored")"
+  restore_step services
   compose_server run --rm --no-deps -T migrate
   query_database db kundenraum "BEGIN;
     TRUNCATE web_sessions, oauth_attempts, import_previews, bulk_batches, telegram_control, telegram_actions;

@@ -74,6 +74,11 @@ test('HTTPS/Caddy und echter PostgreSQL-Dump: Admin-Sessiondownload, Einmaligkei
  const audit=await all<{action:string}>("SELECT action FROM audit_log WHERE actor='fixture-admin' AND action LIKE 'backup.%'");assert.ok(audit.some(x=>x.action==='backup.create'));assert.ok(audit.some(x=>x.action==='backup.download'));
  await page.locator('.nav-link').filter({hasText:'Einstellungen'}).click();
  await page.getByRole('button',{name:'Datenbank-Backup',exact:true}).click();
+ const starterEvent=page.waitForEvent('download');
+ await page.getByRole('link',{name:'Windows-Starter laden'}).click();
+ const starter=await starterEvent;
+ assert.equal(starter.suggestedFilename(),'Kundenraum-Start.cmd');
+ assert.deepEqual(readFileSync((await starter.path())!),readFileSync('public/Kundenraum-Start.cmd'));
  await page.getByText('Umzug über die Serverkonsole',{exact:true}).click();
  const commands=await page.locator('.server-transfer pre').allInnerTexts();
  assert.match(commands[0],/server-transfer\.sh create --stop/);

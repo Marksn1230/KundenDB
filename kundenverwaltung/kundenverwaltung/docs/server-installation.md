@@ -19,7 +19,7 @@ dpkg --print-architecture
 sudo apt-get update
 sudo apt-get upgrade -y
 sudo apt-get install -y git openssh-client ca-certificates curl \
-  dnsutils openssl ufw nano netcat-openbsd
+  dnsutils openssl ufw nano netcat-openbsd python3 age
 sudo timedatectl set-ntp true
 timedatectl status
 ~~~
@@ -144,6 +144,8 @@ Für einen anderen vorhandenen Branch git switch BRANCH und git pull --ff-only o
 Im geprüften Repository ist **keine GHCR-Veröffentlichung konfiguriert**. Compose referenziert das lokal gebaute Image kundenraum mit APP_VERSION als Tag, keine veröffentlichte ghcr.io-Adresse. Daher unten **aus dem Clone bauen**. Eine GHCR-Anmeldung oder docker compose pull für das Anwendungsimage ist für diesen Stand kein vorgesehener Installationsweg.
 
 Die Fremdimages von PostgreSQL, Keycloak und Caddy werden unten mit docker compose build --pull web keycloak caddy db geladen. Dafür ist keine private Registry vorgesehen. Ein SSH-Deploy-Key authentifiziert Git-Zugriffe, keine Container-Registry.
+
+**Mit dem Serverassistenten fortfahren** – Für einen Umzug oder eine grafische Neueinrichtung jetzt zum [Serverassistenten](SERVER-TRANSFER.md#serverassistent-für-windows) wechseln. Das Ziel muss an dieser Stelle noch leer sein. Die folgenden manuellen Installationsschritte entfallen beim Import.
 
 ## 3. Anwendung und Datenbank konfigurieren
 

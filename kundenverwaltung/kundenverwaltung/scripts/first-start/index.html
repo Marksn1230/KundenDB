@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Server einrichten · Kundenraum</title>
+  <link rel="stylesheet" href="/style.css">
+  <script defer src="/start.js"></script>
+</head>
+<body>
+  <header>
+    <div class="brand"><svg viewBox="0 0 32 32" width="32" height="32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#115445"/><path d="M9 8v16m13-16-9 8 9 8" stroke="#e0ffa7" stroke-width="3" stroke-linecap="round" fill="none"/></svg>Kundenraum</div>
+    <span class="badge">Lokaler Assistent</span>
+  </header>
+  <main>
+    <div class="top">
+      <div id="step">Serverumzug</div>
+      <h1 tabindex="-1">Verbindung wird geprüft</h1>
+      <p id="subtitle">Halte das SSH-Fenster während der Einrichtung geöffnet.</p>
+    </div>
+    <div id="error" role="alert" hidden></div>
+
+    <section id="welcome" hidden>
+      <button class="choice primary" id="import">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>
+        <span>Backup importieren<small>Kunden, Zahlungen, Konten, 2FA und Servereinstellungen übernehmen.</small></span><b>→</b>
+      </button>
+      <button class="choice" id="fresh">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M4 12h16"/></svg>
+        <span>Neue Installation<small>Mit einer leeren Datenbank und einem neuen Administratorkonto beginnen.</small></span><b>→</b>
+      </button>
+    </section>
+
+    <section id="choose" hidden>
+      <form id="fileForm">
+        <label>Verschlüsseltes Serverbackup
+          <input required type="file" id="archive" accept=".age,.tar.age">
+        </label>
+        <p>Wähle die Datei <strong>.tar.age</strong> vom bisherigen Server oder aus dem Updatebereich. Eine .dump-Datei enthält nur die Kundendatenbank.</p>
+        <div class="notice">Importiere ausschließlich eigene, vertrauenswürdige Sicherungen. Ein Serverbackup enthält ausführbare Docker-Images und geheime Zugangsdaten.</div>
+        <div class="actions"><button type="button" class="back">Zurück</button><button class="primary">Datei übertragen</button></div>
+      </form>
+    </section>
+
+    <section id="upload" hidden>
+      <progress aria-label="Übertragene Daten" max="1"></progress>
+      <p id="bytes" aria-live="polite"></p>
+      <p id="resume" hidden>Die Übertragung wurde unterbrochen. Verwirf die Teildatei und wähle das Backup erneut.</p>
+      <button class="reset">Upload abbrechen</button>
+    </section>
+
+    <section id="credential" hidden>
+      <form id="unlockForm" autocomplete="off">
+        <fieldset>
+          <legend>Wie wurde dein Backup geschützt?</legend>
+          <label class="inline"><input name="method" type="radio" value="key" checked> Schlüsseldatei (.key)</label>
+          <label class="inline"><input name="method" type="radio" value="phrase"> Passphrase aus der Serverkonsole</label>
+        </fieldset>
+        <label id="keyLabel">Wiederherstellungsschlüssel<input type="file" id="key" required></label>
+        <label id="phraseLabel" hidden>Passphrase<input type="password" id="phrase" maxlength="1024" autocomplete="off"></label>
+        <p>Der Schlüssel wird über den SSH-Tunnel zum Entschlüsseln übergeben. Er wird auf dem Zielserver weder protokolliert noch als Datei gespeichert.</p>
+        <div class="actions"><button type="button" class="reset">Verwerfen</button><button class="primary">Backup prüfen</button></div>
+      </form>
+    </section>
+
+    <section id="preview" hidden>
+      <p>Gesicherte Domain</p><strong id="domain"></strong>
+      <dl id="counts"></dl>
+      <form id="confirmForm">
+        <label>Domain zur Bestätigung eintippen<input id="confirmation" required autocomplete="off" spellcheck="false" autocapitalize="off"></label>
+        <label class="inline"><input id="trusted" required type="checkbox"> Ich vertraue der Herkunft dieses Backups und der enthaltenen Software.</label>
+        <label class="inline"><input id="stopped" required type="checkbox"> Der alte Server ist gestoppt. Seit der Sicherung gab es keine Änderungen.</label>
+        <div class="actions"><button type="button" class="reset">Abbrechen</button><button class="primary">Wiederherstellung starten</button></div>
+      </form>
+    </section>
+
+    <section id="install" hidden>
+      <form id="installForm">
+        <label>Domain<input name="domain" required placeholder="kunden.example.at" autocomplete="off" autocapitalize="off"></label>
+        <label>E-Mail für das HTTPS-Zertifikat<input name="email" type="email" required placeholder="admin@example.at"></label>
+        <label>Admin-Benutzername<input name="username" required minlength="3" maxlength="64" autocomplete="off" placeholder="mein.admin"></label>
+        <label class="inline"><input type="checkbox" required> Die Domain zeigt auf diesen Server. Ich möchte eine leere Installation anlegen.</label>
+        <div class="actions"><button type="button" class="back">Zurück</button><button class="primary">Neu installieren</button></div>
+      </form>
+    </section>
+
+    <section id="busy" hidden>
+      <progress aria-label="In Arbeit"></progress>
+      <p id="activity" role="status"></p>
+      <p>Das kann mehrere Minuten dauern. Lass das SSH-Fenster geöffnet.</p>
+    </section>
+
+    <section id="done" hidden>
+      <div id="verified">
+        <p>Der gespeicherte Bestand und die wiederhergestellten Anmeldedaten stimmen überein.</p>
+        <dl id="verifiedCounts"></dl>
+        <div class="notice">Lass den alten Server ausgeschaltet. Stelle die DNS-Einträge auf den neuen Server um und prüfe die Anmeldung mit deinem bisherigen Passwort und 2FA. Prüfe danach IP-Ausnahmen, Benachrichtigungen und Karten.</div>
+      </div>
+      <div id="initial" hidden>
+        <p>Benutzername <strong id="admin"></strong></p>
+        <button id="show">Startpasswort einmal anzeigen</button>
+        <code id="password"></code>
+        <p>Speichere das Startpasswort sofort. Ändere es bei der ersten Anmeldung und richte 2FA ein.</p>
+      </div>
+      <a class="button primary" id="open" target="_blank" rel="noreferrer">Zur Anmeldung ↗</a>
+    </section>
+
+    <section id="failed" hidden>
+      <p id="failure"></p>
+      <button class="reset">Zurück zum Start</button>
+    </section>
+
+    <section id="export" hidden>
+      <form id="saveForm">
+        <h2>1. Schlüssel sicher ablegen</h2>
+        <p>Jede Sicherung bekommt einen eigenen Schlüssel. Bewahre ihn getrennt vom Backup auf. Ohne ihn ist kein Import möglich.</p>
+        <button type="button" id="getKey">Schlüssel herunterladen</button>
+        <label>Zur Kontrolle die gespeicherte .key-Datei auswählen<input id="savedKey" type="file" required></label>
+        <h2>2. Wartung planen</h2>
+        <label class="inline"><input type="checkbox" id="stop"> Für den Umzug nach der Sicherung gestoppt lassen</label>
+        <div class="notice" id="warning"></div>
+        <label class="inline"><input type="checkbox" required id="maintenance"> Ich habe den Schlüssel sicher abgelegt und die Wartung eingeplant.</label>
+        <button class="primary" id="save">Serversicherung starten</button>
+      </form>
+    </section>
+
+    <section id="download" hidden>
+      <h2 id="filename"></h2>
+      <p id="fileSize"></p>
+      <div class="notice" id="afterBackup"></div>
+      <form id="downloadForm" method="post" action="/download">
+        <input type="hidden" name="ticket" id="ticket">
+        <button class="primary">Backup herunterladen</button>
+      </form>
+      <p>Der Server behält eine verschlüsselte Kopie in <code>backups/</code>. Schließe das SSH-Fenster erst nach dem Download.</p>
+    </section>
+  </main>
+  <footer><span id="space"></span><span>Privater Zugang über SSH</span></footer>
+</body>
+</html>

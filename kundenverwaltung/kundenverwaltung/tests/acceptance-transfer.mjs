@@ -25,9 +25,11 @@ for(const service of [fixture.services.worker,fixture.services.web]){
   service.volumes=[...(service.volumes||[]),'./telegram-fixture.mjs:/app/telegram-fixture.mjs:ro'];
 }
 const aliases=new Map();
+const wizard=process.env.TEST_WIZARD; // key, phrase, install or unset for the existing console path
 const secret=()=>randomBytes(32).toString('hex');
 const admin={username:'test.umzug',password:secret()},cashier={username:'test.kasse',password:secret()};
 let browser,helper=false;
+const openBrowser=()=>chromium.launch({headless:true,executablePath:process.env.TEST_CHROME_BINARY||(process.platform==='win32'?'C:/Program Files/Google/Chrome/Application/chrome.exe':undefined),args:['--host-resolver-rules=MAP '+domain+' 127.0.0.3']});
 
 function otp(key){
   const bits=Array.from(key.replace(/\s/g,'').toUpperCase(),c=>'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'.indexOf(c).toString(2).padStart(5,'0')).join('');
@@ -103,7 +105,8 @@ try{
   for(const side of ['old','new']){
     const dir=path.join(root,side);
     mkdirSync(path.join(dir,'scripts'),{recursive:true});
-    for(const file of ['deploy','keycloak','scripts/server-transfer.sh'])cpSync(file,path.join(dir,file),{recursive:true});
+    for(const file of ['deploy','keycloak','scripts/server-transfer.sh','scripts/setup-server.mjs','scripts/first-start'])cpSync(file,path.join(dir,file),{recursive:true});
+    cpSync('tests/fixtures/first-start.py',path.join(dir,'wizard.py'));
     write(side+'/compose.server.yml',JSON.stringify(fixture));
     write(side+'/telegram-fixture.mjs',`
       import {appendFileSync} from 'node:fs';
@@ -116,7 +119,7 @@ try{
     `);
     cpSync('deploy/Caddyfile.test',path.join(dir,'deploy/Caddyfile'));
   }
-  write('old/.env',env.replace(/^DATABASE_URL=.*$/m,'DATABASE_URL=postgresql://kundenraum:'+dbPassword+'@db:5432/kundenraum'));
+  if(wizard!=='install')write('old/.env',env.replace(/^DATABASE_URL=.*$/m,'DATABASE_URL=postgresql://kundenraum:'+dbPassword+'@db:5432/kundenraum'));
   // Drive the real age terminal prompt. The passphrase only belongs to this disposable test.
   write('prompt.exp',String.raw`set timeout 300
 spawn -noecho bash scripts/server-transfer.sh {*}$argv
@@ -127,17 +130,38 @@ expect {
 }
 `);
   docker(['run','-d','--name',tag,'--mount','type=bind,source='+root+',target='+linux,
-    '--mount','type=volume,target='+linux+'/old/backups','--mount','type=volume,target='+linux+'/new/backups',
+    '--mount','type=volume,target='+linux+'/old/backups',
+    ...(wizard==='install'?[]:['--mount','type=volume,target='+linux+'/new/backups']),
     '--mount','type=bind,source=/var/run/docker.sock,target=/var/run/docker.sock',
     '--entrypoint','sh','kundenraum-transfer-runner:test','-c','sleep infinity']);
   helper=true;
+  await runScenario(adminInitial,cashierInitial);
+}finally{
+  await browser?.close();
+  if(helper){
+    for(const side of ['old','new'])if(existsSync(path.join(root,side,'.env')))dc(side,'down','--volumes');
+    docker(['rm','-fv',tag]);
+  }
+  for(const image of aliases.values())if(image.endsWith(':'+tag)&&docker(['image','ls','-q',image]))docker(['image','rm',image]);
+  if(path.dirname(root)===path.resolve('.test-data')&&path.basename(root)===tag)rmSync(root,{force:true,recursive:true,maxRetries:3});
+}
+
+async function runScenario(adminInitial,cashierInitial){
+  if(wizard==='install'){
+    console.log(run('new','python3','-IB','wizard.py','install'));
+    const initial=readFileSync(path.join(root,'new','.env'),'utf8').match(/^INITIAL_ADMIN_PASSWORD=(.+)$/m)[1];
+    browser=await openBrowser();
+    await login(admin,initial);
+    console.log('PASS Neuinstallation, persönlicher Administrator und OTP');
+    return;
+  }
   dc('old','up','-d','--wait','db','identity-db');
   dc('old','run','--rm','-T','migrate');
   dc('old','up','-d','keycloak');
   dc('old','run','--rm','-T','bootstrap');
   dc('old','run','--rm','-T','identity-config');
   dc('old','up','-d','--wait','web','worker','caddy');
-  browser=await chromium.launch({headless:true,executablePath:process.env.TEST_CHROME_BINARY||(process.platform==='win32'?'C:/Program Files/Google/Chrome/Application/chrome.exe':undefined),args:['--host-resolver-rules=MAP '+domain+' 127.0.0.3']});
+  browser=await openBrowser();
   const adminPage=await login(admin,adminInitial);
   const cashierId=(await api(adminPage,'users','POST',{action:'create',username:cashier.username,role:'cashier',password:cashierInitial})).subject;
   const customer=await api(adminPage,'customers','POST',{name:'Kunde Umzug',mac_address:'02:10:20:30:40:50',cashier_subject:cashierId,provider:'Art',assignee:'Marko',package_months:1,service_start:'2026-01-31',payment_status:'Unbezahlt'});
@@ -157,7 +181,8 @@ expect {
     try{return run(side,'expect','../prompt.exp',...args);}
     catch(e){console.error(e.stdout?.slice(-1700));throw e;}
   }
-  console.log(transfer('old','create','--stop').slice(-400));
+  if(wizard==='key')console.log(run('old','python3','-IB','wizard.py','export'));
+  else console.log(transfer('old','create','--stop').slice(-400));
   const backups=run('old','ls','-1','backups').split('\n');
   assert.equal(backups.length,1);
   assert.match(backups[0],/\.tar\.age$/);
@@ -170,7 +195,8 @@ expect {
   run('new','sh','-c','head -c 8192 "$1" > backups/truncated.age','sh',backup);
   assert.throws(()=>run('new','expect','../prompt.exp','restore','backups/truncated.age'),/Command failed/);
   assert.ok(!existsSync(path.join(root,'new','.env')));
-  console.log(transfer('new','restore',backup).slice(-600));
+  if(wizard)console.log(run('new','python3','-IB','wizard.py',wizard,backup));
+  else console.log(transfer('new','restore',backup).slice(-600));
   assert.equal(dc('new','exec','-T','web','cat','/app/backups/safety-test.dump'),'fixture');
   assert.equal(dc('new','exec','-T','caddy','sha256sum','/data/caddy/pki/authorities/local/root.crt'),cert);
   assert.equal(sql('new','SELECT count(*) FROM web_sessions'),'0');
@@ -181,12 +207,4 @@ expect {
   for(const k of ['id','name','customer_number','cashier_subject','mac_address'])assert.equal(restored[k],customer[k]);
   assert.equal(restored.payment_status,'Bezahlt');
   console.log('PASS Ein Archiv, beide Konten mit bisherigen Passwörtern, dasselbe OTP-Gerät, Kunde, Zuordnung, Zahlung, .env, Zertifikat und Sicherheitsbackup');
-}finally{
-  await browser?.close();
-  if(helper){
-    for(const side of ['old','new'])if(existsSync(path.join(root,side,'.env')))dc(side,'down','--volumes');
-    docker(['rm','-fv',tag]);
-  }
-  for(const image of aliases.values())if(image.endsWith(':'+tag)&&docker(['image','ls','-q',image]))docker(['image','rm',image]);
-  if(path.dirname(root)===path.resolve('.test-data')&&path.basename(root)===tag)rmSync(root,{force:true,recursive:true,maxRetries:3});
 }

@@ -1,6 +1,6 @@
 # Kundenraum mit allen Konten und 2FA umziehen
 
-Für einen Serverwechsel genügt **eine verschlüsselte Datei** mit der Endung `.tar.age` und die getrennt aufbewahrte Passphrase. Erstellen und Einspielen laufen in der Serverkonsole. Unter **Einstellungen → Datenbank-Backup → Serverumzug mit allen Konten und 2FA** stehen die Befehle.
+Für einen Serverwechsel brauchst du das verschlüsselte **Serverbackup (.tar.age)** und den passenden **Schlüssel oder die Passphrase**. Der Serverassistent unterstützt den Export vom bisherigen Server und den Import vor der ersten Anmeldung. Er ist unabhängig von einem verfügbaren Update. Ein Datenbank-Download mit der Endung .dump genügt dafür nicht.
 
 | Inhalt | Web-Download `.dump` | Umzugsbackup `.tar.age` |
 | --- | --- | --- |
@@ -21,7 +21,33 @@ Bei [Backups aus dem Updatebereich](GUI-UPDATES.md#update-backup-wiederherstelle
 - Plane Platz für die laufenden Images, die Daten und temporäre Kopien ein. Während der Erstellung liegen das Arbeitsverzeichnis und das verschlüsselte Archiv nebeneinander. Auch auf dem Ziel ist zusätzlich Platz für Entschlüsselung, Entpacken, Docker-Images und die wiederhergestellten Volumes erforderlich.
 - Vor der Sicherung laufende Änderungen, Updates und Wiederherstellungen abschließen. Die Server-`.env` muss dem laufenden System entsprechen. Insbesondere müssen der Keycloak-Wartungszugang und der Verschlüsselungsschlüssel gültig sein.
 
-## 1. Auf dem bisherigen Server sichern
+## Serverassistent für Windows
+
+Auf beiden Servern sind zusätzlich Python 3 und age einschließlich age-keygen erforderlich. Bei der Vorbereitung unter Ubuntu werden sie mit `sudo apt install python3 age` installiert. Der Starter verwendet den Windows-OpenSSH-Client, den Standardordner `/opt/kundenraum/kundenverwaltung/kundenverwaltung` und das Compose-Projekt `kundenraum`. Dein SSH-Benutzer braucht sudo-Rechte. Halte den alten Server für den Wechsel erreichbar und prüfe vorab den SSH-Zugang zum Ziel.
+
+1. Öffne **Einstellungen → Datenbank-Backup → Windows-Starter laden**. Alternativ liegt [Kundenraum-Start.cmd](../public/Kundenraum-Start.cmd) im Projekt. Verwende den Starter nur aus deiner eigenen Installation oder dem vertrauenswürdigen Projektstand.
+2. Starte die Datei per Doppelklick und wähle **1**. Gib den SSH-Zugang zum bisherigen Server als `benutzer@server-ip` ein und bestätige den SSH-Port. Prüfe bei der ersten Verbindung den Hostschlüssel anhand der Angaben des Hosters. Gib Passwörter nur in den vorgesehenen SSH- und sudo-Abfragen ein.
+3. Öffne den persönlichen Link aus dem Fenster im Browser desselben PCs. Der Link funktioniert einmal. Danach kannst du den Tab neu laden. Halte das SSH-Fenster offen und gib den Link nicht weiter.
+4. Lade den neuen Schlüssel herunter, lege ihn sicher ab und wähle ihn zur Kontrolle wieder aus. **Für den endgültigen Wechsel „gestoppt lassen“ anhaken.** Bei einer gewöhnlichen Sicherung ohne Haken starten die Dienste anschließend wieder. Warte auf den vollständigen Download, behalte die .key-Datei getrennt vom Archiv und schließe danach den Starter. Eine verschlüsselte Kopie bleibt im Ordner `backups/` auf dem bisherigen Server.
+5. Starte die Datei erneut und wähle **2** mit der IP des vorbereiteten, leeren Zielservers. Öffne den neuen persönlichen Link und wähle **Backup importieren**. Wähle die .tar.age-Datei und anschließend den zugehörigen Schlüssel. Für eine Sicherung aus dem Updatebereich ist das `update-recovery.key`, für einen interaktiven Konsolenexport die zugehörige Passphrase.
+6. Prüfe in der Vorschau die Domain sowie die Anzahl der Kunden, Zeiträume, Zuordnungen, Keycloak-Konten und OTP-Einträge. Die Zahlen stammen aus dem Archiv. Bestätige die bisherige HTTPS-Domain innerhalb von 15 Minuten. Importiere nur eigene Sicherungen aus vertrauenswürdiger Quelle. Die enthaltenen Docker-Images führen Software aus. Stelle vor der Freigabe sicher, dass der alte Server gestoppt ist und seit der Sicherung keine Änderungen erfolgt sind.
+7. Warte auf den Abschluss. Der Import vergleicht Bestandszahlen und die Prüfsumme über Keycloak-Konten, Rollenzuordnungen und Anmeldedaten. Gehe anschließend zu [Umschalten und prüfen](#3-umschalten-und-prüfen).
+
+**Neue Installation** ist für einen leeren Neustart vorgesehen. Stelle zuerst die DNS-Einträge auf den neuen Server um. Gib Domain, E-Mail und den persönlichen Admin-Benutzernamen ein. Speichere das einmal angezeigte Startpasswort sofort. Es steht auf dem Server auch in der geschützten .env. Bei der ersten Anmeldung wird ein neues Passwort vergeben und 2FA eingerichtet.
+
+### Zugriff und Abbruch
+
+Der Assistent läuft vorübergehend auf `127.0.0.1:17653` und ist über eine SSH-Portweiterleitung erreichbar. Öffne keinen zusätzlichen Firewall-Port. Nach 20 Minuten Inaktivität endet der Zugang, nach erfolgreicher Installation nach 10 Minuten. Die Datei wird abschnittsweise übertragen. Der Assistent akzeptiert bis zu 128 GiB und verlangt für die Prüfung mindestens zwei Archivgrößen plus 1 GiB freien Platz. Für Docker und Datenbanken ist zusätzlich freier Speicher nötig.
+
+Vor der Bestätigung kannst du die Vorschau abbrechen. Bei einem falschen Schlüssel kannst du die Entschlüsselung erneut versuchen. Nach dem Start die Installation zu Ende laufen lassen. Vorhandene Installationen werden abgewiesen. Bei einem Fehler nach dem Anlegen der .env oder der Volumes bleiben sie zur Diagnose erhalten. Lösche keine Daten, um eine Prüfung zu umgehen.
+
+Unter Linux oder macOS kannst du denselben Assistenten über den folgenden SSH-Aufruf öffnen. Für die Sicherung auf dem **bisherigen Server** am Ende des entfernten Befehls hinter `server.py` den Zusatz ` --export` ergänzen. Passe Benutzernamen und Adresse an.
+
+~~~bash
+ssh -tt -o ExitOnForwardFailure=yes -o ForwardAgent=no -L 127.0.0.1:17653:127.0.0.1:17653 benutzer@server-ip 'cd /opt/kundenraum/kundenverwaltung/kundenverwaltung && sudo python3 -IB scripts/first-start/server.py'
+~~~
+
+## 1. Auf dem bisherigen Server über die Konsole sichern
 
 Für den tatsächlichen Wechsel ein Wartungsfenster wählen. Die Anwendung bleibt nach erfolgreichem Erstellen mit `--stop` angehalten. So entstehen keine weiteren Buchungen auf dem alten Server und die beiden Worker laufen nicht gleichzeitig.
 
@@ -34,7 +60,7 @@ Für eine reguläre Sicherung mit automatischem Wiederanlauf stattdessen `sudo b
 
 Gib die Passphrase am Terminal ein und bewahre sie in einem Passwortmanager auf. Ohne diese Passphrase ist das Archiv unbrauchbar. Kopiere ausschließlich die am Ende ausgegebene Datei `backups/kundenraum-….tar.age` geschützt auf den neuen Server. Die Datei enthält vertrauliche Schlüssel und alle Anmeldeinformationen. Spiele ausschließlich selbst erstellte, vertrauenswürdige Archive ein.
 
-## 2. Auf dem neuen Server einspielen
+## 2. Auf dem neuen Server über die Konsole einspielen
 
 Ersetze den Beispielpfad durch den tatsächlichen Speicherort der übertragenen Datei.
 
@@ -56,7 +82,7 @@ Die Anwendung verwirft Websitzungen, Anmeldeversuche und temporäre Vorschauen. 
 
 Bei einem Abbruch nach der Datenbankanlage die Ausgabe und den Stand mit `sudo docker compose -f compose.server.yml ps -a` prüfen. Das Skript überschreibt beim erneuten Aufruf keine angelegten Datenbanken. Für einen neuen Einspielversuch ein leeres Ziel verwenden.
 
-Die Sicherung umfasst den Kundenraum-Betrieb. Betriebssystem, externe DNS-Einträge, Firewall, Git-Zugang, fremde Dienste und alte Sicherungsordner des Hosts bleiben außerhalb des Archivs.
+Die Sicherung umfasst den Kundenraum-Betrieb. Betriebssystem, externe DNS-Einträge, Firewall, Git-Zugang, fremde Dienste und alte Sicherungsordner des Hosts bleiben außerhalb des Archivs. Die regionalen Karten müssen auf dem Ziel erneut geladen werden. Richte den [GUI-Updatedienst](GUI-UPDATES.md) für den neuen Host separat ein und sichere dessen Wiederherstellungsschlüssel.
 
 ## Technischer Test mit fiktiven Konten
 
@@ -66,6 +92,10 @@ Auf einem Entwicklungsrechner mit Docker, den lokal gebauten PostgreSQL-, Keyclo
 docker build -t kundenraum-transfer-runner:test -f tests/fixtures/transfer-runner.Dockerfile .
 docker build -t kundenraum:payment-transfer-fixture .
 node tests/acceptance-transfer.mjs
+TEST_WIZARD=key node tests/acceptance-transfer.mjs
+TEST_WIZARD=phrase node tests/acceptance-transfer.mjs
+TEST_WIZARD=install node tests/acceptance-transfer.mjs
+node tests/acceptance-first-start.mjs
 ```
 
-Der Test richtet zwei isolierte Compose-Projekte ein. Er meldet einen Administrator mit Passwort und TOTP an, legt einen Kassierer an, prüft die doppelte Bestätigung einer Zahlung mit simuliertem Telegram-Versand und überträgt das Archiv auf ein leeres Ziel. Anschließend prüft er die ursprünglichen Logins, die gespeicherte Zuordnung, den Zahlungsstatus, die Serverkonfiguration, das Testzertifikat und ein Sicherheitsbackup. Die Testprojekte werden zum Schluss entfernt.
+Der Test richtet zwei isolierte Compose-Projekte ein. Er meldet einen Administrator mit Passwort und TOTP an, legt einen Kassierer an, prüft die doppelte Bestätigung einer Zahlung mit simuliertem Telegram-Versand und überträgt das Archiv auf ein leeres Ziel. Anschließend prüft er die ursprünglichen Logins, die gespeicherte Zuordnung, den Zahlungsstatus, die Serverkonfiguration, das Testzertifikat und ein Sicherheitsbackup. Die Testprojekte werden zum Schluss entfernt. Die Variante install nutzt die zuvor gebauten Images und den echten Konfigurationsgenerator. Der separate Browsertest deckt die Bedienelemente mit simulierten Docker- und age-Aufrufen ab und benötigt Python 3 sowie den freien lokalen Port 17653.

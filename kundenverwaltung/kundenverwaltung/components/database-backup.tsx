@@ -11,6 +11,12 @@ function ServerTransfer(){
     <p>Eine verschlüsselte Datei für die gesamte Kundenraum-Installation</p></div><ArchiveRestore size={24}/></div>
   <div className="panel-text">
    <p>Das Umzugsbackup enthält beide Datenbanken, alle Keycloak-Konten mit Passwörtern und 2FA, Telegram-Einstellungen, Schlüssel, Zertifikate und Docker-Images.</p>
+   <h3>Serverassistent für Windows</h3>
+   <p>Öffne den Starter, gib deinen SSH-Zugang ein und öffne den persönlichen Link im Browser. Lass das Fenster bis zum Abschluss geöffnet.</p>
+   <p><a className="button primary" href="/Kundenraum-Start.cmd" download><Download size={17}/> Windows-Starter laden</a></p>
+   <p><strong>1 · Bisheriger Server</strong> – Schlüssel separat speichern und das vollständige Backup herunterladen. Für den Umzug „gestoppt lassen“ auswählen.</p>
+   <p><strong>2 · Neuer Server</strong> – Auf dem vorbereiteten, leeren Ziel „Backup importieren“ wählen, .tar.age und Schlüssel bereitstellen, Bestand prüfen und die bisherige Domain bestätigen.</p>
+   <p className="small muted">Voraussetzungen sind Windows mit OpenSSH, SSH-Zugang mit sudo und eine Standardinstallation unter /opt/kundenraum mit Docker, Python 3 und age. Auf dem Ziel nur dieselbe Projektversion bereitstellen. Keine .env anlegen. Der Assistent öffnet keinen öffentlichen Installationszugang.</p>
    <details><summary>Umzug über die Serverkonsole</summary>
     <p>Auf beiden Linux-Servern werden Docker Compose und <code>age</code> benötigt. Führe die Befehle im Ordner <code>kundenverwaltung/kundenverwaltung</code> aus.</p>
     <h3>1. Auf dem bisherigen Server sichern</h3>
